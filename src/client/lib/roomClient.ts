@@ -1,0 +1,342 @@
+import { executeSafeBotStep } from '../../shared/games/edh/botAI.ts';
+import { createInitialEdhState, edhGameAdapter } from '../../shared/games/edh/engine.ts';
+import { getFormatConfig, type MagicFormatId } from '../../shared/games/edh/formats.ts';
+import { getStarterDeckById, STARTER_DECKS } from '../../shared/games/edh/starterDecks.ts';
+import type { EdhAction, EdhGameState, SanitizedEdhState, SavedDeck } from '../../shared/games/edh/types.ts';
+import type {
+  ChatMessage,
+  ClientMessage,
+  LobbySeat,
+  ReactionEvent,
+  RoomSnapshot,
+  ServerMessage,
+} from '../../shared/platform/types.ts';
+
+export type RoomEventHandler = (event: {
+  snapshot?: RoomSnapshot<SanitizedEdhState>;
+  chatMessage?: ChatMessage;
+  reaction?: ReactionEvent;
+  error?: string;
+  notice?: string;
+  connected?: boolean;
+  playerId?: string;
+}) => void;
+
+const SESSION_KEY_PREFIX = 'mesatcg:session:';
+
+export function getSavedSessionToken(roomId: string): string | undefined {
+  try {
+    return window.localStorage.getItem(`${SESSION_KEY_PREFIX}${roomId.toUpperCase()}`) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveSessionToken(roomId: string, token: string): void {
+  try {
+    window.localStorage.setItem(`${SESSION_KEY_PREFIX}${roomId.toUpperCase()}`, token);
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+export class OnlineRoomClient {
+  private ws: WebSocket | null = null;
+  private closedByUser = false;
+  private reconnectAttempt = 0;
+  private reconnectTimer: number | null = null;
+  private readonly roomId: string;
+  private readonly playerName: string;
+  private readonly onEvent: RoomEventHandler;
+
+  constructor(roomId: string, playerName: string, onEvent: RoomEventHandler) {
+    this.roomId = roomId.toUpperCase();
+    this.playerName = playerName;
+    this.onEvent = onEvent;
+  }
+
+  connect(): void {
+    this.closedByUser = false;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = `${protocol}//${window.location.host}/ws/rooms/${encodeURIComponent(this.roomId)}`;
+    const ws = new WebSocket(url);
+    this.ws = ws;
+
+    ws.addEventListener('open', () => {
+      this.reconnectAttempt = 0;
+      this.onEvent({ connected: true });
+      this.send({
+        type: 'join_room',
+        playerName: this.playerName,
+        sessionToken: getSavedSessionToken(this.roomId),
+      });
+    });
+
+    ws.addEventListener('message', (ev) => {
+      try {
+        const msg = JSON.parse(String(ev.data)) as ServerMessage<SanitizedEdhState>;
+        switch (msg.type) {
+          case 'welcome':
+            saveSessionToken(this.roomId, msg.sessionToken);
+            this.onEvent({ playerId: msg.playerId, connected: true });
+            break;
+          case 'room_state':
+            this.onEvent({ snapshot: msg.snapshot });
+            break;
+          case 'chat_message':
+            this.onEvent({ chatMessage: msg.message });
+            break;
+          case 'reaction':
+            this.onEvent({ reaction: msg.reaction });
+            break;
+          case 'error':
+            this.onEvent({ error: msg.message });
+            break;
+          case 'pong':
+            break;
+        }
+      } catch {
+        // Ignore malformed payloads
+      }
+    });
+
+    ws.addEventListener('close', () => {
+      this.onEvent({ connected: false });
+      if (!this.closedByUser) {
+        const delay = Math.min(8000, 600 * Math.pow(1.6, this.reconnectAttempt));
+        this.reconnectAttempt += 1;
+        this.reconnectTimer = window.setTimeout(() => this.connect(), delay);
+      }
+    });
+
+    ws.addEventListener('error', () => {
+      this.onEvent({ error: 'Falha na conexão WebSocket com a sala.' });
+    });
+  }
+
+  send(msg: ClientMessage<EdhAction>): void {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(msg));
+    }
+  }
+
+  disconnect(): void {
+    this.closedByUser = true;
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.ws?.close();
+    this.ws = null;
+  }
+}
+
+/**
+ * Local in-browser session running the exact same EDH engine, sanitization,
+ * and bot AI for instant Goldfish (solo) and offline vs-Bots matches.
+ */
+export class LocalRoomSession {
+  private readonly mode: 'goldfish' | 'bots';
+  private readonly localPlayerId = 'local-player';
+  private readonly onEvent: RoomEventHandler;
+  private state: EdhGameState;
+  private seats: LobbySeat[];
+  private chat: ChatMessage[] = [];
+  private botDelayMs = 1100;
+  private botsPaused = false;
+  private botTimer: number | null = null;
+
+  constructor(params: {
+    mode: 'goldfish' | 'bots';
+    formatId?: MagicFormatId;
+    playerName: string;
+    playerDeck: SavedDeck;
+    botCount?: number;
+    botDelayMs?: number;
+    onEvent: RoomEventHandler;
+  }) {
+    this.mode = params.mode;
+    this.onEvent = params.onEvent;
+    this.botDelayMs = params.botDelayMs ?? 1100;
+    const format = getFormatConfig(params.formatId ?? params.playerDeck.formatId);
+
+    const seats: LobbySeat[] = [
+      {
+        playerId: this.localPlayerId,
+        name: params.playerName || 'Você',
+        isBot: false,
+        isHost: true,
+        ready: true,
+        connected: true,
+        deckId: params.playerDeck.id,
+        deckName: params.playerDeck.name,
+      },
+    ];
+
+    const decksByPlayerId: Record<string, SavedDeck> = {
+      [this.localPlayerId]: params.playerDeck,
+    };
+
+    if (params.mode === 'bots') {
+      const defaultBots = Math.max(1, format.defaultPlayers - 1);
+      const count = Math.max(1, Math.min(3, params.botCount ?? defaultBots));
+      const useMirrorDeck = !format.usesCommander;
+      const availableStarters = STARTER_DECKS.filter((d) => d.id !== params.playerDeck.id);
+      const pool = availableStarters.length >= count ? availableStarters : STARTER_DECKS;
+      const botNames = ['Bot Krenko', 'Bot Goreclaw', 'Bot Teysa', 'Bot Talrand'];
+
+      for (let i = 0; i < count; i++) {
+        const deck = useMirrorDeck ? params.playerDeck : pool[i % pool.length];
+        const botId = `bot-${i + 1}`;
+        seats.push({
+          playerId: botId,
+          name: useMirrorDeck
+            ? `Bot ${format.shortLabel}${count > 1 ? ` ${i + 1}` : ''}`
+            : getStarterDeckById(deck.id)?.name.split(' ').slice(-1)[0]
+              ? `Bot ${deck.name.split(' ').slice(-1)[0]}`
+              : botNames[i],
+          isBot: true,
+          isHost: false,
+          ready: true,
+          connected: true,
+          deckId: deck.id,
+          deckName: deck.name,
+          botArchetype: deck.archetype,
+        });
+        decksByPlayerId[botId] = deck;
+      }
+    }
+
+    this.seats = seats;
+    this.state = createInitialEdhState({
+      seats,
+      decksByPlayerId,
+      formatId: format.id,
+      mode: params.mode,
+      now: Date.now(),
+    });
+  }
+
+  start(): void {
+    this.onEvent({ playerId: this.localPlayerId, connected: true });
+    this.emitSnapshot();
+    this.scheduleBotIfNeeded();
+  }
+
+  /** Updates card definitions (e.g., after async Scryfall WebP enrichment). */
+  mergeDefinitions(defs: Record<string, SavedDeck['definitions'][string]>): void {
+    for (const [id, def] of Object.entries(defs)) {
+      if (this.state.definitions[id]) {
+        this.state.definitions[id] = {
+          ...def,
+          effects: this.state.definitions[id].effects ?? def.effects,
+        };
+      } else {
+        this.state.definitions[id] = def;
+      }
+    }
+    this.emitSnapshot();
+  }
+
+  setBotDelay(ms: number): void {
+    this.botDelayMs = Math.max(400, Math.min(4000, ms));
+    this.emitSnapshot();
+  }
+
+  toggleBotsPause(paused?: boolean): void {
+    this.botsPaused = paused ?? !this.botsPaused;
+    if (this.botsPaused && this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    this.emitSnapshot();
+    if (!this.botsPaused) {
+      this.scheduleBotIfNeeded();
+    }
+  }
+
+  dispatchAction(action: EdhAction): void {
+    const res = edhGameAdapter.applyAction(this.state, this.localPlayerId, action, Date.now());
+    if (!res.ok) {
+      this.onEvent({ error: res.error ?? 'Ação inválida.' });
+      return;
+    }
+    this.state = res.state;
+    if (res.notice) {
+      this.onEvent({ notice: res.notice });
+    }
+    this.emitSnapshot();
+    this.scheduleBotIfNeeded();
+  }
+
+  sendChat(text: string): void {
+    const clean = text.trim().slice(0, 280);
+    if (!clean) return;
+    const msg: ChatMessage = {
+      id: `local-msg-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+      senderId: this.localPlayerId,
+      senderName: this.seats[0].name,
+      text: clean,
+      timestamp: Date.now(),
+    };
+    this.chat.push(msg);
+    this.onEvent({ chatMessage: msg });
+  }
+
+  sendReaction(emoji: string): void {
+    const reaction: ReactionEvent = {
+      id: `local-rx-${Date.now()}`,
+      senderId: this.localPlayerId,
+      senderName: this.seats[0].name,
+      emoji,
+      timestamp: Date.now(),
+    };
+    this.onEvent({ reaction });
+  }
+
+  private emitSnapshot(): void {
+    this.onEvent({
+      snapshot: {
+        roomId: this.mode === 'goldfish' ? 'GOLDFISH' : 'BOTS',
+        gameType: 'edh',
+        status: this.state.winnerId ? 'finished' : 'playing',
+        hostId: this.localPlayerId,
+        seats: this.seats,
+        maxPlayers: this.seats.length,
+        botDelayMs: this.botDelayMs,
+        botsPaused: this.botsPaused,
+        chat: this.chat,
+        gameState: edhGameAdapter.sanitizeForPlayer(this.state, this.localPlayerId),
+      },
+    });
+  }
+
+  private scheduleBotIfNeeded(): void {
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+    if (this.botsPaused) return;
+    const check = edhGameAdapter.needsBotStep(this.state);
+    if (!check.shouldAct || !check.botId) return;
+
+    this.botTimer = window.setTimeout(() => {
+      this.botTimer = null;
+      if (this.botsPaused) return;
+      const stepCheck = edhGameAdapter.needsBotStep(this.state);
+      if (!stepCheck.shouldAct || !stepCheck.botId) return;
+
+      const step = executeSafeBotStep(this.state, stepCheck.botId, Date.now());
+      this.state = step.state;
+      this.emitSnapshot();
+      this.scheduleBotIfNeeded();
+    }, this.botDelayMs);
+  }
+
+  destroy(): void {
+    if (this.botTimer !== null) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+  }
+}

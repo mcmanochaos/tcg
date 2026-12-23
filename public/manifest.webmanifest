@@ -1,0 +1,11 @@
+{
+  "name": "MesaTCG — Magic: The Gathering EDH (Commander)",
+  "short_name": "MesaTCG",
+  "description": "Mesa virtual gratuita para Magic: The Gathering EDH (Commander) com amigos online, modo Goldfish e bots.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "lang": "pt-BR"
+}
