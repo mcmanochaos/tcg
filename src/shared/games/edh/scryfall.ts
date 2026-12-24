@@ -1,3 +1,4 @@
+import { applyOraclePatterns } from './oraclePatterns.ts';
 import type {
   CardDefinition,
   CardFaceData,
@@ -129,9 +130,9 @@ export function mergeScryfallCardData(
   fetched: CardDefinition,
   existing?: CardDefinition,
 ): CardDefinition {
-  if (!existing) return fetched;
+  if (!existing) return applyOraclePatterns(fetched);
   if (fetched.isFallback) return existing;
-  return {
+  return applyOraclePatterns({
     ...fetched,
     id: existing.id,
     canBeCommander: existing.canBeCommander || fetched.canBeCommander,
@@ -143,7 +144,7 @@ export function mergeScryfallCardData(
     activatedAbilities: existing.activatedAbilities ?? fetched.activatedAbilities,
     legalities: fetched.legalities ?? existing.legalities,
     keywords: Array.from(new Set([...fetched.keywords, ...existing.keywords])),
-  };
+  });
 }
 
 const KEYWORD_MAP: Array<[string, KeywordAbility]> = [
@@ -235,7 +236,7 @@ export function parseScryfallCard(raw: RawScryfallCard): CardDefinition {
   const canBeCommander =
     (isLegendary && isCreature) || oracle.toLowerCase().includes('can be your commander');
 
-  return {
+  return applyOraclePatterns({
     id: normalizeCardId(raw.name),
     name: raw.name,
     manaCost: primary.manaCost,
@@ -261,7 +262,7 @@ export function parseScryfallCard(raw: RawScryfallCard): CardDefinition {
     legalities: raw.legalities && typeof raw.legalities === 'object' ? { ...raw.legalities } : undefined,
     setCode: raw.set,
     collectorNumber: raw.collector_number,
-  };
+  });
 }
 
 export function chunkScryfallIdentifiers(

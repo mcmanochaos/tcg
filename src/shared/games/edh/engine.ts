@@ -26,6 +26,7 @@ import {
   checkPlayerEliminations,
   getCommanderTaxExtraCost,
 } from './rules.ts';
+import { applyOraclePatterns } from './oraclePatterns.ts';
 import { normalizeCardId } from './scryfall.ts';
 import { TURN_PHASE_ORDER } from './types.ts';
 import type { GameActionResult, GameAdapter } from '../../platform/adapter.ts';
@@ -739,7 +740,9 @@ export function createInitialEdhState(params: {
 
     for (const [defId, def] of Object.entries(deck.definitions)) {
       if (!state.definitions[defId]) {
-        state.definitions[defId] = def;
+        // Imported decks may carry only oracle text; fill structured data
+        // from known patterns. Manual registration always wins.
+        state.definitions[defId] = applyOraclePatterns(def);
       }
     }
 
