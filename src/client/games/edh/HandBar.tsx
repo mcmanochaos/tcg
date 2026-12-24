@@ -11,6 +11,7 @@ import {
   Shuffle,
   Sparkles,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import { CardVisual } from '../../components/CardVisual.tsx';
 import { ManaCostBadges } from '../../components/ManaCostBadges.tsx';
@@ -32,6 +33,7 @@ import type {
   SanitizedEdhState,
   SanitizedPlayerState,
 } from '../../../shared/games/edh/types.ts';
+import { formatAbilityCost, getAbilityUiState } from './abilityUi.ts';
 
 interface HandBarProps {
   localPlayer: SanitizedPlayerState;
@@ -47,6 +49,7 @@ interface HandBarProps {
     cardInstanceId: string,
     options?: { autoPay?: boolean; manualOverride?: boolean },
   ) => void;
+  onRequestActivateAbility: (cardInstanceId: string, abilityIndex: number) => void;
   onHandDragStart: (info: {
     cardInstanceId: string;
     def: CardDefinition;
@@ -71,6 +74,7 @@ export function HandBar({
   onInspectCard,
   onHoverCard,
   onRequestPlayCard,
+  onRequestActivateAbility,
   onHandDragStart,
   onHandDragMove,
   onHandDragEnd,
@@ -292,6 +296,46 @@ export function HandBar({
                 )}
               </>
             )}
+
+            {selectedInst.zone === 'battlefield' &&
+              selectedInst.controllerId === localPlayer.playerId &&
+              (selectedDef.activatedAbilities ?? []).map((ability, abilityIndex) => {
+                const { blocker } = getAbilityUiState(
+                  state,
+                  localPlayer.playerId,
+                  selectedInst.instanceId,
+                  abilityIndex,
+                );
+                const costLabel = formatAbilityCost(ability);
+                const description = ability.description ?? 'Habilidade ativada';
+                return (
+                  <span
+                    key={ability.id}
+                    className="inline-flex flex-wrap items-center gap-1.5"
+                  >
+                    <button
+                      type="button"
+                      disabled={blocker !== null}
+                      onClick={() =>
+                        onRequestActivateAbility(selectedInst.instanceId, abilityIndex)
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-violet-500 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+                      title={
+                        blocker ?? `${costLabel}: ${description}`
+                      }
+                    >
+                      <Zap className="h-3 w-3" /> Ativar habilidade ({costLabel})
+                      {ability.target ? ' • Alvo' : ''}
+                    </button>
+                    <span className="max-w-56 text-[10px] leading-snug text-slate-300">
+                      {description}
+                      {blocker && (
+                        <span className="block font-semibold text-rose-300">{blocker}</span>
+                      )}
+                    </span>
+                  </span>
+                );
+              })}
 
             {isMySelectedCard && selectedInst.zone === 'battlefield' && (
               <>
