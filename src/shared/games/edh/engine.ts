@@ -31,6 +31,7 @@ import { TURN_PHASE_ORDER } from './types.ts';
 import type { GameActionResult, GameAdapter } from '../../platform/adapter.ts';
 import type { LobbySeat } from '../../platform/types.ts';
 import type {
+  ActivatedAbility,
   CardDefinition,
   CardEffect,
   CardInstance,
@@ -319,7 +320,9 @@ function describeEffectList(effects: CardEffect[] | 'manual', targetLabel?: stri
         parts.push(
           eff.isTreasure
             ? `Criar ${eff.count} Tesouro(s)`
-            : `Criar ${eff.count} ficha(s) ${eff.name} ${eff.power}/${eff.toughness}`,
+            : eff.countPerControlledSubtype
+              ? `Criar fichas ${eff.name} ${eff.power}/${eff.toughness} igual ao número de ${eff.countPerControlledSubtype}s que você controla`
+              : `Criar ${eff.count} ficha(s) ${eff.name} ${eff.power}/${eff.toughness}`,
         );
         break;
       case 'add_counters':
@@ -357,6 +360,106 @@ const TRIGGER_TIMING_LABELS: Record<TriggerTiming, string> = {
   dies: 'Ao morrer',
   attack: 'Ao atacar',
 };
+
+function abilityManaCost(ability: ActivatedAbility): string {
+  return ability.cost
+    .filter((c): c is Extract<ActivatedAbility['cost'][number], { type: 'mana' }> => c.type === 'mana')
+    .map((c) => c.manaCost)
+    .join('');
+}
+
+function validateAbilityTarget(
+  state: EdhGameState,
+  actorId: string,
+  ability: ActivatedAbility,
+  targetId?: string,
+): string | null {
+  if (!ability.target) return null;
+  if (!targetId) return 'Escolha um alvo para a habilidade.';
+  const targetPlayer = state.players[targetId];
+  if (ability.target === 'any_player' || ability.target === 'opponent_player') {
+    if (!targetPlayer || targetPlayer.eliminated) return 'Alvo inválido: jogador não encontrado.';
+    if (ability.target === 'opponent_player' && targetId === actorId) {
+      return 'Alvo inválido: escolha um oponente.';
+    }
+    return null;
+  }
+  const card = state.cards[targetId];
+  const def = card ? state.definitions[card.definitionId] : undefined;
+  if (!card || !def?.isCreature || card.zone !== 'battlefield') {
+    return 'Alvo inválido: escolha uma criatura no campo de batalha.';
+  }
+  if (ability.target === 'own_creature' && card.controllerId !== actorId) {
+    return 'Alvo inválido: escolha uma criatura sua.';
+  }
+  if (ability.target === 'opponent_creature' && card.controllerId === actorId) {
+    return 'Alvo inválido: escolha uma criatura de oponente.';
+  }
+  return null;
+}
+
+/**
+ * Why an activated ability cannot be activated right now, or null when it
+ * can. Single source of truth for the engine action, the bot and any future
+ * UI button state. Costs are data: tap and mana are validated here, before
+ * anything is paid, so a rejected activation never mutates the game.
+ */
+export function getActivatedAbilityBlocker(
+  state: EdhGameState,
+  actorId: string,
+  cardInstanceId: string,
+  abilityIndex = 0,
+  targetId?: string,
+): string | null {
+  const player = state.players[actorId];
+  if (!player || player.eliminated) return 'Jogador inválido nesta partida.';
+  if (state.winnerId) return 'A partida já terminou.';
+  const card = state.cards[cardInstanceId];
+  const def = card ? state.definitions[card.definitionId] : undefined;
+  if (!card || !def) return 'Carta não encontrada.';
+  if (card.controllerId !== actorId) return 'Você não controla esta permanente.';
+  if (card.zone !== 'battlefield') return 'A habilidade só pode ser ativada no campo de batalha.';
+  const ability = def.activatedAbilities?.[abilityIndex];
+  if (!ability) return `${def.name} não tem habilidade ativada cadastrada.`;
+
+  if (state.priorityPlayerId !== actorId) {
+    return 'Você não tem prioridade agora.';
+  }
+  if (ability.timing === 'sorcery') {
+    const mainPhase = state.phase === 'main1' || state.phase === 'main2';
+    if (state.activePlayerId !== actorId || !mainPhase || state.stack.length > 0) {
+      return 'Esta habilidade só pode ser ativada na sua fase principal, com a pilha vazia.';
+    }
+  }
+
+  const targetError = validateAbilityTarget(state, actorId, ability, targetId);
+  if (targetError) return targetError;
+
+  const needsTap = ability.cost.some((c) => c.type === 'tap');
+  if (needsTap) {
+    if (card.tapped) return `${def.name} já está virada.`;
+    const hasHaste = def.keywords.includes('haste') || card.tempKeywords.includes('haste');
+    if (def.isCreature && card.summoningSick && !hasHaste) {
+      return `${def.name} tem enjoo de invocação e não pode virar para ativar habilidade.`;
+    }
+  }
+
+  const manaCost = abilityManaCost(ability);
+  if (manaCost) {
+    // A permanent paying {T} cannot also tap itself for the mana part.
+    const plan = computeAutoTapPlan(
+      state,
+      actorId,
+      manaCost,
+      0,
+      needsTap ? [card.instanceId] : [],
+    );
+    if (!plan.canPay) {
+      return `Mana insuficiente para ativar ${def.name} (custo: ${plan.totalCost}, disponível: ${plan.availableTotal}).`;
+    }
+  }
+  return null;
+}
 
 function playerCanRespondOnStack(state: EdhGameState, playerId: string): boolean {
   const player = state.players[playerId];
@@ -1414,6 +1517,102 @@ export function applyEdhAction(
       }
 
       return { ok: true, state, notice };
+    }
+
+    case 'activate_ability': {
+      const card = state.cards[action.cardInstanceId];
+      const def = card ? state.definitions[card.definitionId] : undefined;
+      if (!card || !def) {
+        return { ok: false, state: prevState, error: 'Carta não encontrada.' };
+      }
+      const abilityIndex = action.abilityIndex ?? 0;
+      const ability = def.activatedAbilities?.[abilityIndex];
+      if (!ability) {
+        return {
+          ok: false,
+          state: prevState,
+          error: `${def.name} não tem habilidade ativada cadastrada.`,
+        };
+      }
+      if (!action.manualOverride) {
+        const blocker = getActivatedAbilityBlocker(
+          state,
+          actorId,
+          card.instanceId,
+          abilityIndex,
+          action.targetId,
+        );
+        if (blocker) {
+          return { ok: false, state: prevState, error: blocker };
+        }
+      } else if (card.controllerId !== actorId || card.zone !== 'battlefield') {
+        return {
+          ok: false,
+          state: prevState,
+          error: 'A habilidade só pode ser ativada numa permanente sua no campo de batalha.',
+        };
+      }
+
+      // Pay costs: mana first (auto-tap planner, source excluded when the
+      // ability also costs {T}), then tap the source itself.
+      const needsTap = ability.cost.some((c) => c.type === 'tap');
+      const manaCost = abilityManaCost(ability);
+      if (manaCost) {
+        const plan = computeAutoTapPlan(
+          state,
+          actorId,
+          manaCost,
+          0,
+          needsTap ? [card.instanceId] : [],
+        );
+        if (plan.canPay) {
+          applyAutoTapPlan(state, actorId, plan);
+        } else if (!action.manualOverride) {
+          return {
+            ok: false,
+            state: prevState,
+            error: `Mana insuficiente para ativar ${def.name}.`,
+          };
+        }
+      }
+      if (needsTap) {
+        card.tapped = true;
+      }
+
+      const targetLabel = action.targetId ? getTargetDisplayName(state, action.targetId) : null;
+      const description = ability.description ?? describeEffectList(ability.effects, targetLabel);
+      const stackItem: StackItem = {
+        id: nextId(state, 'stk'),
+        kind: 'ability',
+        sourceCardId: card.instanceId,
+        sourceDefinitionId: def.id,
+        sourceName: def.name,
+        controllerId: actorId,
+        ownerId: card.ownerId,
+        targetIds: action.targetId ? [action.targetId] : [],
+        targetPlayerId:
+          action.targetId && state.players[action.targetId] ? action.targetId : undefined,
+        effect: ability.effects,
+        description,
+      };
+      const stackWasNonEmpty = state.stack.length > 0;
+      state.stack.push(stackItem);
+      if (stackWasNonEmpty) {
+        state.stackResponsesCount += 1;
+      }
+      pushLog(
+        state,
+        `${player.name} ativou a habilidade de ${def.name}: ${description}.`,
+        'action',
+        now,
+        actorId,
+        true,
+      );
+      state.priorityPasses = [];
+      state.priorityPlayerId =
+        state.mode === 'goldfish' ? actorId : getNextLivingPlayerId(state, actorId);
+      advancePriorityWithAutoPass(state, effectCtx, now);
+      return { ok: true, state };
     }
 
     case 'tap_card': {

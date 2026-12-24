@@ -5,6 +5,7 @@ import {
   type ScryfallIdentifier,
 } from './scryfall.ts';
 import type {
+  ActivatedAbility,
   CardDefinition,
   CardEffect,
   KeywordAbility,
@@ -24,6 +25,7 @@ interface SeedCard {
   colors?: ManaColor[];
   keywords?: KeywordAbility[];
   effects?: CardEffect[];
+  activatedAbilities?: ActivatedAbility[];
 }
 
 function makeDef(seed: SeedCard): CardDefinition {
@@ -66,6 +68,7 @@ function makeDef(seed: SeedCard): CardDefinition {
       },
     ],
     effects: seed.effects,
+    activatedAbilities: seed.activatedAbilities,
   };
 }
 
@@ -81,6 +84,7 @@ function c(
     toughness?: string;
     keywords?: KeywordAbility[];
     effects?: CardEffect[];
+    activatedAbilities?: ActivatedAbility[];
   },
 ): CardDefinition {
   return makeDef({ name, manaCost, cmc, typeLine, oracleText, colorIdentity, ...extra });
@@ -179,11 +183,29 @@ const KRENKO_COMMANDER = c(
   '{2}{R}{R}',
   4,
   'Legendary Creature — Goblin Warrior',
-  '{T}: Crie fichas de criatura Goblin vermelha 1/1.',
+  '{T}: Crie X fichas de criatura Goblin vermelha 1/1, onde X é o número de Goblins que você controla.',
   ['R'],
   {
     power: '3',
     toughness: '3',
+    activatedAbilities: [
+      {
+        id: 'krenko-make-goblins',
+        cost: [{ type: 'tap' }],
+        effects: [
+          {
+            type: 'create_token',
+            count: 0,
+            countPerControlledSubtype: 'Goblin',
+            name: 'Goblin',
+            power: 1,
+            toughness: 1,
+            colors: ['R'],
+          },
+        ],
+        description: 'Criar fichas Goblin 1/1 igual ao número de Goblins que você controla',
+      },
+    ],
   },
 );
 

@@ -1,11 +1,12 @@
 import { canCreatureAttack, canCreatureBlock } from './combat.ts';
 import {
+  countControlledSubtype,
   getLegalSpellTargets,
   getSpellTargetRequirement,
   isCardInstantSpeed,
   validateSpellTarget,
 } from './effects.ts';
-import { applyEdhAction } from './engine.ts';
+import { applyEdhAction, getActivatedAbilityBlocker } from './engine.ts';
 import { computeAutoTapPlan } from './mana.ts';
 import {
   getCommanderTaxExtraCost,
@@ -253,6 +254,42 @@ function shouldBotCounterStackItem(state: EdhGameState, botId: string, item: Sta
   }
 
   return false;
+}
+
+/**
+ * Pick a beneficial activated ability worth using in a main phase.
+ * Conservative v1: only tap-cost abilities (so it can never loop), no
+ * required target, and only clearly positive effects. Token makers that
+ * scale with the board (Krenko) wait for a minimum board so the tap is
+ * not wasted on a single token early.
+ */
+function chooseBotActivatedAbility(state: EdhGameState, botId: string): EdhAction | null {
+  const bot = state.players[botId];
+  if (!bot) return null;
+  for (const cid of bot.zones.battlefield) {
+    const card = state.cards[cid];
+    const def = card ? state.definitions[card.definitionId] : undefined;
+    if (!card || !def?.activatedAbilities) continue;
+    for (let i = 0; i < def.activatedAbilities.length; i++) {
+      const ability = def.activatedAbilities[i];
+      if (ability.target) continue;
+      if (!ability.cost.some((c) => c.type === 'tap')) continue;
+      const beneficial = ability.effects.every((e) =>
+        ['create_token', 'draw', 'lifegain', 'add_counters', 'buff_until_eot'].includes(e.type),
+      );
+      if (!beneficial || ability.effects.length === 0) continue;
+      const scaling = ability.effects.find(
+        (e) => e.type === 'create_token' && e.countPerControlledSubtype,
+      );
+      if (scaling && scaling.type === 'create_token' && scaling.countPerControlledSubtype) {
+        const board = countControlledSubtype(state, botId, scaling.countPerControlledSubtype);
+        if (board < 3) continue;
+      }
+      if (getActivatedAbilityBlocker(state, botId, cid, i)) continue;
+      return { type: 'activate_ability', cardInstanceId: cid, abilityIndex: i };
+    }
+  }
+  return null;
 }
 
 export function decideNextBotAction(state: EdhGameState, botId: string): EdhAction | null {
@@ -510,6 +547,11 @@ export function decideNextBotAction(state: EdhGameState, botId: string): EdhActi
           autoPay: true,
         };
       }
+
+      // 3. Activate a beneficial tap ability (e.g. Krenko before combat,
+      // after casting every Goblin spell that grows the token count).
+      const activation = chooseBotActivatedAbility(state, botId);
+      if (activation) return activation;
 
       return { type: 'advance_phase' };
     }

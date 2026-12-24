@@ -179,6 +179,7 @@ export function computeAutoTapPlan(
   playerId: string,
   manaCost: string,
   extraGenericCost = 0,
+  excludeSourceIds: readonly string[] = [],
 ): AutoTapPlan {
   const player = state.players[playerId];
   const parsed = parseManaCost(manaCost);
@@ -196,7 +197,9 @@ export function computeAutoTapPlan(
   }
 
   const pool: ManaPool = { ...player.manaPool };
-  const sources = getPlayerManaSources(state, playerId);
+  const sources = getPlayerManaSources(state, playerId).filter(
+    (src) => !excludeSourceIds.includes(src.cardInstanceId),
+  );
   const availableTotal = getManaPoolTotal(pool) + sources.reduce((sum, s) => sum + s.amount, 0);
 
   if (totalCost === 0) {

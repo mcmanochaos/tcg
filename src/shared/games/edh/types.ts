@@ -92,6 +92,13 @@ export type CardEffect =
       keywords?: KeywordAbility[];
       isTreasure?: boolean;
       typeLine?: string;
+      /**
+       * When set, the token count is resolved dynamically as the number of
+       * creatures the controller controls whose type line contains this
+       * subtype (e.g. Krenko: one Goblin token per Goblin controlled).
+       * `count` is then ignored.
+       */
+      countPerControlledSubtype?: string;
     }
   | {
       type: 'add_counters';
@@ -143,6 +150,36 @@ export type CardEffect =
     };
 
 export type TriggerTiming = 'etb' | 'dies' | 'attack';
+
+/**
+ * Activated ability cost as data (XMage-style pattern, reimplemented here):
+ * the engine knows how to validate and pay each cost kind once, and each
+ * card only declares its costs. New cost kinds (sacrifice, discard, pay
+ * life, ...) can be added as new variants without touching card data.
+ */
+export type AbilityCost =
+  | { type: 'tap' }
+  | { type: 'mana'; manaCost: string };
+
+export type ActivatedAbilityTarget =
+  | 'any_creature'
+  | 'own_creature'
+  | 'opponent_creature'
+  | 'any_player'
+  | 'opponent_player';
+
+export interface ActivatedAbility {
+  /** Stable id within the card definition, e.g. 'krenko-make-goblins'. */
+  id: string;
+  cost: AbilityCost[];
+  effects: CardEffect[];
+  /** Required target kind; omit for untargeted abilities. */
+  target?: ActivatedAbilityTarget;
+  /** 'instant' (default) can be activated whenever the player has priority;
+   *  'sorcery' only on their own main phase with an empty stack. */
+  timing?: 'instant' | 'sorcery';
+  description?: string;
+}
 
 export interface TriggeredEffect {
   timing: TriggerTiming;
@@ -203,6 +240,8 @@ export interface CardDefinition {
   effects?: CardEffect[];
   /** Explicit structured triggers (etb, dies, attack) — never inferred via loose regex. */
   triggers?: TriggeredEffect[];
+  /** Explicit structured activated abilities — never inferred from oracle text. */
+  activatedAbilities?: ActivatedAbility[];
   /** Optional structured bonus & equip cost for Auras and Equipment. */
   attachmentBonus?: EquipmentAuraBonus;
   /** Scryfall legalities map keyed by format (e.g., commander, standard, pioneer, modern, pauper, legacy). */
@@ -427,6 +466,14 @@ export type EdhAction =
       targetPlayerId: string | null;
     }
   | { type: 'tap_for_mana'; cardInstanceId: string; color?: ManaSymbol }
+  | {
+      type: 'activate_ability';
+      cardInstanceId: string;
+      /** Index into the definition's activatedAbilities; defaults to 0. */
+      abilityIndex?: number;
+      targetId?: string;
+      manualOverride?: boolean;
+    }
   | { type: 'tap_card'; cardInstanceId: string; tapped?: boolean }
   | { type: 'untap_all' }
   | { type: 'flip_card'; cardInstanceId: string }
