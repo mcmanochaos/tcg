@@ -525,6 +525,10 @@ export interface SavedDeck {
   archetype?: string;
   description?: string;
   isStarter?: boolean;
+  /** Deck embutido da comunidade (listas populares EDH/Standard), somente leitura. */
+  isCommunity?: boolean;
+  /** Fonte pública da lista (ex.: "EDHREC average deck · dez/2026"). */
+  sourceLabel?: string;
   commanderId: string;
   /** Optional second commander (Partner / Background / Friends Forever). */
   partnerCommanderId?: string;

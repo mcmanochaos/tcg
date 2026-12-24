@@ -1,4 +1,5 @@
 import { STARTER_DECKS } from '../../shared/games/edh/starterDecks.ts';
+import { COMMUNITY_DECKS } from '../../shared/games/edh/communityDecks.ts';
 import type { SavedDeck } from '../../shared/games/edh/types.ts';
 
 const CUSTOM_DECKS_KEY = 'mesatcg:decks:v1';
@@ -24,7 +25,7 @@ export function saveCustomDecks(decks: SavedDeck[]): void {
 }
 
 export function listAllDecks(): SavedDeck[] {
-  return [...STARTER_DECKS, ...loadCustomDecks()];
+  return [...STARTER_DECKS, ...COMMUNITY_DECKS, ...loadCustomDecks()];
 }
 
 export function getDeckById(deckId: string): SavedDeck | undefined {
@@ -34,7 +35,7 @@ export function getDeckById(deckId: string): SavedDeck | undefined {
 export function upsertCustomDeck(deck: SavedDeck): SavedDeck[] {
   const existing = loadCustomDecks();
   const next = existing.filter((d) => d.id !== deck.id);
-  next.unshift({ ...deck, isStarter: false, updatedAt: Date.now() });
+  next.unshift({ ...deck, isStarter: false, isCommunity: false, updatedAt: Date.now() });
   saveCustomDecks(next);
   return next;
 }

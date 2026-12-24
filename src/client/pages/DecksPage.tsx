@@ -520,6 +520,10 @@ export function DecksPage({ onNavigate, onTestGoldfish }: DecksPageProps) {
                         <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
                           Inicial
                         </span>
+                      ) : deck.isCommunity ? (
+                        <span className="rounded-full border border-violet-500/40 bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-300">
+                          Comunidade • {getFormatConfig(deck.formatId).shortLabel}
+                        </span>
                       ) : (
                         <span className="rounded-full border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
                           Custom
@@ -528,9 +532,18 @@ export function DecksPage({ onNavigate, onTestGoldfish }: DecksPageProps) {
                       {cmd && <ColorIdentityPips colors={cmd.colorIdentity} />}
                     </div>
                     <p className="text-xs text-slate-400">
-                      Comandante: <span className="text-slate-200">{cmd?.name ?? '—'}</span> • {total} cartas
+                      {cmd ? (
+                        <>
+                          Comandante: <span className="text-slate-200">{cmd.name}</span> • {total} cartas
+                        </>
+                      ) : (
+                        <>
+                          {getFormatConfig(deck.formatId).label} • {total} cartas
+                        </>
+                      )}
                     </p>
                     {deck.description && <p className="text-[11px] text-slate-500">{deck.description}</p>}
+                    {deck.sourceLabel && <p className="text-[11px] text-slate-500">Fonte: {deck.sourceLabel}</p>}
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -562,7 +575,7 @@ export function DecksPage({ onNavigate, onTestGoldfish }: DecksPageProps) {
                       <Save className="h-3.5 w-3.5" />
                       Duplicar
                     </button>
-                    {!deck.isStarter && (
+                    {!deck.isStarter && !deck.isCommunity && (
                       <button
                         type="button"
                         onClick={() => handleDelete(deck.id)}
