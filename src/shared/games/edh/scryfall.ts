@@ -140,6 +140,7 @@ export function mergeScryfallCardData(
     attachmentBonus: existing.attachmentBonus ?? fetched.attachmentBonus,
     effects: existing.effects ?? fetched.effects,
     triggers: existing.triggers ?? fetched.triggers,
+    activatedAbilities: existing.activatedAbilities ?? fetched.activatedAbilities,
     legalities: fetched.legalities ?? existing.legalities,
     keywords: Array.from(new Set([...fetched.keywords, ...existing.keywords])),
   };

@@ -3,6 +3,7 @@ import {
   createInitialEdhState,
   sanitizeStateForPlayer,
 } from '../../../../shared/games/edh/engine.ts';
+import { mergeScryfallCardData } from '../../../../shared/games/edh/scryfall.ts';
 import { STARTER_DECKS } from '../../../../shared/games/edh/starterDecks.ts';
 import type { CardDefinition, EdhGameState } from '../../../../shared/games/edh/types.ts';
 import { formatAbilityCost, getAbilityUiState } from '../abilityUi.ts';
@@ -158,5 +159,40 @@ describe('ability button UI state', () => {
     state.players.p1.manaPool.R = 0;
     ui = getAbilityUiState(sanitizeStateForPlayer(state, 'p1'), 'p1', id, 0);
     expect(ui.blocker).toContain('Mana insuficiente');
+  });
+
+  it('Scryfall art hydration keeps activated abilities and ETB triggers (button stays visible)', () => {
+    // Regression: mergeScryfallCardData spread the fetched definition and
+    // preserved effects/triggers but dropped activatedAbilities, so after
+    // art hydration Krenko lost his ability and the button never rendered.
+    const state = makeState();
+    const krenko = Object.values(state.definitions).find((d) => d.name === 'Krenko, Mob Boss')!;
+    const fetched: CardDefinition = {
+      ...krenko,
+      effects: undefined,
+      triggers: undefined,
+      activatedAbilities: undefined,
+      faces: krenko.faces.map((f) => ({
+        ...f,
+        imageUris: { display: 'https://cards.scryfall.io/display/front/a/b/krenko.webp' },
+      })),
+    };
+    const merged = mergeScryfallCardData(fetched, krenko);
+    expect(merged.activatedAbilities).toHaveLength(1);
+    expect(merged.activatedAbilities?.[0].id).toBe('krenko-make-goblins');
+
+    const id = putOnBattlefield(state, 'p1', merged);
+    const ui = getAbilityUiState(sanitizeStateForPlayer(state, 'p1'), 'p1', id, 0);
+    expect(ui.blocker).toBeNull();
+
+    // Same preservation for explicit ETB triggers (Goblin Chainwhirler).
+    const chainwhirler = Object.values(STARTER_DECKS[0].definitions).find(
+      (d) => d.name === 'Goblin Chainwhirler',
+    )!;
+    const mergedCw = mergeScryfallCardData(
+      { ...chainwhirler, effects: undefined, triggers: undefined, activatedAbilities: undefined },
+      chainwhirler,
+    );
+    expect(mergedCw.triggers?.[0].timing).toBe('etb');
   });
 });

@@ -230,6 +230,8 @@ export class LocalRoomSession {
         this.state.definitions[id] = {
           ...def,
           effects: this.state.definitions[id].effects ?? def.effects,
+          triggers: this.state.definitions[id].triggers ?? def.triggers,
+          activatedAbilities: this.state.definitions[id].activatedAbilities ?? def.activatedAbilities,
         };
       } else {
         this.state.definitions[id] = def;

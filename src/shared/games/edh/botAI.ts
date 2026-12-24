@@ -25,6 +25,11 @@ import type {
 } from './types.ts';
 
 export const MAX_BOT_ACTIONS_PER_PHASE = 8;
+
+/** Static/activated data plus explicit trigger effects, for bot valuation. */
+function allCardEffects(def: CardDefinition) {
+  return [...(def.effects ?? []), ...(def.triggers ?? []).flatMap((t) => t.effects)];
+}
 export const MAX_BOT_ACTIONS_PER_TURN = 20;
 export const MAX_STACK_RESPONSES = 4;
 
@@ -193,22 +198,22 @@ function scoreSpellPriority(
   let score = def.cmc;
   const earlyGame = turnNumber <= 4;
   if (isCommander) score += earlyGame ? 7 : 9;
-  if (def.effects?.some((e) => e.type === 'mana_rock' || e.type === 'ramp_land' || e.type === 'extra_land_play')) {
+  if (allCardEffects(def).some((e) => e.type === 'mana_rock' || e.type === 'ramp_land' || e.type === 'extra_land_play')) {
     score += earlyGame ? 12 : 5;
   }
-  if (def.effects?.some((e) => e.type === 'create_token')) score += 6;
-  if (def.effects?.some((e) => e.type === 'draw')) score += 5;
-  if (def.effects?.some((e) => e.type === 'drain')) score += 6;
-  if (def.effects?.some((e) => e.type === 'destroy_creature' || e.type === 'bounce' || e.type === 'exile_permanent') && hasOppCreature) {
+  if (allCardEffects(def).some((e) => e.type === 'create_token')) score += 6;
+  if (allCardEffects(def).some((e) => e.type === 'draw')) score += 5;
+  if (allCardEffects(def).some((e) => e.type === 'drain')) score += 6;
+  if (allCardEffects(def).some((e) => e.type === 'destroy_creature' || e.type === 'bounce' || e.type === 'exile_permanent') && hasOppCreature) {
     score += 7;
   }
-  if (def.effects?.some((e) => e.type === 'destroy_artifact_enchantment') && hasOppPermanent) {
+  if (allCardEffects(def).some((e) => e.type === 'destroy_artifact_enchantment') && hasOppPermanent) {
     score += 6;
   }
-  if (def.effects?.some((e) => e.type === 'reanimate')) score += 8;
-  if (def.effects?.some((e) => e.type === 'sacrifice')) score += 6;
-  if (def.effects?.some((e) => e.type === 'tutor_card')) score += earlyGame ? 10 : 7;
-  if (def.effects?.some((e) => e.type === 'draw_discard')) score += 6;
+  if (allCardEffects(def).some((e) => e.type === 'reanimate')) score += 8;
+  if (allCardEffects(def).some((e) => e.type === 'sacrifice')) score += 6;
+  if (allCardEffects(def).some((e) => e.type === 'tutor_card')) score += earlyGame ? 10 : 7;
+  if (allCardEffects(def).some((e) => e.type === 'draw_discard')) score += 6;
   if (def.isCreature) score += 4;
   return score;
 }
@@ -434,7 +439,7 @@ export function decideNextBotAction(state: EdhGameState, botId: string): EdhActi
         const def = card ? state.definitions[card.definitionId] : undefined;
         if (!card || !def || def.isLand) continue;
 
-        const effects = def.effects ?? [];
+        const effects = allCardEffects(def);
         // Skip single-target spells with no legal target
         if (
           effects.length > 0 &&

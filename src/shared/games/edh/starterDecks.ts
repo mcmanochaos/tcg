@@ -11,6 +11,7 @@ import type {
   KeywordAbility,
   ManaColor,
   SavedDeck,
+  TriggeredEffect,
 } from './types.ts';
 
 interface SeedCard {
@@ -25,6 +26,7 @@ interface SeedCard {
   colors?: ManaColor[];
   keywords?: KeywordAbility[];
   effects?: CardEffect[];
+  triggers?: TriggeredEffect[];
   activatedAbilities?: ActivatedAbility[];
 }
 
@@ -68,6 +70,7 @@ function makeDef(seed: SeedCard): CardDefinition {
       },
     ],
     effects: seed.effects,
+    triggers: seed.triggers,
     activatedAbilities: seed.activatedAbilities,
   };
 }
@@ -84,6 +87,7 @@ function c(
     toughness?: string;
     keywords?: KeywordAbility[];
     effects?: CardEffect[];
+    triggers?: TriggeredEffect[];
     activatedAbilities?: ActivatedAbility[];
   },
 ): CardDefinition {
@@ -134,7 +138,10 @@ const SHARED_COLORLESS: CardDefinition[] = [
   c('Solemn Simulacrum', '{4}', 4, 'Artifact Creature — Golem', 'Quando entra, busque um terreno básico virado. Quando morre, compre uma carta.', [], {
     power: '2',
     toughness: '2',
-    effects: [{ type: 'ramp_land', count: 1, tapped: true }],
+    triggers: [
+      { timing: 'etb', effects: [{ type: 'ramp_land', count: 1, tapped: true }] },
+      { timing: 'dies', effects: [{ type: 'draw', count: 1 }] },
+    ],
   }),
   c('Swiftfoot Boots', '{2}', 2, 'Artifact — Equipment', 'A criatura equipada tem resistência a magia e ímpeto.', [], {
     effects: [{ type: 'buff_until_eot', power: 0, toughness: 0, target: 'own_creature', grantKeywords: ['haste', 'hexproof'] }],
@@ -143,7 +150,7 @@ const SHARED_COLORLESS: CardDefinition[] = [
     effects: [{ type: 'buff_until_eot', power: 0, toughness: 0, target: 'own_creature', grantKeywords: ['haste', 'hexproof'] }],
   }),
   c('Skullclamp', '{1}', 1, 'Artifact — Equipment', 'A criatura equipada recebe +1/-1. Quando morre, compre 2 cartas.', [], {
-    effects: [{ type: 'draw', count: 2 }],
+    triggers: [{ timing: 'dies', effects: [{ type: 'draw', count: 2 }] }],
   }),
   c('Burnished Hart', '{3}', 3, 'Artifact Creature — Elk', '{3}, sacrifique: busque até 2 terrenos básicos virados.', [], {
     power: '2',
@@ -161,7 +168,7 @@ const SHARED_COLORLESS: CardDefinition[] = [
   c('Meteor Golem', '{7}', 7, 'Artifact Creature — Golem', 'Quando entra, destrua uma permanente de oponente.', [], {
     power: '3',
     toughness: '3',
-    effects: [{ type: 'destroy_creature', target: 'opponent_creature' }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'destroy_creature', target: 'opponent_creature' }] }],
   }),
   c('Pristine Talisman', '{3}', 3, 'Artifact', '{T}: Adicione {C} e ganhe vida.', [], {
     effects: [
@@ -224,7 +231,7 @@ const KRENKO_RED_CARDS: CardDefinition[] = [
   c('Goblin Bushwhacker', '{R}', 1, 'Creature — Goblin Warrior', 'Suas criaturas ganham +1/+0 e ímpeto.', ['R'], {
     power: '1',
     toughness: '1',
-    effects: [{ type: 'buff_until_eot', power: 1, toughness: 0, target: 'own_team', grantKeywords: ['haste'] }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'buff_until_eot', power: 1, toughness: 0, target: 'own_team', grantKeywords: ['haste'] }] }],
   }),
   c('Goblin Piledriver', '{1}{R}', 2, 'Creature — Goblin Warrior', 'Ataca mais forte com outros Goblins.', ['R'], {
     power: '1',
@@ -234,12 +241,12 @@ const KRENKO_RED_CARDS: CardDefinition[] = [
   c('Goblin Instigator', '{1}{R}', 2, 'Creature — Goblin Rogue', 'Quando entra, crie uma ficha Goblin 1/1.', ['R'], {
     power: '1',
     toughness: '1',
-    effects: [{ type: 'create_token', count: 1, name: 'Goblin', power: 1, toughness: 1, colors: ['R'] }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'create_token', count: 1, name: 'Goblin', power: 1, toughness: 1, colors: ['R'] }] }],
   }),
   c('Mogg War Marshal', '{1}{R}', 2, 'Creature — Goblin Warrior', 'Quando entra, crie uma ficha Goblin 1/1.', ['R'], {
     power: '1',
     toughness: '1',
-    effects: [{ type: 'create_token', count: 1, name: 'Goblin', power: 1, toughness: 1, colors: ['R'] }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'create_token', count: 1, name: 'Goblin', power: 1, toughness: 1, colors: ['R'] }] }],
   }),
   c('Dragon Fodder', '{1}{R}', 2, 'Sorcery', 'Crie duas fichas de criatura Goblin vermelha 1/1.', ['R'], {
     effects: [{ type: 'create_token', count: 2, name: 'Goblin', power: 1, toughness: 1, colors: ['R'] }],
@@ -267,7 +274,7 @@ const KRENKO_RED_CARDS: CardDefinition[] = [
   c('Goblin Matron', '{2}{R}', 3, 'Creature — Goblin', 'Quando entra, compre uma carta.', ['R'], {
     power: '1',
     toughness: '1',
-    effects: [{ type: 'draw', count: 1 }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'draw', count: 1 }] }],
   }),
   c('Goblin Rabblemaster', '{2}{R}', 3, 'Creature — Goblin Warrior', 'Cria fichas Goblin 1/1.', ['R'], {
     power: '2',
@@ -279,12 +286,12 @@ const KRENKO_RED_CARDS: CardDefinition[] = [
   c('Beetleback Chief', '{2}{R}{R}', 4, 'Creature — Goblin Warrior', 'Quando entra, crie duas fichas Goblin 1/1.', ['R'], {
     power: '2',
     toughness: '2',
-    effects: [{ type: 'create_token', count: 2, name: 'Goblin', power: 1, toughness: 1, colors: ['R'] }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'create_token', count: 2, name: 'Goblin', power: 1, toughness: 1, colors: ['R'] }] }],
   }),
   c('Siege-Gang Commander', '{3}{R}{R}', 5, 'Creature — Goblin', 'Quando entra, crie três fichas Goblin 1/1.', ['R'], {
     power: '2',
     toughness: '2',
-    effects: [{ type: 'create_token', count: 3, name: 'Goblin', power: 1, toughness: 1, colors: ['R'] }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'create_token', count: 3, name: 'Goblin', power: 1, toughness: 1, colors: ['R'] }] }],
   }),
   c('Krenko, Tin Street Kingpin', '{2}{R}', 3, 'Legendary Creature — Goblin', 'Ganha +1/+1 e cria Goblins.', ['R'], {
     power: '1',
@@ -359,7 +366,7 @@ const KRENKO_RED_CARDS: CardDefinition[] = [
     power: '2',
     toughness: '2',
     keywords: ['haste'],
-    effects: [{ type: 'draw', count: 2 }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'draw', count: 2 }] }],
   }),
   c('Shared Animosity', '{2}{R}', 3, 'Enchantment', 'Suas criaturas ganham +2/+0 até o fim do turno.', ['R'], {
     effects: [{ type: 'buff_until_eot', power: 2, toughness: 0, target: 'own_team' }],
@@ -376,7 +383,7 @@ const KRENKO_RED_CARDS: CardDefinition[] = [
     power: '3',
     toughness: '3',
     keywords: ['first_strike'],
-    effects: [{ type: 'damage', amount: 1, target: 'each_opponent' }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'damage', amount: 1, target: 'each_opponent' }] }],
   }),
   c('Reckless Impulse', '{1}{R}', 2, 'Sorcery', 'Compre 2 cartas.', ['R'], { effects: [{ type: 'draw', count: 2 }] }),
   c('Strike It Rich', '{R}', 1, 'Sorcery', 'Crie uma ficha de Tesouro.', ['R'], {
@@ -458,7 +465,7 @@ const GORECLAW_GREEN_CARDS: CardDefinition[] = [
     effects: [{ type: 'buff_until_eot', power: 3, toughness: 3, target: 'own_team', grantKeywords: ['trample'] }],
   }),
   c("Garruk's Uprising", '{2}{G}', 3, 'Enchantment', 'Suas criaturas têm atropelar. Compre uma carta.', ['G'], {
-    effects: [{ type: 'draw', count: 1 }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'draw', count: 1 }] }],
   }),
   c('Elemental Bond', '{2}{G}', 3, 'Enchantment', 'Compre uma carta.', ['G'], { effects: [{ type: 'draw', count: 1 }] }),
   c('Colossal Dreadmaw', '{4}{G}{G}', 6, 'Creature — Dinosaur', 'Atropelar.', ['G'], { power: '6', toughness: '6', keywords: ['trample'] }),
@@ -471,24 +478,24 @@ const GORECLAW_GREEN_CARDS: CardDefinition[] = [
   c('Terastodon', '{6}{G}{G}', 8, 'Creature — Elephant', 'Quando entra, destrói ameaça.', ['G'], {
     power: '9',
     toughness: '9',
-    effects: [{ type: 'destroy_creature', target: 'opponent_creature' }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'destroy_creature', target: 'opponent_creature' }] }],
   }),
   c('Woodfall Primus', '{5}{G}{G}{G}', 8, 'Creature — Treefolk Shaman', 'Atropelar. Destrói permanente.', ['G'], {
     power: '6',
     toughness: '6',
     keywords: ['trample'],
-    effects: [{ type: 'destroy_artifact_enchantment', target: 'opponent_permanent' }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'destroy_artifact_enchantment', target: 'opponent_permanent' }] }],
   }),
   c('Acidic Slime', '{3}{G}{G}', 5, 'Creature — Ooze', 'Toque mortífero. Destrói artefato ou encantamento.', ['G'], {
     power: '2',
     toughness: '2',
     keywords: ['deathtouch'],
-    effects: [{ type: 'destroy_artifact_enchantment', target: 'opponent_permanent' }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'destroy_artifact_enchantment', target: 'opponent_permanent' }] }],
   }),
   c('Reclamation Sage', '{2}{G}', 3, 'Creature — Elf Shaman', 'Destrói artefato ou encantamento alvo.', ['G'], {
     power: '2',
     toughness: '1',
-    effects: [{ type: 'destroy_artifact_enchantment', target: 'opponent_permanent' }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'destroy_artifact_enchantment', target: 'opponent_permanent' }] }],
   }),
   c('Elder Gargaroth', '{3}{G}{G}', 5, 'Creature — Beast', 'Vigilância, alcance, atropelar.', ['G'], {
     power: '6',
@@ -504,18 +511,18 @@ const GORECLAW_GREEN_CARDS: CardDefinition[] = [
   c('Avenger of Zendikar', '{5}{G}{G}', 7, 'Creature — Elemental', 'Cria fichas Planta.', ['G'], {
     power: '5',
     toughness: '5',
-    effects: [{ type: 'create_token', count: 3, name: 'Plant', power: 0, toughness: 1, colors: ['G'] }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'create_token', count: 3, name: 'Plant', power: 0, toughness: 1, colors: ['G'] }] }],
   }),
   c('Thragtusk', '{4}{G}', 5, 'Creature — Beast', 'Quando entra, ganhe 5 de vida.', ['G'], {
     power: '5',
     toughness: '3',
-    effects: [{ type: 'lifegain', amount: 5 }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'lifegain', amount: 5 }] }],
   }),
   c('Pelakka Wurm', '{4}{G}{G}{G}', 7, 'Creature — Wurm', 'Atropelar. Ganhe 7 de vida.', ['G'], {
     power: '7',
     toughness: '7',
     keywords: ['trample'],
-    effects: [{ type: 'lifegain', amount: 7 }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'lifegain', amount: 7 }] }],
   }),
   c('Silklash Spider', '{3}{G}{G}', 5, 'Creature — Spider', 'Alcance.', ['G'], { power: '2', toughness: '7', keywords: ['reach'] }),
   c('Giant Spider', '{3}{G}', 4, 'Creature — Spider', 'Alcance.', ['G'], { power: '2', toughness: '4', keywords: ['reach'] }),
@@ -610,22 +617,22 @@ const TEYSA_WB_CARDS: CardDefinition[] = [
   c('Blood Artist', '{1}{B}', 2, 'Creature — Vampire', 'Drena cada oponente.', ['B'], {
     power: '0',
     toughness: '1',
-    effects: [{ type: 'drain', amount: 2, target: 'each_opponent' }],
+    triggers: [{ timing: 'dies', effects: [{ type: 'drain', amount: 2, target: 'each_opponent' }] }],
   }),
   c('Zulaport Cutthroat', '{1}{B}', 2, 'Creature — Human Rogue Ally', 'Drena cada oponente.', ['B'], {
     power: '1',
     toughness: '1',
-    effects: [{ type: 'drain', amount: 2, target: 'each_opponent' }],
+    triggers: [{ timing: 'dies', effects: [{ type: 'drain', amount: 2, target: 'each_opponent' }] }],
   }),
   c('Cruel Celebrant', '{W}{B}', 2, 'Creature — Vampire', 'Drena cada oponente.', ['W', 'B'], {
     power: '1',
     toughness: '2',
-    effects: [{ type: 'drain', amount: 2, target: 'each_opponent' }],
+    triggers: [{ timing: 'dies', effects: [{ type: 'drain', amount: 2, target: 'each_opponent' }] }],
   }),
   c('Bastion of Remembrance', '{2}{B}', 3, 'Enchantment', 'Crie ficha 1/1. Drena oponentes.', ['B'], {
-    effects: [
-      { type: 'create_token', count: 1, name: 'Human', power: 1, toughness: 1, colors: ['W'] },
-      { type: 'drain', amount: 1, target: 'each_opponent' },
+    triggers: [
+      { timing: 'etb', effects: [{ type: 'create_token', count: 1, name: 'Human', power: 1, toughness: 1, colors: ['W'] }] },
+      { timing: 'dies', effects: [{ type: 'drain', amount: 1, target: 'each_opponent' }] },
     ],
   }),
   c('Doomed Traveler', '{W}', 1, 'Creature — Human Soldier', 'Quando morre, cria Espírito 1/1 com voar.', ['W'], {
@@ -661,7 +668,7 @@ const TEYSA_WB_CARDS: CardDefinition[] = [
     power: '6',
     toughness: '6',
     keywords: ['deathtouch'],
-    effects: [{ type: 'create_token', count: 2, name: 'Zombie', power: 2, toughness: 2, colors: ['B'] }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'create_token', count: 2, name: 'Zombie', power: 2, toughness: 2, colors: ['B'] }] }],
   }),
   c('Elenda, the Dusk Rose', '{2}{W}{B}', 4, 'Legendary Creature — Vampire Knight', 'Vínculo com a vida.', ['W', 'B'], {
     power: '1',
@@ -790,18 +797,18 @@ const TALRAND_BLUE_CARDS: CardDefinition[] = [
     power: '2',
     toughness: '2',
     keywords: ['flying'],
-    effects: [{ type: 'draw', count: 2 }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'draw', count: 2 }] }],
   }),
   c('Cloudkin Seer', '{2}{U}', 3, 'Creature — Elemental Wizard', 'Voar. Compre 1 carta.', ['U'], {
     power: '2',
     toughness: '1',
     keywords: ['flying'],
-    effects: [{ type: 'draw', count: 1 }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'draw', count: 1 }] }],
   }),
   c('Aethersnipe', '{5}{U}', 6, 'Creature — Elemental', 'Devolve criatura alvo para a mão.', ['U'], {
     power: '4',
     toughness: '4',
-    effects: [{ type: 'bounce', target: 'opponent_creature' }],
+    triggers: [{ timing: 'etb', effects: [{ type: 'bounce', target: 'opponent_creature' }] }],
   }),
   c('Winged Words', '{2}{U}', 3, 'Sorcery', 'Compre 2 cartas.', ['U'], { effects: [{ type: 'draw', count: 2 }] }),
   c('Think Twice', '{1}{U}', 2, 'Instant', 'Compre 1 carta.', ['U'], { effects: [{ type: 'draw', count: 1 }] }),

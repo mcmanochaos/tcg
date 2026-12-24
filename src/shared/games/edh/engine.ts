@@ -1465,7 +1465,13 @@ export function applyEdhAction(
       removeCardFromAllZones(state, card.instanceId);
       card.revealedTo = ['*'];
 
-      const hasStructuredEffects = Boolean(!def.isLand && !def.isFallback && def.effects && def.effects.length > 0);
+      // Permanent spells do NOT execute def.effects on resolution: those are
+      // static/activated data (mana rocks, equipment, lords). Enter-the-
+      // battlefield effects must be declared as explicit etb triggers,
+      // enqueued when the permanent enters (see resolveStackTopItem).
+      const hasStructuredEffects = Boolean(
+        def.isInstantOrSorcery && !def.isFallback && def.effects && def.effects.length > 0,
+      );
       const effectPayload: CardEffect[] | 'manual' = hasStructuredEffects ? def.effects! : 'manual';
       const stackItem: StackItem = {
         id: nextId(state, 'stk'),
@@ -1490,7 +1496,7 @@ export function applyEdhAction(
       state.priorityPlayerId =
         state.mode === 'goldfish' ? actorId : getNextLivingPlayerId(state, actorId);
 
-      if (!hasStructuredEffects && !def.isLand && !def.isCreature) {
+      if (!hasStructuredEffects && !def.isLand && !def.isCreature && !def.triggers?.length) {
         notice = targetLabel
           ? `${player.name} colocou ${def.name} na pilha mirando em ${targetLabel}. Efeito não automatizado — resolva manualmente.`
           : 'Carta na pilha sem efeito automatizado — resolva manualmente.';

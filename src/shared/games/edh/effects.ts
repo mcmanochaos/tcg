@@ -168,9 +168,9 @@ export function getSpellTargetRequirement(def: CardDefinition): SpellTargetRequi
     return makeRequirement(ownOnly ? 'own_creature' : 'any_creature', 'structured', false);
   }
 
-  if (def.effects && def.effects.length > 0) {
+  if ((def.effects && def.effects.length > 0) || (def.triggers && def.triggers.length > 0)) {
     if (def.isInstantOrSorcery) {
-      for (const eff of def.effects) {
+      for (const eff of def.effects ?? []) {
         switch (eff.type) {
           case 'destroy_creature':
             return makeRequirement(
@@ -255,8 +255,13 @@ export function getSpellTargetRequirement(def: CardDefinition): SpellTargetRequi
       return null;
     }
 
-    // Non-instant/sorcery permanents: only opponent-targeted ETB removal is treated as optional target
-    for (const eff of def.effects) {
+    // Non-instant/sorcery permanents: only opponent-targeted ETB removal is treated as optional target.
+    // ETB effects live in explicit triggers; loose def.effects on a permanent
+    // are static/activated data and never require a cast target.
+    const etbEffects = (def.triggers ?? [])
+      .filter((t) => t.timing === 'etb')
+      .flatMap((t) => t.effects);
+    for (const eff of etbEffects) {
       if (eff.type === 'destroy_creature') {
         return makeRequirement(
           eff.target === 'any_creature' ? 'any_creature' : 'opponent_creature',
