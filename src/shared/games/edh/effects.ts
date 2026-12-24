@@ -863,6 +863,24 @@ function findBestOpponentArtifactOrEnchantment(
   return best;
 }
 
+/** Count creatures a player controls whose type line contains the subtype. */
+export function countControlledSubtype(
+  state: EdhGameState,
+  controllerId: string,
+  subtype: string,
+): number {
+  const player = state.players[controllerId];
+  if (!player) return 0;
+  const needle = subtype.toLowerCase();
+  let count = 0;
+  for (const cid of player.zones.battlefield) {
+    const card = state.cards[cid];
+    const def = card ? state.definitions[card.definitionId] : undefined;
+    if (card && def?.isCreature && def.typeLine.toLowerCase().includes(needle)) count += 1;
+  }
+  return count;
+}
+
 export function executeEffectList(
   state: EdhGameState,
   controllerId: string,
@@ -1030,7 +1048,10 @@ function applySingleEffect(
     }
 
     case 'create_token': {
-      if (!Number.isFinite(effect.count) || effect.count <= 0 || !effect.name.trim()) {
+      const tokenCount = effect.countPerControlledSubtype
+        ? countControlledSubtype(state, controllerId, effect.countPerControlledSubtype)
+        : effect.count;
+      if (!Number.isFinite(tokenCount) || tokenCount <= 0 || !effect.name.trim()) {
         return;
       }
       ctx.spawnToken(state, controllerId, {
@@ -1041,12 +1062,12 @@ function applySingleEffect(
         keywords: effect.keywords,
         typeLine: effect.typeLine,
         isTreasure: effect.isTreasure,
-        count: effect.count,
+        count: tokenCount,
       });
       ctx.addLog(
         effect.isTreasure
-          ? `${player.name} criou ${effect.count} ficha(s) de Tesouro (${sourceName}).`
-          : `${player.name} criou ${effect.count} ficha(s) ${effect.name} ${effect.power}/${effect.toughness} (${sourceName}).`,
+          ? `${player.name} criou ${tokenCount} ficha(s) de Tesouro (${sourceName}).`
+          : `${player.name} criou ${tokenCount} ficha(s) ${effect.name} ${effect.power}/${effect.toughness} (${sourceName}).`,
         'action',
         controllerId,
       );
