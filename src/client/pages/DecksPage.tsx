@@ -11,7 +11,15 @@ import {
 } from 'lucide-react';
 import { FanContentFooter } from '../components/FanContentFooter.tsx';
 import { ColorIdentityPips } from '../components/ManaCostBadges.tsx';
-import { deleteCustomDeck, listAllDecks, upsertCustomDeck } from '../lib/deckStorage.ts';
+import {
+  deleteCustomDeck,
+  deleteCustomOpDeck,
+  listAllDecks,
+  listAllOpDecks,
+  upsertCustomDeck,
+  upsertCustomOpDeck,
+} from '../lib/deckStorage.ts';
+import { fetchOpCardsByCodes } from '../lib/onePieceClient.ts';
 import { fetchCardsByIdentifiers } from '../lib/scryfallClient.ts';
 import { parseDecklist } from '../../shared/games/edh/deckParser.ts';
 import {
@@ -27,14 +35,34 @@ import type {
   DeckValidationResult,
   SavedDeck,
 } from '../../shared/games/edh/types.ts';
+import { OP_BUILTIN_CATALOG } from '../../shared/games/onepiece/cardCatalog.ts';
+import { formatOpDecklistText, parseOpDecklist } from '../../shared/games/onepiece/deckParser.ts';
+import { validateOpDeck } from '../../shared/games/onepiece/rules.ts';
+import type {
+  OpCardDefinition,
+  OpDeckValidationResult,
+  OpSavedDeck,
+} from '../../shared/games/onepiece/types.ts';
+import type { GameType } from '../../shared/platform/types.ts';
 
 interface DecksPageProps {
   onNavigate: (path: string) => void;
   onTestGoldfish: (deckId: string) => void;
+  onTestOpGame?: (mode: 'goldfish' | 'bots', deckId: string) => void;
 }
 
-export function DecksPage({ onNavigate, onTestGoldfish }: DecksPageProps) {
+export function DecksPage({ onNavigate, onTestGoldfish, onTestOpGame }: DecksPageProps) {
+  const [selectedGame, setSelectedGame] = useState<GameType>('edh');
   const [decks, setDecks] = useState<SavedDeck[]>(() => listAllDecks());
+  const [opDecks, setOpDecks] = useState<OpSavedDeck[]>(() => listAllOpDecks());
+  const [opDeckName, setOpDeckName] = useState('');
+  const [opRawList, setOpRawList] = useState('');
+  const [opLoading, setOpLoading] = useState(false);
+  const [opWarnings, setOpWarnings] = useState<string[]>([]);
+  const [opPreviewDeck, setOpPreviewDeck] = useState<OpSavedDeck | null>(null);
+  const [opValidation, setOpValidation] = useState<OpDeckValidationResult | null>(null);
+  const [opFeedback, setOpFeedback] = useState<string | null>(null);
+  const [opConfirmDeleteId, setOpConfirmDeleteId] = useState<string | null>(null);
   const [deckName, setDeckName] = useState('');
   const [selectedFormatId, setSelectedFormatId] = useState<MagicFormatId>(DEFAULT_FORMAT_ID);
   const [rawList, setRawList] = useState('');
@@ -309,6 +337,152 @@ export function DecksPage({ onNavigate, onTestGoldfish }: DecksPageProps) {
     }
   };
 
+  const handleOpImport = async () => {
+    setOpFeedback(null);
+    setOpPreviewDeck(null);
+    setOpValidation(null);
+    if (!opRawList.trim()) {
+      setOpFeedback('Cole uma decklist de One Piece antes de importar.');
+      return;
+    }
+
+    const parsed = parseOpDecklist(opRawList, OP_BUILTIN_CATALOG);
+    setOpWarnings(parsed.warnings);
+
+    const requestItems: Array<{ code: string; nameHint?: string; isLeader?: boolean }> = [];
+    if (parsed.leaderCode) {
+      requestItems.push({ code: parsed.leaderCode, isLeader: true });
+    }
+    for (const e of parsed.entries) {
+      requestItems.push({ code: e.code, nameHint: e.nameHint });
+    }
+    if (requestItems.length === 0) {
+      setOpFeedback('Nenhuma carta reconhecida na lista.');
+      return;
+    }
+
+    setOpLoading(true);
+    try {
+      const { cards, missingCodes } = await fetchOpCardsByCodes(requestItems);
+      const leaderCode = parsed.leaderCode ?? '';
+      const leaderDef = leaderCode ? cards[leaderCode] ?? null : null;
+      const valEntries = parsed.entries.map((e) => ({
+        definition: cards[e.code],
+        quantity: e.quantity,
+      }));
+      const val = validateOpDeck(leaderDef, valEntries);
+      setOpValidation(val);
+
+      const fallbackName = leaderDef ? `Deck — ${leaderDef.name}` : 'Deck One Piece';
+      setOpPreviewDeck({
+        id: `op-custom-${Date.now()}`,
+        name: opDeckName.trim() || fallbackName,
+        archetype: leaderDef?.colors.join('/') || 'Importado',
+        description: `Lista One Piece com ${val.totalCards} carta(s).`,
+        isStarter: false,
+        leaderCode,
+        entries: parsed.entries.map((e) => ({ code: e.code, quantity: e.quantity })),
+        definitions: cards,
+        updatedAt: Date.now(),
+      });
+
+      if (missingCodes.length > 0) {
+        setOpFeedback(
+          `${missingCodes.length} carta(s) indisponíveis remotamente — criadas em modo texto: ${missingCodes.slice(0, 6).join(', ')}${missingCodes.length > 6 ? '...' : ''}.`,
+        );
+      } else {
+        setOpFeedback('Lista de One Piece carregada com cache local!');
+      }
+    } catch (err) {
+      setOpFeedback(err instanceof Error ? err.message : 'Erro ao importar lista.');
+    } finally {
+      setOpLoading(false);
+    }
+  };
+
+  const handleOpLeaderChange = (nextLeaderCode: string) => {
+    if (!opPreviewDeck) return;
+    const prevLeaderCode = opPreviewDeck.leaderCode;
+    if (prevLeaderCode === nextLeaderCode) return;
+    const qtyMap = new Map<string, number>();
+    for (const e of opPreviewDeck.entries) {
+      qtyMap.set(e.code, (qtyMap.get(e.code) ?? 0) + e.quantity);
+    }
+    if (prevLeaderCode && opPreviewDeck.definitions[prevLeaderCode]) {
+      qtyMap.set(prevLeaderCode, (qtyMap.get(prevLeaderCode) ?? 0) + 1);
+    }
+    if (nextLeaderCode && opPreviewDeck.definitions[nextLeaderCode]) {
+      const cur = qtyMap.get(nextLeaderCode) ?? 0;
+      if (cur <= 1) qtyMap.delete(nextLeaderCode);
+      else qtyMap.set(nextLeaderCode, cur - 1);
+    }
+    const nextEntries = Array.from(qtyMap.entries()).map(([code, quantity]) => ({ code, quantity }));
+    const nextLeader = nextLeaderCode ? opPreviewDeck.definitions[nextLeaderCode] ?? null : null;
+    const val = validateOpDeck(
+      nextLeader,
+      nextEntries.map((e) => ({ definition: opPreviewDeck.definitions[e.code], quantity: e.quantity })),
+    );
+    setOpValidation(val);
+    setOpPreviewDeck({
+      ...opPreviewDeck,
+      leaderCode: nextLeaderCode,
+      entries: nextEntries,
+      description: `Lista One Piece com ${val.totalCards} carta(s).`,
+    });
+  };
+
+  const handleSaveOpDeck = () => {
+    if (!opPreviewDeck || !opPreviewDeck.leaderCode) return;
+    const toSave: OpSavedDeck = {
+      ...opPreviewDeck,
+      name: opDeckName.trim() || opPreviewDeck.name,
+    };
+    upsertCustomOpDeck(toSave);
+    setOpDecks(listAllOpDecks());
+    setOpFeedback(`Deck "${toSave.name}" salvo no navegador!`);
+  };
+
+  const handleDuplicateOpDeck = (deck: OpSavedDeck) => {
+    const copy: OpSavedDeck = {
+      ...deck,
+      id: `op-custom-${Date.now()}`,
+      name: `${deck.name} (Cópia)`,
+      isStarter: false,
+      updatedAt: Date.now(),
+    };
+    upsertCustomOpDeck(copy);
+    setOpDecks(listAllOpDecks());
+    setOpFeedback(`Deck duplicado como "${copy.name}".`);
+  };
+
+  const handleDeleteOpDeck = (deckId: string) => {
+    if (opConfirmDeleteId !== deckId) {
+      setOpConfirmDeleteId(deckId);
+      window.setTimeout(() => setOpConfirmDeleteId((prev) => (prev === deckId ? null : prev)), 4000);
+      return;
+    }
+    deleteCustomOpDeck(deckId);
+    setOpConfirmDeleteId(null);
+    setOpDecks(listAllOpDecks());
+  };
+
+  const handleExportOpText = (deck: OpSavedDeck) => {
+    const content = formatOpDecklistText(deck);
+    try {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${deck.name.replace(/[^a-zA-Z0-9_-]+/g, '_')}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setOpFeedback(`Decklist "${deck.name}" exportada no formato OPTCGSim (.txt).`);
+    } catch {
+      void navigator.clipboard?.writeText(content);
+      setOpFeedback(`Decklist "${deck.name}" copiada para a área de transferência.`);
+    }
+  };
+
   const targetSizeText =
     selectedFormat.exactDeckSize !== undefined
       ? `${selectedFormat.exactDeckSize}`
@@ -330,13 +504,254 @@ export function DecksPage({ onNavigate, onTestGoldfish }: DecksPageProps) {
             <div>
               <h1 className="text-lg font-bold text-slate-100">Gerenciador de Decks</h1>
               <p className="text-xs text-slate-400">
-                Commander, Standard, Pioneer, Modern, Pauper, Legacy e Casual
+                {selectedGame === 'onepiece'
+                  ? 'One Piece Card Game · 1 Líder + 50 cartas (OPTCGSim / Limitless)'
+                  : 'Commander, Standard, Pioneer, Modern, Pauper, Legacy e Casual'}
               </p>
             </div>
+          </div>
+
+          <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-1">
+            <button
+              type="button"
+              onClick={() => setSelectedGame('edh')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                selectedGame === 'edh'
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              Magic: The Gathering
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedGame('onepiece')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                selectedGame === 'onepiece'
+                  ? 'bg-rose-500 text-white'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              One Piece CG
+            </button>
           </div>
         </div>
       </header>
 
+      {selectedGame === 'onepiece' ? (
+        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[1.05fr_0.95fr]">
+          <section className="mesa-panel space-y-4 rounded-2xl p-5">
+            <div className="flex items-center gap-2">
+              <Upload className="h-5 w-5 text-rose-400" />
+              <h2 className="text-base font-bold text-slate-100">Importar Decklist One Piece</h2>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-400">Nome do deck</label>
+              <input
+                type="text"
+                value={opDeckName}
+                onChange={(e) => setOpDeckName(e.target.value)}
+                placeholder="Ex: Red Luffy Aggro"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-rose-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-400">
+                Lista (OPTCGSim `4xOP01-016` ou Limitless `4 OP01-016 Nami`)
+              </label>
+              <textarea
+                value={opRawList}
+                onChange={(e) => setOpRawList(e.target.value)}
+                rows={11}
+                placeholder={`# Leader\n1xST01-001\n\n# Deck (50)\n4xST01-006\n4xST01-007\n4 OP01-016 Nami\n...`}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950/80 p-3 font-mono text-xs leading-relaxed text-slate-100 placeholder-slate-600 focus:border-rose-400 focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={opLoading}
+              onClick={() => void handleOpImport()}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-400 disabled:opacity-60"
+            >
+              <Download className="h-4 w-4" />
+              {opLoading ? 'Buscando cartas e cacheando...' : 'Importar e Validar'}
+            </button>
+
+            {opFeedback && (
+              <div className="rounded-xl border border-slate-700 bg-slate-900/90 px-3 py-2 text-xs text-slate-200">
+                {opFeedback}
+              </div>
+            )}
+
+            {opWarnings.length > 0 && (
+              <ul className="space-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                {opWarnings.map((w, idx) => (
+                  <li key={idx}>• {w}</li>
+                ))}
+              </ul>
+            )}
+
+            {opValidation && (
+              <div
+                className={`space-y-2 rounded-xl border p-3.5 text-xs ${
+                  opValidation.valid
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100'
+                    : 'border-rose-500/40 bg-rose-500/10 text-rose-100'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 font-bold">
+                    {opValidation.valid ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 text-rose-400" />
+                    )}
+                    {opValidation.valid ? 'Deck válido para One Piece!' : 'Pendências encontradas'}
+                  </span>
+                  <span className="font-mono">{opValidation.totalCards}/50 cartas</span>
+                </div>
+                {opValidation.leaderName && (
+                  <p className="text-slate-200">
+                    Líder: <strong>{opValidation.leaderName}</strong> ({opValidation.colors.join('/')})
+                  </p>
+                )}
+                {opValidation.issues.length > 0 && (
+                  <ul className="max-h-36 space-y-1 overflow-y-auto pt-1 text-[11px]">
+                    {opValidation.issues.slice(0, 12).map((issue, idx) => (
+                      <li key={idx}>• {issue.message}</li>
+                    ))}
+                  </ul>
+                )}
+                {opPreviewDeck && (
+                  <div className="space-y-1.5 rounded-lg border border-slate-700/80 bg-slate-950/70 p-2.5">
+                    <label className="block text-[11px] font-semibold text-amber-300">
+                      Líder selecionado
+                    </label>
+                    <select
+                      value={opPreviewDeck.leaderCode}
+                      onChange={(e) => handleOpLeaderChange(e.target.value)}
+                      className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-100 focus:border-rose-400 focus:outline-none"
+                    >
+                      <option value="">— Selecione um Líder —</option>
+                      {Object.values(opPreviewDeck.definitions)
+                        .sort(
+                          (a: OpCardDefinition, b: OpCardDefinition) =>
+                            Number(b.category === 'leader') - Number(a.category === 'leader') ||
+                            a.code.localeCompare(b.code),
+                        )
+                        .map((def) => (
+                          <option key={def.code} value={def.code}>
+                            {def.category === 'leader' ? '★ ' : ''}
+                            {def.code} — {def.name} ({def.colors.join('/')})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                )}
+                {opPreviewDeck && (
+                  <button
+                    type="button"
+                    disabled={!opPreviewDeck.leaderCode}
+                    onClick={handleSaveOpDeck}
+                    className="mt-2 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-rose-200 ring-1 ring-rose-400/40 transition hover:bg-slate-800 disabled:opacity-45"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Salvar deck One Piece
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-base font-bold text-slate-100">Decks One Piece ({opDecks.length})</h2>
+            <div className="grid gap-3">
+              {opDecks.map((deck) => {
+                const leader = deck.definitions[deck.leaderCode];
+                const total = deck.entries.reduce((sum, e) => sum + e.quantity, 0);
+                return (
+                  <div
+                    key={deck.id}
+                    className="mesa-panel flex flex-col justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold text-slate-100">{deck.name}</h3>
+                        {deck.isStarter ? (
+                          <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                            Inicial
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                            Custom
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-400">
+                        Líder: <span className="text-slate-200">{leader?.name ?? deck.leaderCode}</span>{' '}
+                        ({leader?.colors.join('/') ?? '—'}) • {total} cartas
+                      </p>
+                      {deck.description && <p className="text-[11px] text-slate-500">{deck.description}</p>}
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      {onTestOpGame && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onTestOpGame('goldfish', deck.id)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                          >
+                            <Play className="h-3.5 w-3.5" /> Goldfish
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onTestOpGame('bots', deck.id)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-rose-500 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-rose-400"
+                          >
+                            1×1 vs Bot
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleExportOpText(deck)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-400/50"
+                      >
+                        <Download className="h-3.5 w-3.5" /> .txt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicateOpDeck(deck)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-sky-400/50"
+                      >
+                        <Save className="h-3.5 w-3.5" /> Duplicar
+                      </button>
+                      {!deck.isStarter && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteOpDeck(deck.id)}
+                          className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                            opConfirmDeleteId === deck.id
+                              ? 'border-rose-500 bg-rose-500 text-white'
+                              : 'border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
+                          }`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {opConfirmDeleteId === deck.id ? 'Confirmar?' : ''}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </main>
+      ) : (
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[1.05fr_0.95fr]">
         {/* Importer */}
         <section className="mesa-panel space-y-4 rounded-2xl p-5">
@@ -598,6 +1013,7 @@ export function DecksPage({ onNavigate, onTestGoldfish }: DecksPageProps) {
           </div>
         </section>
       </main>
+      )}
 
       <FanContentFooter />
     </div>

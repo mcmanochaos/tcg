@@ -1,9 +1,9 @@
 /**
  * Shared platform contracts designed to support multiple TCGs on the same
  * room/lobby/WebSocket infrastructure.
- * Future game types: 'onepiece' | 'lorcana' | 'pokemon'.
+ * Future game types: 'lorcana' | 'pokemon'.
  */
-export type GameType = 'edh';
+export type GameType = 'edh' | 'onepiece';
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
 

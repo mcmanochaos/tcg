@@ -1,0 +1,1244 @@
+import type { GameActionResult, GameAdapter } from '../../platform/adapter.ts';
+import type { LobbySeat } from '../../platform/types.ts';
+import { decideNextOpBotAction, needsOpBotStep } from './botAI.ts';
+import {
+  canActivateMainAbility,
+  deductDonMinus,
+  executeOpEffects,
+  getActivateMainAbilities,
+  getCardAbilitiesForTiming,
+  type OpEffectContext,
+} from './effects.ts';
+import {
+  OP_DON_POWER_BONUS,
+  OP_MAX_CHARACTERS,
+  OP_MAX_DON,
+  OP_STARTING_HAND,
+  canCardAttack,
+  getEffectivePower,
+  getLegalAttackTargets,
+  getLegalBlockers,
+  getOpponentId,
+} from './rules.ts';
+import type {
+  OpAction,
+  OpCardEffect,
+  OpCardInstance,
+  OpGameLogEntry,
+  OpGameState,
+  OpPendingBattle,
+  OpPlayerState,
+  OpSavedDeck,
+  OpZoneName,
+  SanitizedOpPlayerState,
+  SanitizedOpState,
+} from './types.ts';
+
+const MAX_UNDO_STACK = 15;
+const MAX_LOG_ENTRIES = 120;
+
+const ALL_OP_ZONES: readonly OpZoneName[] = [
+  'deck',
+  'hand',
+  'leader',
+  'characters',
+  'stage',
+  'life',
+  'trash',
+];
+
+function shuffleArray<T>(items: T[], rng: () => number): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function nextId(state: OpGameState, prefix: string): string {
+  state.nextInstanceSeq += 1;
+  return `${prefix}-${state.nextInstanceSeq}`;
+}
+
+function pushLog(
+  state: OpGameState,
+  text: string,
+  kind: OpGameLogEntry['kind'],
+  timestamp: number,
+  actorId?: string,
+  emitToast = false,
+): void {
+  const id = nextId(state, 'oplog');
+  state.log.push({ id, timestamp, actorId, text, kind });
+  if (state.log.length > MAX_LOG_ENTRIES) {
+    state.log.splice(0, state.log.length - MAX_LOG_ENTRIES);
+  }
+  if (emitToast || kind === 'combat' || kind === 'warning' || kind === 'system') {
+    state.lastToast = { id, text, kind };
+  }
+}
+
+function cloneForUndo(state: OpGameState): string {
+  const { undoStack: _ignored, ...rest } = state;
+  return JSON.stringify(rest);
+}
+
+function removeFromAllZones(state: OpGameState, instanceId: string): void {
+  for (const p of Object.values(state.players)) {
+    for (const z of ALL_OP_ZONES) {
+      if (p.zones[z].includes(instanceId)) {
+        p.zones[z] = p.zones[z].filter((id) => id !== instanceId);
+      }
+    }
+  }
+}
+
+function returnAttachedDonToRested(player: OpPlayerState, card: OpCardInstance): void {
+  if (card.attachedDon > 0) {
+    player.restedDon += card.attachedDon;
+    card.attachedDon = 0;
+  }
+}
+
+function sendCardToTrash(state: OpGameState, card: OpCardInstance): void {
+  const owner = state.players[card.ownerId];
+  if (!owner) return;
+  returnAttachedDonToRested(owner, card);
+  removeFromAllZones(state, card.instanceId);
+  card.zone = 'trash';
+  card.rested = false;
+  card.tempPowerMod = 0;
+  card.battlePowerMod = 0;
+  card.activatedThisTurn = [];
+  owner.zones.trash.push(card.instanceId);
+}
+
+function koCharacterInternal(state: OpGameState, card: OpCardInstance, now: number): void {
+  const ownerId = card.ownerId;
+  const def = state.definitions[card.code];
+  const wasCharacter = card.zone === 'characters';
+  sendCardToTrash(state, card);
+  if (!wasCharacter || !def) return;
+  const onKo = getCardAbilitiesForTiming(def, 'on_ko');
+  if (onKo.length > 0) {
+    const ctx = makeEffectContext(state, now, { sourceCardId: card.instanceId });
+    for (const ab of onKo) {
+      executeOpEffects(state, ownerId, ab.effects, def.name, ctx);
+    }
+  }
+}
+
+function makeEffectContext(
+  _state: OpGameState,
+  now: number,
+  extra?: { sourceCardId?: string; targetInstanceId?: string; battleTargetId?: string },
+): OpEffectContext {
+  return {
+    now,
+    sourceCardId: extra?.sourceCardId,
+    targetInstanceId: extra?.targetInstanceId,
+    battleTargetId: extra?.battleTargetId,
+    drawCards: drawCardsInternal,
+    koCharacter: koCharacterInternal,
+    pushLog,
+  };
+}
+
+function declareWinner(
+  state: OpGameState,
+  loserId: string,
+  reason: string,
+  now: number,
+): void {
+  const loser = state.players[loserId];
+  if (loser) {
+    loser.eliminated = true;
+    loser.eliminationReason = reason;
+  }
+  if (state.mode === 'goldfish') {
+    state.winnerId = null;
+    pushLog(state, `${loser?.name ?? 'Jogador'}: ${reason} (modo Goldfish).`, 'system', now, loserId, true);
+    return;
+  }
+  const winnerId = getOpponentId(state, loserId);
+  if (winnerId && state.players[winnerId]) {
+    state.winnerId = winnerId;
+    pushLog(
+      state,
+      `🏆 ${state.players[winnerId].name} venceu a partida! (${loser?.name ?? 'Oponente'}: ${reason})`,
+      'system',
+      now,
+      winnerId,
+      true,
+    );
+  }
+}
+
+function drawCardsInternal(
+  state: OpGameState,
+  playerId: string,
+  count: number,
+  now: number,
+): number {
+  const player = state.players[playerId];
+  if (!player) return 0;
+  let drawn = 0;
+  for (let i = 0; i < count; i++) {
+    const cid = player.zones.deck.pop();
+    if (!cid) {
+      declareWinner(state, playerId, 'Deck esgotado (0 cartas para comprar)', now);
+      break;
+    }
+    const card = state.cards[cid];
+    if (!card) continue;
+    removeFromAllZones(state, cid);
+    card.zone = 'hand';
+    card.rested = false;
+    player.zones.hand.push(cid);
+    drawn += 1;
+  }
+  return drawn;
+}
+
+function applyOpEffects(
+  state: OpGameState,
+  actorId: string,
+  effects: OpCardEffect[] | undefined,
+  sourceName: string,
+  now: number,
+  context?: { sourceCardId?: string; targetInstanceId?: string; battleTargetId?: string },
+): void {
+  if (!effects || effects.length === 0) return;
+  executeOpEffects(state, actorId, effects, sourceName, makeEffectContext(state, now, context));
+}
+
+function executeRefreshPhase(state: OpGameState, playerId: string, now: number): void {
+  const player = state.players[playerId];
+  if (!player) return;
+  let returnedDon = 0;
+  for (const cid of [...player.zones.leader, ...player.zones.characters, ...player.zones.stage]) {
+    const c = state.cards[cid];
+    if (!c) continue;
+    c.rested = false;
+    c.tempPowerMod = 0;
+    c.battlePowerMod = 0;
+    c.activatedThisTurn = [];
+    if (c.attachedDon > 0) {
+      returnedDon += c.attachedDon;
+      c.attachedDon = 0;
+    }
+  }
+  const totalDon = Math.min(OP_MAX_DON, player.activeDon + player.restedDon + returnedDon);
+  player.activeDon = totalDon;
+  player.restedDon = 0;
+  pushLog(state, `Refresh: ${player.name} reativou cartas e ${totalDon} DON!!.`, 'system', now, playerId);
+}
+
+function executeDrawPhase(state: OpGameState, playerId: string, now: number): void {
+  const isFirstPlayerFirstTurn =
+    state.turnNumber === 1 && playerId === state.turnOrder[0];
+  if (isFirstPlayerFirstTurn) {
+    pushLog(state, `Draw: ${state.players[playerId]?.name} não compra no Turno 1.`, 'info', now, playerId);
+    return;
+  }
+  drawCardsInternal(state, playerId, 1, now);
+}
+
+function executeDonPhase(state: OpGameState, playerId: string, now: number): void {
+  const player = state.players[playerId];
+  if (!player) return;
+  const isFirstPlayerFirstTurn =
+    state.turnNumber === 1 && playerId === state.turnOrder[0];
+  const want = isFirstPlayerFirstTurn ? 1 : 2;
+  const currentTotal = player.activeDon + player.restedDon;
+  const add = Math.min(want, player.donDeckCount, Math.max(0, OP_MAX_DON - currentTotal));
+  if (add > 0) {
+    player.donDeckCount -= add;
+    player.activeDon += add;
+  }
+  pushLog(
+    state,
+    `DON!!: ${player.name} ganhou +${add} DON!! (${player.activeDon} ativos).`,
+    'system',
+    now,
+    playerId,
+  );
+}
+
+function clearEndOfTurnModifiers(state: OpGameState): void {
+  for (const c of Object.values(state.cards)) {
+    c.tempPowerMod = 0;
+    c.battlePowerMod = 0;
+  }
+}
+
+function startNextPlayerTurn(state: OpGameState, now: number): void {
+  clearEndOfTurnModifiers(state);
+  state.pendingBattle = null;
+  state.pendingSearch = null;
+  state.botActionsInTurn = 0;
+
+  const total = state.turnOrder.length;
+  if (total === 0) return;
+
+  const currentIdx = state.turnOrder.indexOf(state.activePlayerId);
+  const nextIdx = (currentIdx + 1) % total;
+  state.activePlayerId = state.turnOrder[nextIdx];
+  state.turnNumber += 1;
+
+  const active = state.players[state.activePlayerId];
+  if (!active || active.eliminated) return;
+
+  executeRefreshPhase(state, active.playerId, now);
+  executeDrawPhase(state, active.playerId, now);
+  if (state.winnerId) return;
+  executeDonPhase(state, active.playerId, now);
+  state.phase = 'main';
+  pushLog(state, `Turno ${state.turnNumber}: ${active.name} (Main).`, 'system', now, active.playerId, true);
+}
+
+function clearBattlePowerMods(state: OpGameState): void {
+  for (const c of Object.values(state.cards)) {
+    c.battlePowerMod = 0;
+  }
+}
+
+function applyLeaderDamageStep(state: OpGameState, now: number): void {
+  const battle = state.pendingBattle;
+  if (!battle) return;
+  const defender = state.players[battle.defenderPlayerId];
+  if (!defender) {
+    clearBattlePowerMods(state);
+    state.pendingBattle = null;
+    return;
+  }
+
+  while (battle.remainingDamageHits > 0) {
+    if (defender.zones.life.length === 0) {
+      clearBattlePowerMods(state);
+      state.pendingBattle = null;
+      declareWinner(state, defender.playerId, 'Sofreu dano no Líder com 0 de Vida', now);
+      return;
+    }
+
+    const lifeCardId = defender.zones.life.pop()!;
+    const lifeCard = state.cards[lifeCardId];
+    const lifeDef = lifeCard ? state.definitions[lifeCard.code] : undefined;
+    battle.remainingDamageHits -= 1;
+
+    if (!lifeCard || !lifeDef) continue;
+
+    if (battle.banish) {
+      sendCardToTrash(state, lifeCard);
+      pushLog(
+        state,
+        `Banish! Carta de Vida (${lifeDef.name}) foi direto para o Trash de ${defender.name}.`,
+        'combat',
+        now,
+        battle.attackerPlayerId,
+        true,
+      );
+      continue;
+    }
+
+    if (lifeDef.triggerText) {
+      battle.step = 'trigger';
+      battle.triggerCardInstanceId = lifeCardId;
+      pushLog(
+        state,
+        `Vida de ${defender.name} revelou Trigger disponível! (${lifeDef.name})`,
+        'combat',
+        now,
+        defender.playerId,
+        true,
+      );
+      return;
+    }
+
+    removeFromAllZones(state, lifeCardId);
+    lifeCard.zone = 'hand';
+    defender.zones.hand.push(lifeCardId);
+    pushLog(
+      state,
+      `${defender.name} sofreu 1 de dano e adicionou a carta de Vida à mão.`,
+      'combat',
+      now,
+      defender.playerId,
+    );
+  }
+
+  clearBattlePowerMods(state);
+  state.pendingBattle = null;
+}
+
+export function createInitialOpState(params: {
+  seats: LobbySeat[];
+  decksByPlayerId: Record<string, OpSavedDeck>;
+  mode?: 'multiplayer' | 'bots' | 'goldfish';
+  now?: number;
+  rng?: () => number;
+}): OpGameState {
+  const now = params.now ?? Date.now();
+  const rng = params.rng ?? Math.random;
+  const hasBots = params.seats.some((s) => s.isBot);
+  const mode =
+    params.mode ??
+    (params.seats.length === 1 ? 'goldfish' : hasBots ? 'bots' : 'multiplayer');
+
+  const state: OpGameState = {
+    mode,
+    turnNumber: 1,
+    turnOrder: params.seats.map((s) => s.playerId),
+    activePlayerId: params.seats[0]?.playerId ?? '',
+    phase: 'main',
+    players: {},
+    definitions: {},
+    cards: {},
+    pendingBattle: null,
+    pendingSearch: null,
+    lastToast: null,
+    botActionsInTurn: 0,
+    log: [],
+    undoStack: [],
+    winnerId: null,
+    nextInstanceSeq: 0,
+  };
+
+  for (const seat of params.seats) {
+    const deck = params.decksByPlayerId[seat.playerId];
+    if (!deck) {
+      throw new Error(`Deck de One Piece ausente para "${seat.name}".`);
+    }
+
+    for (const [code, def] of Object.entries(deck.definitions)) {
+      if (!state.definitions[code]) {
+        state.definitions[code] = def;
+      }
+    }
+
+    const leaderDef = deck.definitions[deck.leaderCode];
+    if (!leaderDef || leaderDef.category !== 'leader') {
+      throw new Error(`Líder inválido no deck "${deck.name}".`);
+    }
+
+    const player: OpPlayerState = {
+      playerId: seat.playerId,
+      name: seat.name,
+      isBot: seat.isBot,
+      botArchetype: seat.botArchetype,
+      deckName: deck.name,
+      leaderCode: leaderDef.code,
+      mulliganResolved: seat.isBot,
+      mulligansTaken: 0,
+      activeDon: 0,
+      restedDon: 0,
+      donDeckCount: OP_MAX_DON,
+      eliminated: false,
+      zones: {
+        deck: [],
+        hand: [],
+        leader: [],
+        characters: [],
+        stage: [],
+        life: [],
+        trash: [],
+      },
+    };
+
+    const leaderInstanceId = nextId(state, 'opL');
+    state.cards[leaderInstanceId] = {
+      instanceId: leaderInstanceId,
+      code: leaderDef.code,
+      ownerId: seat.playerId,
+      zone: 'leader',
+      rested: false,
+      attachedDon: 0,
+      playedOnTurn: 0,
+      tempPowerMod: 0,
+      battlePowerMod: 0,
+    };
+    player.zones.leader.push(leaderInstanceId);
+
+    const deckIds: string[] = [];
+    for (const entry of deck.entries) {
+      const def = deck.definitions[entry.code];
+      if (!def || def.category === 'leader') continue;
+      for (let i = 0; i < entry.quantity; i++) {
+        const instanceId = nextId(state, 'opc');
+        state.cards[instanceId] = {
+          instanceId,
+          code: def.code,
+          ownerId: seat.playerId,
+          zone: 'deck',
+          rested: false,
+          attachedDon: 0,
+          playedOnTurn: 0,
+          tempPowerMod: 0,
+          battlePowerMod: 0,
+        };
+        deckIds.push(instanceId);
+      }
+    }
+
+    player.zones.deck = shuffleArray(deckIds, rng);
+    state.players[seat.playerId] = player;
+
+    drawCardsInternal(state, seat.playerId, OP_STARTING_HAND, now);
+
+    const lifeCount = Math.max(1, leaderDef.life ?? 5);
+    for (let i = 0; i < lifeCount; i++) {
+      const cid = player.zones.deck.pop();
+      if (!cid) break;
+      const card = state.cards[cid];
+      if (!card) continue;
+      removeFromAllZones(state, cid);
+      card.zone = 'life';
+      player.zones.life.push(cid);
+    }
+  }
+
+  // Turn 1 official rule: 1st player gets +1 DON!!, NO draw, cannot attack.
+  if (state.activePlayerId) {
+    executeDonPhase(state, state.activePlayerId, now);
+    state.phase = 'main';
+    const starterName = state.players[state.activePlayerId]?.name ?? 'Jogador';
+    pushLog(
+      state,
+      mode === 'goldfish'
+        ? `One Piece Solo (Goldfish) iniciado! Turno 1: ${starterName} (+1 DON!!, sem compra, sem ataque).`
+        : `Partida One Piece 1×1 iniciada! Turno 1: ${starterName} (+1 DON!!, sem compra, sem ataque).`,
+      'system',
+      now,
+      state.activePlayerId,
+      true,
+    );
+  }
+
+  return state;
+}
+
+export function applyOpAction(
+  prevState: OpGameState,
+  actorId: string,
+  action: OpAction,
+  now = Date.now(),
+  rng: () => number = Math.random,
+): GameActionResult<OpGameState> {
+  if (action.type === 'undo') {
+    if (prevState.undoStack.length === 0) {
+      return { ok: false, state: prevState, error: 'Nada para desfazer.' };
+    }
+    const nextStack = [...prevState.undoStack];
+    const snapshot = nextStack.pop()!;
+    const restored = JSON.parse(snapshot) as OpGameState;
+    restored.undoStack = nextStack;
+    pushLog(restored, `${prevState.players[actorId]?.name ?? 'Jogador'} desfez a última ação.`, 'warning', now, actorId, true);
+    return { ok: true, state: restored };
+  }
+
+  if (prevState.winnerId) {
+    return { ok: false, state: prevState, error: 'A partida já terminou.' };
+  }
+
+  const actorCheck = prevState.players[actorId];
+  if (!actorCheck) {
+    return { ok: false, state: prevState, error: 'Jogador inválido nesta partida.' };
+  }
+
+  const undoSnapshot = cloneForUndo(prevState);
+  const state = JSON.parse(undoSnapshot) as OpGameState;
+  state.undoStack = [...prevState.undoStack, undoSnapshot];
+  if (state.undoStack.length > MAX_UNDO_STACK) {
+    state.undoStack.splice(0, state.undoStack.length - MAX_UNDO_STACK);
+  }
+
+  const player = state.players[actorId];
+  if (player.isBot) {
+    state.botActionsInTurn += 1;
+  }
+
+  switch (action.type) {
+    case 'keep_hand': {
+      player.mulliganResolved = true;
+      pushLog(state, `${player.name} manteve a mão inicial.`, 'info', now, actorId);
+      return { ok: true, state };
+    }
+
+    case 'mulligan': {
+      if (state.turnNumber > 1 || player.mulliganResolved || player.mulligansTaken >= 1) {
+        return { ok: false, state: prevState, error: 'Mulligan opcional só está disponível 1 vez no início.' };
+      }
+      const returned = [...player.zones.hand];
+      player.zones.hand = [];
+      for (const cid of returned) {
+        const c = state.cards[cid];
+        if (!c) continue;
+        c.zone = 'deck';
+        player.zones.deck.push(cid);
+      }
+      player.zones.deck = shuffleArray(player.zones.deck, rng);
+      player.mulligansTaken += 1;
+      player.mulliganResolved = true;
+      drawCardsInternal(state, actorId, OP_STARTING_HAND, now);
+      pushLog(state, `${player.name} fez mulligan e comprou ${OP_STARTING_HAND} novas cartas.`, 'action', now, actorId, true);
+      return { ok: true, state };
+    }
+
+    case 'advance_phase': {
+      if (state.pendingBattle) {
+        return { ok: false, state: prevState, error: 'Resolva a batalha atual antes de avançar a fase.' };
+      }
+      if (state.pendingSearch) {
+        return { ok: false, state: prevState, error: 'Resolva a busca no topo do deck primeiro.' };
+      }
+      if (state.activePlayerId !== actorId && state.mode !== 'goldfish') {
+        return { ok: false, state: prevState, error: 'Apenas o jogador ativo pode avançar a fase.' };
+      }
+
+      if (state.phase === 'end') {
+        startNextPlayerTurn(state, now);
+        return { ok: true, state };
+      }
+
+      const phases = ['refresh', 'draw', 'don', 'main', 'end'] as const;
+      const idx = phases.indexOf(state.phase);
+      const nextPhase = phases[idx + 1] ?? 'end';
+      state.phase = nextPhase;
+
+      if (nextPhase === 'refresh') executeRefreshPhase(state, actorId, now);
+      else if (nextPhase === 'draw') executeDrawPhase(state, actorId, now);
+      else if (nextPhase === 'don') executeDonPhase(state, actorId, now);
+
+      return { ok: true, state };
+    }
+
+    case 'pass_turn': {
+      if (state.pendingBattle) {
+        return { ok: false, state: prevState, error: 'Resolva a batalha atual antes de passar o turno.' };
+      }
+      if (state.pendingSearch) {
+        return { ok: false, state: prevState, error: 'Resolva a busca no topo do deck antes de passar o turno.' };
+      }
+      if (state.activePlayerId !== actorId && state.mode !== 'goldfish') {
+        return { ok: false, state: prevState, error: 'Não é o seu turno.' };
+      }
+      startNextPlayerTurn(state, now);
+      return { ok: true, state };
+    }
+
+    case 'play_card': {
+      if (state.pendingBattle) {
+        return { ok: false, state: prevState, error: 'Resolva a batalha antes de jogar cartas.' };
+      }
+      if (state.pendingSearch) {
+        return { ok: false, state: prevState, error: 'Resolva a busca no topo do deck antes de jogar cartas.' };
+      }
+      if (state.activePlayerId !== actorId && state.mode !== 'goldfish') {
+        return { ok: false, state: prevState, error: 'Você só pode jogar cartas no seu turno.' };
+      }
+      if (state.phase !== 'main') {
+        return { ok: false, state: prevState, error: 'Cartas só podem ser jogadas na fase Main.' };
+      }
+      const card = state.cards[action.cardInstanceId];
+      const def = card ? state.definitions[card.code] : undefined;
+      if (!card || !def || card.ownerId !== actorId || card.zone !== 'hand' || !player.zones.hand.includes(card.instanceId)) {
+        return { ok: false, state: prevState, error: 'Carta não encontrada na sua mão.' };
+      }
+      if (def.category === 'event' && getCardAbilitiesForTiming(def, 'on_play').length === 0) {
+        return { ok: false, state: prevState, error: `${def.name} é um Event de Counter (use durante a defesa).` };
+      }
+      if (player.activeDon < def.cost) {
+        return {
+          ok: false,
+          state: prevState,
+          error: `DON!! insuficiente para ${def.name} (custo: ${def.cost}, ativos: ${player.activeDon}).`,
+        };
+      }
+
+      if (def.category === 'character' && player.zones.characters.length >= OP_MAX_CHARACTERS) {
+        const replaceId = action.replaceInstanceId;
+        if (!replaceId || !player.zones.characters.includes(replaceId)) {
+          return {
+            ok: false,
+            state: prevState,
+            error: `Limite de ${OP_MAX_CHARACTERS} Characters atingido. Escolha um Character para enviar ao Trash.`,
+          };
+        }
+        const replaced = state.cards[replaceId];
+        if (replaced) {
+          const rName = state.definitions[replaced.code]?.name ?? 'Character';
+          sendCardToTrash(state, replaced);
+          pushLog(state, `${player.name} enviou ${rName} ao Trash para abrir espaço.`, 'action', now, actorId);
+        }
+      }
+
+      player.activeDon -= def.cost;
+      player.restedDon += def.cost;
+      player.mulliganResolved = true;
+      removeFromAllZones(state, card.instanceId);
+
+      if (def.category === 'character') {
+        card.zone = 'characters';
+        card.rested = false;
+        card.playedOnTurn = state.turnNumber;
+        card.attachedDon = 0;
+        card.tempPowerMod = 0;
+        card.battlePowerMod = 0;
+        card.activatedThisTurn = [];
+        player.zones.characters.push(card.instanceId);
+        pushLog(state, `${player.name} jogou ${def.name} (Custo ${def.cost}).`, 'action', now, actorId, player.isBot);
+        const onPlayAbilities = getCardAbilitiesForTiming(def, 'on_play');
+        for (const ab of onPlayAbilities) {
+          applyOpEffects(state, actorId, ab.effects, def.name, now, {
+            sourceCardId: card.instanceId,
+            targetInstanceId: action.targetInstanceId,
+          });
+        }
+      } else if (def.category === 'stage') {
+        for (const oldId of [...player.zones.stage]) {
+          const oldStage = state.cards[oldId];
+          if (oldStage) sendCardToTrash(state, oldStage);
+        }
+        card.zone = 'stage';
+        card.rested = false;
+        card.playedOnTurn = state.turnNumber;
+        card.activatedThisTurn = [];
+        player.zones.stage.push(card.instanceId);
+        pushLog(state, `${player.name} baixou o Stage ${def.name}.`, 'action', now, actorId, player.isBot);
+        const onPlayAbilities = getCardAbilitiesForTiming(def, 'on_play');
+        for (const ab of onPlayAbilities) {
+          applyOpEffects(state, actorId, ab.effects, def.name, now, {
+            sourceCardId: card.instanceId,
+            targetInstanceId: action.targetInstanceId,
+          });
+        }
+      } else if (def.category === 'event') {
+        card.zone = 'trash';
+        player.zones.trash.push(card.instanceId);
+        pushLog(state, `${player.name} usou o Event ${def.name}!`, 'action', now, actorId, true);
+        const onPlayAbilities = getCardAbilitiesForTiming(def, 'on_play');
+        for (const ab of onPlayAbilities) {
+          applyOpEffects(state, actorId, ab.effects, def.name, now, {
+            sourceCardId: card.instanceId,
+            targetInstanceId: action.targetInstanceId,
+          });
+        }
+      }
+
+      return { ok: true, state };
+    }
+
+    case 'activate_effect': {
+      const card = state.cards[action.cardInstanceId];
+      const def = card ? state.definitions[card.code] : undefined;
+      if (!card || !def) {
+        return { ok: false, state: prevState, error: 'Carta não encontrada.' };
+      }
+      const abilities = getActivateMainAbilities(def);
+      const ability = action.effectId
+        ? abilities.find((a) => a.id === action.effectId)
+        : abilities[0];
+      if (!ability) {
+        return { ok: false, state: prevState, error: `${def.name} não possui efeito [Activate: Main] mapeado.` };
+      }
+      const check = canActivateMainAbility(state, actorId, card, ability);
+      if (!check.ok) {
+        return { ok: false, state: prevState, error: check.reason };
+      }
+
+      if (ability.donCost) {
+        player.activeDon -= ability.donCost;
+        player.restedDon += ability.donCost;
+      }
+      if (ability.donMinusCost) {
+        deductDonMinus(state, actorId, ability.donMinusCost);
+      }
+      if (ability.restSelf) {
+        card.rested = true;
+      }
+      card.activatedThisTurn = [...(card.activatedThisTurn ?? []), ability.id];
+
+      pushLog(
+        state,
+        `${player.name} ativou ${def.name}${ability.label ? ` (${ability.label})` : ''}.`,
+        'action',
+        now,
+        actorId,
+        true,
+      );
+      applyOpEffects(state, actorId, ability.effects, def.name, now, {
+        sourceCardId: card.instanceId,
+        targetInstanceId: action.targetInstanceId,
+      });
+      return { ok: true, state };
+    }
+
+    case 'resolve_search': {
+      const search = state.pendingSearch;
+      if (!search || search.playerId !== actorId) {
+        return { ok: false, state: prevState, error: 'Nenhuma busca pendente para você.' };
+      }
+
+      const chosenId = action.chosenCardInstanceId;
+      if (chosenId !== null && !search.eligibleCardIds.includes(chosenId)) {
+        return { ok: false, state: prevState, error: 'Carta escolhida não é válida para este filtro.' };
+      }
+
+      // Remove revealed cards from deck first
+      const revealedSet = new Set(search.cardIds);
+      player.zones.deck = player.zones.deck.filter((cid) => !revealedSet.has(cid));
+
+      if (chosenId) {
+        const chosen = state.cards[chosenId];
+        if (chosen) {
+          chosen.zone = 'hand';
+          player.zones.hand.push(chosenId);
+          pushLog(
+            state,
+            `${player.name} adicionou ${state.definitions[chosen.code]?.name ?? 'carta'} à mão (${search.sourceCardName}).`,
+            'action',
+            now,
+            actorId,
+          );
+        }
+      } else {
+        pushLog(
+          state,
+          `${player.name} não escolheu carta (${search.sourceCardName}); todas foram ao fundo do deck.`,
+          'info',
+          now,
+          actorId,
+        );
+      }
+
+      // Place remaining cards at the bottom of the deck (index 0)
+      for (const cid of search.cardIds) {
+        if (cid === chosenId) continue;
+        const c = state.cards[cid];
+        if (c) {
+          c.zone = 'deck';
+          player.zones.deck.unshift(cid);
+        }
+      }
+
+      state.pendingSearch = null;
+      return { ok: true, state };
+    }
+
+    case 'attach_don': {
+      if (state.pendingBattle) {
+        return { ok: false, state: prevState, error: 'Resolva a batalha antes de anexar DON!!.' };
+      }
+      if (state.pendingSearch) {
+        return { ok: false, state: prevState, error: 'Resolva a busca no topo do deck antes de anexar DON!!.' };
+      }
+      if (state.activePlayerId !== actorId && state.mode !== 'goldfish') {
+        return { ok: false, state: prevState, error: 'Você só pode anexar DON!! no seu turno.' };
+      }
+      if (state.phase !== 'main') {
+        return { ok: false, state: prevState, error: 'DON!! só podem ser anexados na fase Main.' };
+      }
+      const target = state.cards[action.targetInstanceId];
+      if (!target || target.ownerId !== actorId || (target.zone !== 'leader' && target.zone !== 'characters')) {
+        return { ok: false, state: prevState, error: 'Escolha seu Líder ou um Character seu em jogo.' };
+      }
+      const count = Math.max(1, Math.floor(action.count ?? 1));
+      if (player.activeDon < count) {
+        return { ok: false, state: prevState, error: `DON!! ativos insuficientes (ativos: ${player.activeDon}).` };
+      }
+      player.activeDon -= count;
+      target.attachedDon += count;
+      const tName = state.definitions[target.code]?.name ?? 'carta';
+      pushLog(
+        state,
+        `${player.name} anexou +${count} DON!! em ${tName} (+${count * OP_DON_POWER_BONUS} poder).`,
+        'action',
+        now,
+        actorId,
+      );
+      return { ok: true, state };
+    }
+
+    case 'declare_attack': {
+      const attacker = state.cards[action.attackerInstanceId];
+      const attDef = attacker ? state.definitions[attacker.code] : undefined;
+      if (!attacker || !attDef) {
+        return { ok: false, state: prevState, error: 'Atacante não encontrado.' };
+      }
+      if (state.pendingSearch) {
+        return { ok: false, state: prevState, error: 'Resolva a busca no topo do deck antes de atacar.' };
+      }
+      const check = canCardAttack(state, actorId, attacker);
+      if (!check.ok) {
+        return { ok: false, state: prevState, error: check.reason };
+      }
+
+      if (state.mode === 'goldfish') {
+        attacker.rested = true;
+        const whenAttacking = getCardAbilitiesForTiming(attDef, 'when_attacking').filter(
+          (ab) => !ab.minAttachedDon || attacker.attachedDon >= ab.minAttachedDon,
+        );
+        for (const ab of whenAttacking) {
+          applyOpEffects(state, actorId, ab.effects, attDef.name, now, { sourceCardId: attacker.instanceId });
+        }
+        pushLog(
+          state,
+          `${attDef.name} atacou (${getEffectivePower(state, attacker, attDef)}) — modo Goldfish.`,
+          'combat',
+          now,
+          actorId,
+          true,
+        );
+        return { ok: true, state };
+      }
+
+      const legalTargets = getLegalAttackTargets(state, actorId);
+      const target = legalTargets.find((t) => t.instanceId === action.targetInstanceId);
+      if (!target) {
+        return { ok: false, state: prevState, error: 'Alvo inválido (escolha o Líder ou um Character virado do oponente).' };
+      }
+      const targetDef = state.definitions[target.code];
+      const defenderId = target.ownerId;
+
+      attacker.rested = true;
+      player.mulliganResolved = true;
+
+      const whenAttacking = getCardAbilitiesForTiming(attDef, 'when_attacking').filter(
+        (ab) => !ab.minAttachedDon || attacker.attachedDon >= ab.minAttachedDon,
+      );
+      for (const ab of whenAttacking) {
+        applyOpEffects(state, actorId, ab.effects, attDef.name, now, { sourceCardId: attacker.instanceId });
+      }
+
+      const battle: OpPendingBattle = {
+        attackerPlayerId: actorId,
+        defenderPlayerId: defenderId,
+        attackerInstanceId: attacker.instanceId,
+        targetInstanceId: target.instanceId,
+        step: 'blocker',
+        blockerDeclaredId: null,
+        counterPowerAdded: 0,
+        counterCardsUsed: [],
+        triggerCardInstanceId: null,
+        remainingDamageHits: attDef.keywords.includes('double_attack') ? 2 : 1,
+        banish: attDef.keywords.includes('banish'),
+      };
+
+      const blockers = getLegalBlockers(state, defenderId, battle);
+      battle.step = blockers.length > 0 ? 'blocker' : 'counter';
+      state.pendingBattle = battle;
+
+      pushLog(
+        state,
+        `${player.name}: ${attDef.name} (${getEffectivePower(state, attacker, attDef)}) atacou ${targetDef?.name ?? 'alvo'}!`,
+        'combat',
+        now,
+        actorId,
+        true,
+      );
+      return { ok: true, state };
+    }
+
+    case 'declare_blocker': {
+      const battle = state.pendingBattle;
+      if (!battle || battle.step !== 'blocker') {
+        return { ok: false, state: prevState, error: 'Não está na janela de Blocker.' };
+      }
+      if (battle.defenderPlayerId !== actorId) {
+        return { ok: false, state: prevState, error: 'Apenas o defensor pode declarar Blocker.' };
+      }
+      if (action.blockerInstanceId) {
+        const blockers = getLegalBlockers(state, actorId, battle);
+        const blocker = blockers.find((b) => b.instanceId === action.blockerInstanceId);
+        if (!blocker) {
+          return { ok: false, state: prevState, error: 'Blocker inválido ou já virado.' };
+        }
+        blocker.rested = true;
+        battle.blockerDeclaredId = blocker.instanceId;
+        battle.targetInstanceId = blocker.instanceId;
+        const bName = state.definitions[blocker.code]?.name ?? 'Blocker';
+        pushLog(state, `${player.name} bloqueou com ${bName}!`, 'combat', now, actorId, true);
+      } else {
+        pushLog(state, `${player.name} não declarou Blocker.`, 'info', now, actorId);
+      }
+      battle.step = 'counter';
+      return { ok: true, state };
+    }
+
+    case 'use_counter': {
+      const battle = state.pendingBattle;
+      if (!battle || battle.step !== 'counter') {
+        return { ok: false, state: prevState, error: 'Não está na janela de Counter.' };
+      }
+      if (battle.defenderPlayerId !== actorId) {
+        return { ok: false, state: prevState, error: 'Apenas o defensor pode usar Counter.' };
+      }
+      const card = state.cards[action.cardInstanceId];
+      const def = card ? state.definitions[card.code] : undefined;
+      if (!card || !def || card.ownerId !== actorId || card.zone !== 'hand' || !player.zones.hand.includes(card.instanceId)) {
+        return { ok: false, state: prevState, error: 'Carta de Counter não encontrada na mão.' };
+      }
+
+      const target = state.cards[battle.targetInstanceId];
+      if (!target) {
+        return { ok: false, state: prevState, error: 'Alvo da batalha indisponível.' };
+      }
+
+      if (def.category === 'event' && (def.counterEventPower ?? 0) > 0) {
+        if (player.activeDon < def.cost) {
+          return {
+            ok: false,
+            state: prevState,
+            error: `DON!! insuficiente para ${def.name} (custo: ${def.cost}, ativos: ${player.activeDon}).`,
+          };
+        }
+        player.activeDon -= def.cost;
+        player.restedDon += def.cost;
+        sendCardToTrash(state, card);
+        target.battlePowerMod += def.counterEventPower!;
+        battle.counterPowerAdded += def.counterEventPower!;
+        battle.counterCardsUsed.push(card.instanceId);
+        pushLog(
+          state,
+          `${player.name} usou ${def.name} (+${def.counterEventPower} Counter)!`,
+          'combat',
+          now,
+          actorId,
+          true,
+        );
+        applyOpEffects(state, actorId, def.counterEventEffects, def.name, now, {
+          battleTargetId: target.instanceId,
+        });
+        return { ok: true, state };
+      }
+
+      if (def.counter && def.counter > 0) {
+        sendCardToTrash(state, card);
+        target.battlePowerMod += def.counter;
+        battle.counterPowerAdded += def.counter;
+        battle.counterCardsUsed.push(card.instanceId);
+        pushLog(
+          state,
+          `${player.name} descartou ${def.name} (+${def.counter} Counter).`,
+          'combat',
+          now,
+          actorId,
+        );
+        return { ok: true, state };
+      }
+
+      return { ok: false, state: prevState, error: `${def.name} não possui valor de Counter.` };
+    }
+
+    case 'pass_counter': {
+      const battle = state.pendingBattle;
+      if (!battle || battle.step !== 'counter') {
+        return { ok: false, state: prevState, error: 'Não está na janela de Counter.' };
+      }
+      if (battle.defenderPlayerId !== actorId) {
+        return { ok: false, state: prevState, error: 'Apenas o defensor pode resolver a etapa de Counter.' };
+      }
+
+      const attacker = state.cards[battle.attackerInstanceId];
+      const attDef = attacker ? state.definitions[attacker.code] : undefined;
+      const target = state.cards[battle.targetInstanceId];
+      const targetDef = target ? state.definitions[target.code] : undefined;
+      if (!attacker || !attDef || !target || !targetDef) {
+        clearBattlePowerMods(state);
+        state.pendingBattle = null;
+        return { ok: true, state };
+      }
+
+      const attPower = getEffectivePower(state, attacker, attDef);
+      const defPower = getEffectivePower(state, target, targetDef);
+
+      if (attPower < defPower) {
+        pushLog(
+          state,
+          `${targetDef.name} (${defPower}) bloqueou o ataque de ${attDef.name} (${attPower})!`,
+          'combat',
+          now,
+          actorId,
+          true,
+        );
+        clearBattlePowerMods(state);
+        state.pendingBattle = null;
+        return { ok: true, state };
+      }
+
+      if (target.zone === 'characters') {
+        koCharacterInternal(state, target, now);
+        pushLog(
+          state,
+          `${attDef.name} (${attPower}) fez K.O. em ${targetDef.name} (${defPower})!`,
+          'combat',
+          now,
+          battle.attackerPlayerId,
+          true,
+        );
+        clearBattlePowerMods(state);
+        state.pendingBattle = null;
+        return { ok: true, state };
+      }
+
+      // Target is Leader -> deal Life damage
+      applyLeaderDamageStep(state, now);
+      return { ok: true, state };
+    }
+
+    case 'resolve_trigger': {
+      const battle = state.pendingBattle;
+      if (!battle || battle.step !== 'trigger' || !battle.triggerCardInstanceId) {
+        return { ok: false, state: prevState, error: 'Nenhum Trigger pendente para resolver.' };
+      }
+      if (battle.defenderPlayerId !== actorId) {
+        return { ok: false, state: prevState, error: 'Apenas o defensor pode resolver o Trigger.' };
+      }
+      const lifeCardId = battle.triggerCardInstanceId;
+      const lifeCard = state.cards[lifeCardId];
+      const lifeDef = lifeCard ? state.definitions[lifeCard.code] : undefined;
+      battle.triggerCardInstanceId = null;
+
+      if (lifeCard && lifeDef) {
+        if (action.activate && lifeDef.triggerText) {
+          sendCardToTrash(state, lifeCard);
+          pushLog(state, `${player.name} ativou o Trigger de ${lifeDef.name}!`, 'combat', now, actorId, true);
+          const triggerAbilities = getCardAbilitiesForTiming(lifeDef, 'trigger');
+          for (const ab of triggerAbilities) {
+            applyOpEffects(state, actorId, ab.effects, lifeDef.name, now, { sourceCardId: lifeCard.instanceId });
+          }
+        } else {
+          removeFromAllZones(state, lifeCardId);
+          lifeCard.zone = 'hand';
+          player.zones.hand.push(lifeCardId);
+          pushLog(state, `${player.name} adicionou ${lifeDef.name} à mão sem ativar Trigger.`, 'info', now, actorId);
+        }
+      }
+
+      if (battle.remainingDamageHits > 0 && !state.winnerId) {
+        applyLeaderDamageStep(state, now);
+      } else {
+        clearBattlePowerMods(state);
+        state.pendingBattle = null;
+      }
+      return { ok: true, state };
+    }
+
+    case 'concede': {
+      declareWinner(state, actorId, 'Desistiu da partida', now);
+      return { ok: true, state };
+    }
+  }
+}
+
+export function sanitizeOpStateForPlayer(state: OpGameState, viewerId: string): SanitizedOpState {
+  const players: Record<string, SanitizedOpPlayerState> = {};
+  const visibleCardIds = new Set<string>();
+  const visibleCodes = new Set<string>();
+
+  for (const [pid, p] of Object.entries(state.players)) {
+    const isSelf = pid === viewerId;
+    const visibleHand = isSelf ? [...p.zones.hand] : [];
+
+    for (const cid of p.zones.leader) visibleCardIds.add(cid);
+    for (const cid of p.zones.characters) visibleCardIds.add(cid);
+    for (const cid of p.zones.stage) visibleCardIds.add(cid);
+    for (const cid of p.zones.trash) visibleCardIds.add(cid);
+    for (const cid of visibleHand) visibleCardIds.add(cid);
+
+    players[pid] = {
+      playerId: p.playerId,
+      name: p.name,
+      isBot: p.isBot,
+      botArchetype: p.botArchetype,
+      deckName: p.deckName,
+      leaderCode: p.leaderCode,
+      mulliganResolved: p.mulliganResolved,
+      mulligansTaken: p.mulligansTaken,
+      activeDon: p.activeDon,
+      restedDon: p.restedDon,
+      donDeckCount: p.donDeckCount,
+      eliminated: p.eliminated,
+      eliminationReason: p.eliminationReason,
+      zones: {
+        leader: [...p.zones.leader],
+        characters: [...p.zones.characters],
+        stage: [...p.zones.stage],
+        trash: [...p.zones.trash],
+        hand: visibleHand,
+      },
+      deckCount: p.zones.deck.length,
+      handCount: p.zones.hand.length,
+      lifeCount: p.zones.life.length,
+    };
+  }
+
+  let pendingBattle = state.pendingBattle ? { ...state.pendingBattle, counterCardsUsed: [...state.pendingBattle.counterCardsUsed] } : null;
+  if (pendingBattle) {
+    if (pendingBattle.triggerCardInstanceId) {
+      if (pendingBattle.defenderPlayerId === viewerId) {
+        visibleCardIds.add(pendingBattle.triggerCardInstanceId);
+      } else {
+        pendingBattle.triggerCardInstanceId = null;
+      }
+    }
+  }
+
+  const pendingSearch =
+    state.pendingSearch && state.pendingSearch.playerId === viewerId
+      ? {
+          ...state.pendingSearch,
+          cardIds: [...state.pendingSearch.cardIds],
+          eligibleCardIds: [...state.pendingSearch.eligibleCardIds],
+        }
+      : null;
+
+  if (pendingSearch) {
+    for (const cid of pendingSearch.cardIds) visibleCardIds.add(cid);
+  }
+
+  const cards: Record<string, OpCardInstance> = {};
+  for (const cid of visibleCardIds) {
+    const c = state.cards[cid];
+    if (!c) continue;
+    cards[cid] = { ...c };
+    visibleCodes.add(c.code);
+  }
+
+  const definitions: Record<string, OpGameState['definitions'][string]> = {};
+  for (const code of visibleCodes) {
+    const def = state.definitions[code];
+    if (def) definitions[code] = def;
+  }
+
+  return {
+    mode: state.mode,
+    turnNumber: state.turnNumber,
+    turnOrder: [...state.turnOrder],
+    activePlayerId: state.activePlayerId,
+    phase: state.phase,
+    players,
+    definitions,
+    cards,
+    pendingBattle,
+    pendingSearch,
+    lastToast: state.lastToast ? { ...state.lastToast } : null,
+    log: state.log.slice(-80),
+    canUndo: state.undoStack.length > 0,
+    winnerId: state.winnerId,
+  };
+}
+
+export const onePieceGameAdapter: GameAdapter<OpGameState, SanitizedOpState, OpAction, OpSavedDeck> = {
+  gameType: 'onepiece',
+  minPlayers: 1,
+  maxPlayers: 2,
+  createInitialState: ({ seats, decksByPlayerId, now, rng }) =>
+    createInitialOpState({ seats, decksByPlayerId, now, rng }),
+  applyAction: (state, actorId, action, now, rng) =>
+    applyOpAction(state, actorId, action, now, rng),
+  sanitizeForPlayer: (state, viewerId) => sanitizeOpStateForPlayer(state, viewerId),
+  needsBotStep: (state) => needsOpBotStep(state),
+  decideBotAction: (state, botId) => decideNextOpBotAction(state, botId),
+};

@@ -1,5 +1,6 @@
 import { getFormatConfig, isValidFormatId } from '../shared/games/edh/formats.ts';
 import { GameRoom } from './GameRoom.ts';
+import { handleOnePieceCards, handleOnePieceImage } from './onePieceProxy.ts';
 import { handleScryfallCollection, handleScryfallNamed } from './scryfallProxy.ts';
 import type { GameType } from '../shared/platform/types.ts';
 
@@ -38,17 +39,33 @@ export default {
       return handleScryfallNamed(request);
     }
 
+    if (pathname === '/api/onepiece/cards') {
+      return handleOnePieceCards(request);
+    }
+
+    const opImgMatch = pathname.match(/^\/api\/onepiece\/image\/([^/]+)$/);
+    if (opImgMatch && request.method === 'GET') {
+      return handleOnePieceImage(request, decodeURIComponent(opImgMatch[1]));
+    }
+
     if (pathname === '/api/rooms' && request.method === 'POST') {
       const body = (await request.json().catch(() => ({}))) as {
         gameType?: GameType;
         formatId?: string;
         maxPlayers?: number;
       };
-      const format = getFormatConfig(isValidFormatId(body.formatId) ? body.formatId : 'commander');
-      const maxPlayers = Math.max(
-        format.minPlayers,
-        Math.min(format.maxPlayers, body.maxPlayers ?? format.defaultPlayers),
-      );
+      const gameType: GameType = body.gameType === 'onepiece' ? 'onepiece' : 'edh';
+      const format =
+        gameType === 'onepiece'
+          ? null
+          : getFormatConfig(isValidFormatId(body.formatId) ? body.formatId : 'commander');
+      const maxPlayers =
+        gameType === 'onepiece'
+          ? 2
+          : Math.max(
+              format!.minPlayers,
+              Math.min(format!.maxPlayers, body.maxPlayers ?? format!.defaultPlayers),
+            );
       for (let attempt = 0; attempt < 5; attempt++) {
         const roomId = generateRoomCode(6);
         const stub = env.GAME_ROOM.getByName(roomId);
@@ -57,8 +74,8 @@ export default {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             roomId,
-            gameType: body.gameType ?? 'edh',
-            formatId: format.id,
+            gameType,
+            formatId: format ? format.id : 'onepiece-1v1',
             maxPlayers,
           }),
         });
@@ -66,7 +83,9 @@ export default {
           continue;
         }
         const summary = await initRes.json();
-        console.log(JSON.stringify({ message: 'room created', roomId, formatId: format.id }));
+        console.log(
+          JSON.stringify({ message: 'room created', roomId, gameType, formatId: format?.id }),
+        );
         return Response.json(summary, { status: 201 });
       }
       return Response.json(
