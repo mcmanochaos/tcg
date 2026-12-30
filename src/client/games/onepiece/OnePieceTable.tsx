@@ -25,6 +25,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ChatDrawer } from '../edh/ChatDrawer.tsx';
+import { GameTutorialButton } from '../../components/GameTutorial.tsx';
 import { soundEngine } from '../../lib/sound.ts';
 import { getOpCounterEventPower } from '../../../shared/games/onepiece/cardCatalog.ts';
 import {
@@ -39,6 +40,8 @@ import {
   OP_MAX_CHARACTERS,
   canCardAttack,
   getEffectivePower,
+  getOpDonOnField,
+  getOpHandCounterValue,
   getLegalAttackTargets,
   getLegalBlockers,
   getTotalAttachedDon,
@@ -73,6 +76,8 @@ interface OnePieceTableProps {
   onSendChat: (text: string) => void;
   onSendReaction: (emoji: string) => void;
   onLeave: () => void;
+  /** Local vs-bot rematch with the same decks; absent in online rooms. */
+  onRematch?: () => void;
 }
 
 const COLOR_STYLES: Record<OpColor, string> = {
@@ -425,6 +430,7 @@ export function OnePieceTable({
   onSendChat,
   onSendReaction,
   onLeave,
+  onRematch,
 }: OnePieceTableProps) {
   const [selectedHandId, setSelectedHandId] = useState<string | null>(null);
   const [selectedBoardId, setSelectedBoardId] = useState<string | null>(null);
@@ -981,6 +987,7 @@ export function OnePieceTable({
           </div>
 
           <div className="relative flex shrink-0 items-center gap-1.5">
+            <GameTutorialButton game="onepiece" />
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -1093,8 +1100,16 @@ export function OnePieceTable({
 
       {/* Winner Banner */}
       {state.winnerId && (
-        <div className="border-b border-amber-500/40 bg-amber-500/20 px-4 py-2 text-center text-sm font-bold text-amber-200">
-          🏆 Fim de partida! Vencedor: {state.players[state.winnerId]?.name}
+        <div className="flex flex-wrap items-center justify-center gap-3 border-b border-amber-500/40 bg-amber-500/20 px-4 py-2 text-center text-sm font-bold text-amber-200">
+          <span>🏆 Fim de partida! Vencedor: {state.players[state.winnerId]?.name}</span>
+          {onRematch && (
+            <button type="button" onClick={onRematch} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500">
+              <RotateCcw className="h-3.5 w-3.5" /> Jogar de novo
+            </button>
+          )}
+          <button type="button" onClick={onLeave} className="rounded-lg border border-amber-400/50 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-500/20">
+            Voltar ao início
+          </button>
         </div>
       )}
 
@@ -1174,8 +1189,21 @@ export function OnePieceTable({
             .map((cid) => ({ cid, inst: state.cards[cid], def: state.cards[cid] ? state.definitions[state.cards[cid].code] : undefined }))
             .filter((x): x is { cid: string; inst: OpCardInstance; def: OpCardDefinition } => {
               if (!x.inst || !x.def) return false;
-              if (x.def.category === 'event') return getOpCounterEventPower(x.def) > 0 && localPlayer.activeDon >= x.def.cost;
-              return (x.def.counter ?? 0) > 0;
+              const def = x.def;
+              if (def.category === 'event') {
+                if (getOpCounterEventPower(def) <= 0 || localPlayer.activeDon < def.cost) return false;
+                if (def.counterEventTargetName && tgtDef?.name !== def.counterEventTargetName) return false;
+                if (
+                  def.counterEventTargetTraitIncludes &&
+                  !tgtDef?.traits.some((t) => t.toLowerCase().includes(def.counterEventTargetTraitIncludes!.toLowerCase()))
+                ) return false;
+                if (
+                  def.counterEventDonMinus &&
+                  getOpDonOnField(state, playerId) - def.cost < def.counterEventDonMinus
+                ) return false;
+                return true;
+              }
+              return getOpHandCounterValue(state, playerId, def) > 0;
             });
 
           const triggerInst = battle.triggerCardInstanceId ? state.cards[battle.triggerCardInstanceId] : undefined;
@@ -1239,7 +1267,7 @@ export function OnePieceTable({
                     stagedDonCost += found.def.cost;
                     stagedCounterPower += getOpCounterEventPower(found.def);
                   } else {
-                    stagedCounterPower += found.def.counter ?? 0;
+                    stagedCounterPower += getOpHandCounterValue(state, playerId, found.def);
                   }
                 }
                 const baseDef = defPwr - battle.counterPowerAdded;
@@ -1294,7 +1322,7 @@ export function OnePieceTable({
                         {counterCandidates.map(({ cid, def }) => {
                           const isSelected = selectedSet.has(cid);
                           const isEvent = def.category === 'event';
-                          const bonus = isEvent ? getOpCounterEventPower(def) : (def.counter ?? 0);
+                          const bonus = isEvent ? getOpCounterEventPower(def) : getOpHandCounterValue(state, playerId, def);
                           const unaffordable = !isSelected && isEvent && def.cost > remainingDon;
                           return (
                             <button
@@ -1576,7 +1604,8 @@ export function OnePieceTable({
                 Busca Privada no Topo ({state.pendingSearch.sourceCardName})
               </h2>
               <p className="text-xs text-slate-300">
-                Somente você vê estas cartas. Escolha até 1 carta elegível (
+                Somente você vê estas cartas. Escolha até {state.pendingSearch.picksRemaining ?? 1}{' '}
+                carta(s) elegível(is) (
                 <strong className="text-amber-200">{state.pendingSearch.filterLabel}</strong>) para
                 a mão; o restante irá para o fundo do deck.
               </p>

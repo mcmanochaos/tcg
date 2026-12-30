@@ -1,5 +1,14 @@
 import type { OpCardDefinition, OpDeckEntry, OpSavedDeck } from './types.ts';
 
+/**
+ * LEGADO: os 6 starter decks saíram da vitrine em dez/2026 — os decks
+ * principais do One Piece são os 5 do meta OP-18 (metaDecks.ts), como no
+ * Gundam. Estes ficam só para compatibilidade (ids antigos em salas,
+ * catálogo de importação) e como fixture dos testes do motor; não são
+ * listados na home nem na página de decks. Decks salvos de usuários são
+ * independentes e não são afetados.
+ */
+
 function buildDeck(params: {
   id: string;
   name: string;

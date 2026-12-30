@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COMMUNITY_DECKS } from '../../../shared/games/edh/communityDecks.ts';
 import { STARTER_DECKS } from '../../../shared/games/edh/starterDecks.ts';
 import { LORCANA_STARTER_DECKS } from '../../../shared/games/lorcana/starterDecks.ts';
-import { OP_STARTER_DECKS } from '../../../shared/games/onepiece/starterDecks.ts';
+import { OP_META_DECKS } from '../../../shared/games/onepiece/metaDecks.ts';
 import { GUNDAM_META_DECKS } from '../../../shared/games/gundam/metaDecks.ts';
 import {
   EDH_BUILTIN_DECK_META,
@@ -29,16 +29,16 @@ describe('deckMeta builtin metadata', () => {
     }
   });
 
-  it('matches One Piece starter decks incl. leader colors/life', () => {
-    expect(OP_BUILTIN_DECK_META.map((d) => d.id)).toEqual(OP_STARTER_DECKS.map((d) => d.id));
+  it('matches One Piece meta decks incl. leader colors/life', () => {
+    expect(OP_BUILTIN_DECK_META.map((d) => d.id)).toEqual(OP_META_DECKS.map((d) => d.id));
     for (const [i, meta] of OP_BUILTIN_DECK_META.entries()) {
-      const deck = OP_STARTER_DECKS[i];
+      const deck = OP_META_DECKS[i];
       const leader = deck.definitions[deck.leaderCode];
       expect(meta.name).toBe(deck.name);
       expect(meta.description).toBe(deck.description);
       expect(meta.leaderColors).toEqual(leader?.colors);
       expect(meta.leaderLife).toBe(leader?.life);
-      expect(meta.isStarter).toBe(true);
+      expect(meta.isStarter).toBe(false);
     }
   });
 

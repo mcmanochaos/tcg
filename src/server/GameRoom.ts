@@ -6,7 +6,8 @@ import { getStarterDeckById, STARTER_DECKS } from '../shared/games/edh/starterDe
 import type { EdhAction, EdhGameState, SanitizedEdhState, SavedDeck } from '../shared/games/edh/types.ts';
 import { executeSafeOpBotStep } from '../shared/games/onepiece/botAI.ts';
 import { createInitialOpState, onePieceGameAdapter } from '../shared/games/onepiece/engine.ts';
-import { getOpStarterDeckById, OP_STARTER_DECKS } from '../shared/games/onepiece/starterDecks.ts';
+import { getOpMetaDeckById, OP_META_DECKS } from '../shared/games/onepiece/metaDecks.ts';
+import { getOpStarterDeckById } from '../shared/games/onepiece/starterDecks.ts';
 import type {
   OpAction,
   OpGameState,
@@ -562,7 +563,7 @@ export class GameRoom extends DurableObject<Env> {
 
         const defaultDeck =
           meta.gameType === 'onepiece'
-            ? OP_STARTER_DECKS[meta.seats.length % OP_STARTER_DECKS.length]
+            ? OP_META_DECKS[meta.seats.length % OP_META_DECKS.length]
             : meta.gameType === 'lorcana'
               ? LORCANA_STARTER_DECKS[meta.seats.length % LORCANA_STARTER_DECKS.length]
               : meta.gameType === 'gundam'
@@ -698,8 +699,10 @@ export class GameRoom extends DurableObject<Env> {
         }
         const deck =
           meta.gameType === 'onepiece'
-            ? (parsed.deckId ? getOpStarterDeckById(parsed.deckId) : undefined) ??
-              OP_STARTER_DECKS[meta.seats.length % OP_STARTER_DECKS.length]
+            ? (parsed.deckId
+                ? getOpMetaDeckById(parsed.deckId) ?? getOpStarterDeckById(parsed.deckId)
+                : undefined) ??
+              OP_META_DECKS[meta.seats.length % OP_META_DECKS.length]
             : meta.gameType === 'lorcana'
               ? (parsed.deckId ? getLorcanaStarterDeckById(parsed.deckId) : undefined) ??
                 LORCANA_STARTER_DECKS[meta.seats.length % LORCANA_STARTER_DECKS.length]
@@ -786,7 +789,7 @@ export class GameRoom extends DurableObject<Env> {
           for (let i = 0; i < meta.seats.length; i++) {
             const s = meta.seats[i];
             if (!this.decks[s.playerId]) {
-              this.decks[s.playerId] = OP_STARTER_DECKS[i % OP_STARTER_DECKS.length];
+              this.decks[s.playerId] = OP_META_DECKS[i % OP_META_DECKS.length];
               s.deckId = this.decks[s.playerId].id;
               s.deckName = this.decks[s.playerId].name;
             }

@@ -1,3 +1,4 @@
+import { OP_META_DECKS } from './metaDecks.ts';
 import { OP_STARTER_DECKS } from './starterDecks.ts';
 import type {
   OpCardCategory,
@@ -80,6 +81,7 @@ function parseNum(value: string | number | null | undefined, fallback = 0): numb
 
 const OP_KEYWORD_TAGS: Record<string, OpKeyword> = {
   rush: 'rush',
+  'rush: character': 'rush_character',
   blocker: 'blocker',
   banish: 'banish',
   'double attack': 'double_attack',
@@ -393,7 +395,9 @@ const EXTRA_STAPLES: OpCardDefinition[] = [
 
 export const OP_BUILTIN_CATALOG: Record<string, OpCardDefinition> = (() => {
   const catalog: Record<string, OpCardDefinition> = {};
-  for (const deck of OP_STARTER_DECKS) {
+  // Starters legados entram no catálogo (importação/compatibilidade);
+  // os decks do meta têm prioridade nas definições compartilhadas.
+  for (const deck of [...OP_STARTER_DECKS, ...OP_META_DECKS]) {
     for (const [code, def] of Object.entries(deck.definitions)) {
       catalog[normalizeOpCardCode(code)] = def;
     }

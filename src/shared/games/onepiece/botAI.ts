@@ -1,9 +1,12 @@
 import type { BotStepCheck } from '../../platform/adapter.ts';
 import {
   canActivateMainAbility,
+  canPayOpSpecCosts,
   chooseBestTargetForEffect,
   getActivateMainAbilities,
   getCardAbilitiesForTiming,
+  getLegalTargetsForEffect,
+  opConditionMet,
 } from './effects.ts';
 import { getOpCounterEventPower } from './cardCatalog.ts';
 import { applyOpAction } from './engine.ts';
@@ -13,10 +16,13 @@ import {
   getEffectivePower,
   getLegalAttackTargets,
   getLegalBlockers,
+  getOpDonOnField,
+  getOpHandCounterValue,
+  getOpPlayCost,
 } from './rules.ts';
 import type { OpAction, OpGameState } from './types.ts';
 
-export const MAX_OP_BOT_ACTIONS_PER_TURN = 24;
+export const MAX_OP_BOT_ACTIONS_PER_TURN = 40;
 
 export function needsOpBotStep(state: OpGameState): BotStepCheck {
   if (state.winnerId) return { shouldAct: false };
@@ -121,20 +127,28 @@ export function decideNextOpBotAction(state: OpGameState, botId: string): OpActi
 
       const counterEvents = bot.zones.hand
         .map((cid) => ({ cid, def: state.definitions[state.cards[cid]?.code] }))
-        .filter((x) =>
-          Boolean(
-            x.def &&
-              x.def.category === 'event' &&
-              getOpCounterEventPower(x.def) > 0 &&
-              bot.activeDon >= x.def.cost,
-          ),
-        )
+        .filter((x) => {
+          if (!x.def || x.def.category !== 'event') return false;
+          if (getOpCounterEventPower(x.def) <= 0 || bot.activeDon < x.def.cost) return false;
+          if (x.def.counterEventTargetName && targetDef.name !== x.def.counterEventTargetName) return false;
+          if (
+            x.def.counterEventTargetTraitIncludes &&
+            !targetDef.traits.some((t) =>
+              t.toLowerCase().includes(x.def.counterEventTargetTraitIncludes!.toLowerCase()),
+            )
+          ) return false;
+          if (
+            x.def.counterEventDonMinus &&
+            getOpDonOnField(state, botId) - x.def.cost < x.def.counterEventDonMinus
+          ) return false;
+          return true;
+        })
         .map((x) => ({ cid: x.cid, power: getOpCounterEventPower(x.def!), isEvent: true }));
 
       const counterChars = bot.zones.hand
         .map((cid) => ({ cid, def: state.definitions[state.cards[cid]?.code] }))
-        .filter((x) => Boolean(x.def && x.def.category !== 'event' && (x.def.counter ?? 0) > 0))
-        .map((x) => ({ cid: x.cid, power: x.def!.counter!, isEvent: false }));
+        .filter((x) => Boolean(x.def && x.def.category !== 'event' && getOpHandCounterValue(state, botId, x.def) > 0))
+        .map((x) => ({ cid: x.cid, power: getOpHandCounterValue(state, botId, x.def!), isEvent: false }));
 
       // Check maximum reachable counter power — never waste counters on an unbeatable attack!
       const allOptions = [...counterEvents, ...counterChars];
@@ -207,6 +221,15 @@ export function decideNextOpBotAction(state: OpGameState, botId: string): OpActi
       const isBoost = ab.effects.some((e) => e.type === 'power_boost' || e.type === 'buff_power');
       if (isBoost && state.turnNumber === 1) continue;
 
+      // Não desperdiça ativação sem alvo legal (Buggy/Franky sem carta na mão etc.)
+      const targetedEffects = ab.effects.filter((e) => 'requiresTarget' in e && e.requiresTarget);
+      if (
+        targetedEffects.length > 0 &&
+        targetedEffects.every((e) => getLegalTargetsForEffect(state, botId, e, cid).length === 0)
+      ) continue;
+      if (ab.trashSelfCost && bot.zones.hand.length > 3) continue;
+      if (def.code === 'OP09-060' && bot.zones.hand.length < 6) continue;
+
       const primaryTargeted = ab.effects.find((e) => 'requiresTarget' in e && e.requiresTarget);
       const target = primaryTargeted
         ? chooseBestTargetForEffect(state, botId, primaryTargeted, cid)
@@ -226,10 +249,28 @@ export function decideNextOpBotAction(state: OpGameState, botId: string): OpActi
     .map((cid) => ({ cid, def: state.definitions[state.cards[cid]?.code] }))
     .filter((x): x is { cid: string; def: NonNullable<typeof x.def> } => {
       if (!x.def) return false;
-      if (x.def.cost > bot.activeDon) return false;
+      if (getOpPlayCost(state, botId, x.def) > bot.activeDon) return false;
       if (x.def.category === 'character' && bot.zones.characters.length >= OP_MAX_CHARACTERS) return false;
-      if (x.def.category === 'event' && getCardAbilitiesForTiming(x.def, 'on_play').length === 0) return false;
-      if (x.def.category === 'stage' && bot.zones.stage.length >= 1) return false;
+      if (
+        x.def.category === 'character' &&
+        bot.cannotPlayCharactersUntilTurn !== undefined &&
+        bot.cannotPlayCharactersUntilTurn >= state.turnNumber
+      ) return false;
+      const onPlay = getCardAbilitiesForTiming(x.def, 'on_play');
+      if (x.def.category === 'event' && onPlay.length === 0) return false;
+      if (x.def.category === 'stage' && bot.zones.stage.length >= 1 && onPlay.length === 0) return false;
+      // Event/Character cujo efeito principal não é pagável ou não tem alvo:
+      // guarda para Counter/outro turno em vez de desperdiçar.
+      if (x.def.category === 'event' && onPlay.length > 0) {
+        const usable = onPlay.some((ab) => {
+          if (!opConditionMet(state, botId, ab.condition, x.cid)) return false;
+          if (!canPayOpSpecCosts(state, botId, ab, x.cid)) return false;
+          const targeted = ab.effects.filter((e) => 'requiresTarget' in e && e.requiresTarget);
+          return targeted.length === 0 ||
+            targeted.some((e) => getLegalTargetsForEffect(state, botId, e, x.cid).length > 0);
+        });
+        if (!usable) return false;
+      }
       return true;
     })
     .sort((a, b) => {
@@ -237,6 +278,7 @@ export function decideNextOpBotAction(state: OpGameState, botId: string): OpActi
         d.cost * 10 +
         (d.keywords.includes('rush') ? 8 : 0) +
         (d.category === 'character' ? 5 : 0) +
+        (d.category === 'stage' ? -15 : 0) +
         (getCardAbilitiesForTiming(d, 'on_play').length > 0 ? 3 : 0);
       return score(b.def) - score(a.def);
     });
@@ -293,7 +335,15 @@ export function decideNextOpBotAction(state: OpGameState, botId: string): OpActi
         const target = targets
           .filter((t) => {
             const td = state.definitions[t.code];
-            return td && attPwr >= getEffectivePower(state, t, td);
+            if (!td || attPwr < getEffectivePower(state, t, td)) return false;
+            if (
+              t.zone === 'leader' &&
+              att.zone === 'characters' &&
+              att.playedOnTurn >= state.turnNumber &&
+              !attDef.keywords.includes('rush') &&
+              !(attDef.code === 'OP15-067' && getOpDonOnField(state, botId) <= 6)
+            ) return false;
+            return true;
           })
           .sort((a, b) => {
             if (a.zone === 'characters' && b.zone === 'leader') return -1;

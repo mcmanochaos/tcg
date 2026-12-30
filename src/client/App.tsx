@@ -75,6 +75,7 @@ export function App() {
   // same mode/deck (the bot deck is derived from the player's, as at start).
   const lastLocalLorcanaRef = useRef<{ mode: 'goldfish' | 'bots'; deckId: string } | null>(null);
   const lastLocalGundamRef = useRef<{ mode: 'goldfish' | 'bots'; deckId: string } | null>(null);
+  const lastLocalOpRef = useRef<{ mode: 'goldfish' | 'bots'; deckId: string } | null>(null);
 
   // Starter-deck art preloads happen per game, when the player picks the
   // game on the home screen (see games/registry.ts preloadGame), so the
@@ -255,7 +256,13 @@ export function App() {
   };
 
   const startLocalOpGame = (mode: 'goldfish' | 'bots', deckId: string) => {
+    lastLocalOpRef.current = { mode, deckId };
     void startLocal('onepiece', mode, deckId);
+  };
+
+  const rematchLocalOp = () => {
+    const cfg = lastLocalOpRef.current;
+    if (cfg) startLocalOpGame(cfg.mode, cfg.deckId);
   };
 
   const startLocalLorcanaGame = (
@@ -416,6 +423,9 @@ export function App() {
               onSendChat={sendChat}
               onSendReaction={sendReaction}
               onLeave={handleLeaveToHome}
+              onRematch={
+                pathname.startsWith('/local/onepiece') ? rematchLocalOp : undefined
+              }
             />
           ) : (
             <EdhTable

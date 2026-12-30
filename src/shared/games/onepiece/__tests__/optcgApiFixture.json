@@ -1,0 +1,752 @@
+{
+ "OP09-042": {
+  "card_name": "Buggy (042)",
+  "card_type": "Leader",
+  "card_color": "Blue",
+  "card_cost": null,
+  "card_power": "5000",
+  "counter_amount": null,
+  "life": "5",
+  "sub_types": "The Four Emperors / Cross Guild"
+ },
+ "OP09-056": {
+  "card_name": "Mr.3(Galdino)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Former Baroque Works / Cross Guild"
+ },
+ "OP18-047": {
+  "card_name": "Mr.1 (Daz.Bonez)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "2",
+  "card_power": "3000",
+  "counter_amount": 2000,
+  "life": null,
+  "sub_types": "Former Baroque Works Cross Guild"
+ },
+ "OP18-051": {
+  "card_name": "Mr.4 & Miss.Merry Christmas",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "2",
+  "card_power": "3000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Baroque Works"
+ },
+ "EB05-021": {
+  "card_name": "Alvida",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "9",
+  "card_power": "7000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Cross Guild"
+ },
+ "EB05-028": {
+  "card_name": "Boa Hancock (028)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "4",
+  "card_power": "5000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Kuja Pirates / The Seven Warlords of the Sea / Impel Down"
+ },
+ "ST25-002": {
+  "card_name": "Cabaji",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "4",
+  "card_power": "1000",
+  "counter_amount": 2000,
+  "life": null,
+  "sub_types": "Cross Guild"
+ },
+ "ST25-005": {
+  "card_name": "Mohji",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "4",
+  "card_power": "1000",
+  "counter_amount": 2000,
+  "life": null,
+  "sub_types": "Cross Guild"
+ },
+ "OP16-056": {
+  "card_name": "Mr.3(Galdino) (056)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "4",
+  "card_power": "5000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Impel Down / Former Baroque Works"
+ },
+ "OP12-049": {
+  "card_name": "Buggy (049)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "6",
+  "card_power": "7000",
+  "counter_amount": 2000,
+  "life": null,
+  "sub_types": "The Four Emperors / Cross Guild"
+ },
+ "OP09-048": {
+  "card_name": "Dracule Mihawk",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "6",
+  "card_power": "7000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Cross Guild"
+ },
+ "ST25-003": {
+  "card_name": "Crocodile & Mihawk",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "8",
+  "card_power": "7000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Former Baroque Works Cross Guild"
+ },
+ "OP09-051": {
+  "card_name": "Buggy (051)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "10",
+  "card_power": "12000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "The Four Emperors / Cross Guild"
+ },
+ "OP09-057": {
+  "card_name": "Cross Guild",
+  "card_type": "Event",
+  "card_color": "Blue",
+  "card_cost": "1",
+  "card_power": null,
+  "counter_amount": null,
+  "life": null,
+  "sub_types": "Cross Guild"
+ },
+ "OP16-058": {
+  "card_name": "The Prisoners Are Rioting!!",
+  "card_type": "Event",
+  "card_color": "Blue",
+  "card_cost": "1",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Impel Down"
+ },
+ "OP09-060": {
+  "card_name": "Emptee Bluffs Island",
+  "card_type": "Stage",
+  "card_color": "Blue",
+  "card_cost": "1",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Cross Guild"
+ },
+ "OP17-039": {
+  "card_name": "Rocks.D.Xebec (039)",
+  "card_type": "Leader",
+  "card_color": "Blue",
+  "card_cost": null,
+  "card_power": "5000",
+  "counter_amount": 0,
+  "life": "5",
+  "sub_types": "Rocks Pirates"
+ },
+ "OP08-051": {
+  "card_name": "Buckin",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Former Rocks Pirates"
+ },
+ "OP17-050": {
+  "card_name": "Streusen (050)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "OP17-045": {
+  "card_name": "Kyo",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "2",
+  "card_power": "4000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "OP17-052": {
+  "card_name": "Don Marlon",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "3",
+  "card_power": "5000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "OP17-054": {
+  "card_name": "Miss Buckingham Stussy",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "3",
+  "card_power": "5000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "OP17-046": {
+  "card_name": "Gloriosa",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "4",
+  "card_power": "1000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Amazon Lily / Rocks Pirates"
+ },
+ "OP17-042": {
+  "card_name": "Kaido (042)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "4",
+  "card_power": "6000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "OP17-049": {
+  "card_name": "Charlotte Linlin (049)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "5",
+  "card_power": "7000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "OP17-040": {
+  "card_name": "Edward.Newgate (040)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "6",
+  "card_power": "8000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "OP17-048": {
+  "card_name": "Shiki (048)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "7",
+  "card_power": "9000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "OP14-049": {
+  "card_name": "Jinbe - OP14-049",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "8",
+  "card_power": "10000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Fish-Man / The Seven Warlords of the Sea / The Sun Pirates"
+ },
+ "OP17-118": {
+  "card_name": "Rocks.D.Xebec (118)",
+  "card_type": "Character",
+  "card_color": "Blue",
+  "card_cost": "10",
+  "card_power": "12000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "OP17-055": {
+  "card_name": "There's No Authority in the World That Lasts Forever!!!",
+  "card_type": "Event",
+  "card_color": "Blue",
+  "card_cost": "0",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "OP17-056": {
+  "card_name": "Rocks Pirates",
+  "card_type": "Event",
+  "card_color": "Blue",
+  "card_cost": "0",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Rocks Pirates"
+ },
+ "ST10-002": {
+  "card_name": "Monkey.D.Luffy (002)",
+  "card_type": "Leader",
+  "card_color": "Purple Red",
+  "card_cost": null,
+  "card_power": "6000",
+  "counter_amount": null,
+  "life": "3",
+  "sub_types": "Straw Hat Crew"
+ },
+ "EB04-002": {
+  "card_name": "Jewelry Bonney (EB04-002)",
+  "card_type": "Character",
+  "card_color": "Red",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Bonney Pirates / Egghead"
+ },
+ "OP01-016": {
+  "card_name": "Nami",
+  "card_type": "Character",
+  "card_color": "Red",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "EB05-033": {
+  "card_name": "Nico Robin (033)",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 2000,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "ST21-003": {
+  "card_name": "Sanji - ST21-003 (Pirate Foil)",
+  "card_type": "Character",
+  "card_color": "Red",
+  "card_cost": "2",
+  "card_power": "3000",
+  "counter_amount": 2000,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "ST18-001": {
+  "card_name": "Uso-Hachi (SP)",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "3",
+  "card_power": "3000",
+  "counter_amount": 2000,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "OP17-074": {
+  "card_name": "Yamato",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "3",
+  "card_power": "1000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Land of Wano"
+ },
+ "OP05-067": {
+  "card_name": "Zoro-Juurou",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "3",
+  "card_power": "4000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "EB01-061": {
+  "card_name": "Mr.2.Bon.Kurei (Bentham)",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "4",
+  "card_power": "1000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Former Baroque Works"
+ },
+ "EB04-007": {
+  "card_name": "Roronoa Zoro (EB04-007)",
+  "card_type": "Character",
+  "card_color": "Red",
+  "card_cost": "7",
+  "card_power": "9000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew / Egghead"
+ },
+ "P-107": {
+  "card_name": "Gol.D.Roger (P-107) (SP)",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "8",
+  "card_power": "10000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Roger Pirates / King of the Pirates"
+ },
+ "OP05-119": {
+  "card_name": "Monkey.D.Luffy (119)",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "10",
+  "card_power": "12000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew / The Four Emperors"
+ },
+ "OP15-078": {
+  "card_name": "Mamaragan",
+  "card_type": "Event",
+  "card_color": "Purple",
+  "card_cost": "0",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Sky Island"
+ },
+ "OP09-078": {
+  "card_name": "Gum-Gum Giant",
+  "card_type": "Event",
+  "card_color": "Purple",
+  "card_cost": "1",
+  "card_power": null,
+  "counter_amount": null,
+  "life": null,
+  "sub_types": "Straw Hat Crew / The Four Emperors"
+ },
+ "ST31-005": {
+  "card_name": "Thousand Sunny",
+  "card_type": "Stage",
+  "card_color": "Red",
+  "card_cost": "1",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "OP18-021": {
+  "card_name": "Franky",
+  "card_type": "Leader",
+  "card_color": "Green Purple",
+  "card_cost": null,
+  "card_power": "5000",
+  "counter_amount": null,
+  "life": "4",
+  "sub_types": "Straw Hat Crew Water Seven The Franky Family"
+ },
+ "EB02-017": {
+  "card_name": "Nami",
+  "card_type": "Character",
+  "card_color": "Green",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Straw Hat Crew / East Blue"
+ },
+ "OP18-061": {
+  "card_name": "Iceburg",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "2",
+  "card_power": "Galley-La Company Water Seven",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "1000"
+ },
+ "PRB02-005": {
+  "card_name": "Monkey.D.Luffy - PRB02-005",
+  "card_type": "Character",
+  "card_color": "Green",
+  "card_cost": "4",
+  "card_power": "5000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Straw Hat Crew / Supernovas"
+ },
+ "OP18-027": {
+  "card_name": "Zoro & Sogeking",
+  "card_type": "Character",
+  "card_color": "Green",
+  "card_cost": "5",
+  "card_power": "6000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew Water Seven Sniper Island"
+ },
+ "EB02-035": {
+  "card_name": "Sanji & Pudding",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "5",
+  "card_power": "7000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew / Big Mom Pirates"
+ },
+ "OP18-072": {
+  "card_name": "The Franky Family",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "5",
+  "card_power": "6000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Water Seven The Franky Family"
+ },
+ "OP18-034": {
+  "card_name": "Franky (034)",
+  "card_type": "Character",
+  "card_color": "Green",
+  "card_cost": "6",
+  "card_power": "7000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew Water Seven The Franky Family"
+ },
+ "EB02-061": {
+  "card_name": "Monkey.D.Luffy (061)",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "6",
+  "card_power": "7000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew / Water Seven"
+ },
+ "OP18-038": {
+  "card_name": "Shoot Down That Flag.",
+  "card_type": "Event",
+  "card_color": "Green",
+  "card_cost": "1",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew Water Seven"
+ },
+ "OP18-075": {
+  "card_name": "Thousand Sunny",
+  "card_type": "Stage",
+  "card_color": "Purple",
+  "card_cost": "5",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "OP18-076": {
+  "card_name": "Shark Submerge 3",
+  "card_type": "Stage",
+  "card_color": "Purple",
+  "card_cost": "5",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "OP18-077": {
+  "card_name": "White Hobby Horse 1",
+  "card_type": "Stage",
+  "card_color": "Purple",
+  "card_cost": "5",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "OP18-078": {
+  "card_name": "Mini-Merry",
+  "card_type": "Stage",
+  "card_color": "Purple",
+  "card_cost": "5",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "OP15-058": {
+  "card_name": "Enel (OP15-058)",
+  "card_type": "Leader",
+  "card_color": "Purple",
+  "card_cost": null,
+  "card_power": "5000",
+  "counter_amount": 0,
+  "life": "5",
+  "sub_types": "Sky Island"
+ },
+ "OP12-071": {
+  "card_name": "Charlotte Pudding",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Big Mom Pirates"
+ },
+ "OP15-061": {
+  "card_name": "Ohm",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Sky Island Vassals"
+ },
+ "OP15-066": {
+  "card_name": "Satori",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Sky Island Vassals"
+ },
+ "OP15-067": {
+  "card_name": "Shura",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "1",
+  "card_power": "2000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Sky Island Vassals"
+ },
+ "OP09-072": {
+  "card_name": "Franky",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "4",
+  "card_power": "5000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "ST10-010": {
+  "card_name": "Trafalgar Law (010) (TR)",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "4",
+  "card_power": "5000",
+  "counter_amount": 1000,
+  "life": null,
+  "sub_types": "Heart Pirates"
+ },
+ "OP10-067": {
+  "card_name": "Senor Pink",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "5",
+  "card_power": "6000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Donquixote Pirates"
+ },
+ "OP15-118": {
+  "card_name": "Enel (OP15-118)",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "6",
+  "card_power": "8000",
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Sky Island"
+ },
+ "OP07-064": {
+  "card_name": "Sanji",
+  "card_type": "Character",
+  "card_color": "Purple",
+  "card_cost": "6",
+  "card_power": "6000",
+  "counter_amount": 2000,
+  "life": null,
+  "sub_types": "Straw Hat Crew"
+ },
+ "OP15-074": {
+  "card_name": "Varie",
+  "card_type": "Event",
+  "card_color": "Purple",
+  "card_cost": "0",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Sky Island"
+ },
+ "OP15-075": {
+  "card_name": "El Thor",
+  "card_type": "Event",
+  "card_color": "Purple",
+  "card_cost": "0",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Sky Island"
+ },
+ "OP15-076": {
+  "card_name": "Lightning Beast Kiten",
+  "card_type": "Event",
+  "card_color": "Purple",
+  "card_cost": "0",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Sky Island"
+ },
+ "OP15-077": {
+  "card_name": "Lightning Dragon",
+  "card_type": "Event",
+  "card_color": "Purple",
+  "card_cost": "0",
+  "card_power": null,
+  "counter_amount": 0,
+  "life": null,
+  "sub_types": "Sky Island"
+ },
+ "OP05-077": {
+  "card_name": "Gamma Knife",
+  "card_type": "Event",
+  "card_color": "Purple",
+  "card_cost": "2",
+  "card_power": null,
+  "counter_amount": null,
+  "life": null,
+  "sub_types": "Heart Pirates"
+ }
+}

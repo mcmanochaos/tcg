@@ -1,4 +1,5 @@
-import { OP_STARTER_DECKS } from '../../shared/games/onepiece/starterDecks.ts';
+import { OP_META_DECKS } from '../../shared/games/onepiece/metaDecks.ts';
+import { getOpStarterDeckById } from '../../shared/games/onepiece/starterDecks.ts';
 import type { OpSavedDeck } from '../../shared/games/onepiece/types.ts';
 
 const CUSTOM_OP_DECKS_KEY = 'mesatcg:op-decks:v1';
@@ -24,18 +25,20 @@ export function saveCustomOpDecks(decks: OpSavedDeck[]): void {
   }
 }
 
+/** Decks principais: os 5 do meta OP-18 + decks salvos do usuário. */
 export function listAllOpDecks(): OpSavedDeck[] {
-  return [...OP_STARTER_DECKS, ...loadCustomOpDecks()];
+  return [...OP_META_DECKS, ...loadCustomOpDecks()];
 }
 
 export function getOpDeckById(deckId: string): OpSavedDeck | undefined {
-  return listAllOpDecks().find((d) => d.id === deckId);
+  // Ids de starter legado ainda resolvem (salas/links antigos).
+  return listAllOpDecks().find((d) => d.id === deckId) ?? getOpStarterDeckById(deckId);
 }
 
 export function upsertCustomOpDeck(deck: OpSavedDeck): OpSavedDeck[] {
   const existing = loadCustomOpDecks();
   const next = existing.filter((d) => d.id !== deck.id);
-  next.unshift({ ...deck, isStarter: false, updatedAt: Date.now() });
+  next.unshift({ ...deck, isStarter: false, isBuiltin: false, source: undefined, sourceLabel: undefined, updatedAt: Date.now() });
   saveCustomOpDecks(next);
   return next;
 }
@@ -45,4 +48,3 @@ export function deleteCustomOpDeck(deckId: string): OpSavedDeck[] {
   saveCustomOpDecks(next);
   return next;
 }
-

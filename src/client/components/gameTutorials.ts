@@ -1,8 +1,8 @@
 import type { GameType } from '../../shared/platform/types.ts';
 
 /**
- * Rules tutorial content as data, one entry per game. Gundam ships with
- * its tutorial; One Piece and Lorcana get theirs later by adding content
+ * Rules tutorial content as data, one entry per game. Gundam and One
+ * Piece ship with theirs; Lorcana gets its later by adding content
  * here — the component (GameTutorial.tsx) does not change.
  */
 export interface GameTutorialSection {
@@ -104,7 +104,82 @@ const GUNDAM_TUTORIAL: GameTutorialContent = {
     'Resumo simplificado a partir das Comprehensive Rules oficiais (Ver. 1.10.0). Em caso de dúvida, vale o texto da carta e as regras oficiais da Bandai.',
 };
 
+const ONEPIECE_TUTORIAL: GameTutorialContent = {
+  title: 'Como jogar One Piece Card Game',
+  intro:
+    'Você é o capitão: seu Líder tem cartas de Vida viradas para baixo. Tire toda a Vida do Líder adversário e acerte mais um golpe para vencer — ou faça o deck dele acabar.',
+  sections: [
+    {
+      heading: 'Objetivo',
+      bullets: [
+        'Cada Líder começa com cartas de Vida (o número no Líder, geralmente 5). Um ataque que acerta o Líder tira 1 carta de Vida, que vai para a mão do defensor.',
+        'Com 0 de Vida, o próximo ataque que acerta o Líder vence a partida — é o golpe final.',
+        'Se o deck de um jogador acaba, ele perde na hora.',
+      ],
+    },
+    {
+      heading: 'Setup',
+      bullets: [
+        'Deck de exatamente 50 cartas + 1 Líder. As cartas precisam ser das cores do Líder, no máximo 4 cópias por código.',
+        'Mão inicial de 5 cartas. Mulligan: pode trocar a mão inteira 1 vez (embaralha de volta e compra 5).',
+        'Depois do mulligan, as cartas de Vida saem do topo do deck, viradas para baixo, na quantidade do Líder.',
+        'DON!! deck separado com 10 cartas (o Enel roxo joga com só 6, pela regra do Líder dele).',
+      ],
+    },
+    {
+      heading: 'Seu turno (5 fases)',
+      bullets: [
+        'Refresh: desvire suas cartas e seus DON!!; os DON!! anexados voltam para a área de custo.',
+        'Draw: compre 1 carta. O primeiro jogador NÃO compra no turno 1.',
+        'DON!!: coloque 2 DON!! do DON!! deck na área de custo (no turno 1, o primeiro jogador coloca só 1).',
+        'Main: jogue Characters, Events e Stages pagando o custo em DON!! (virando DON!! ativos), anexe DON!!, ative efeitos [Activate: Main] e ataque, em qualquer ordem.',
+        'End: efeitos de fim de turno e passa a vez. O primeiro jogador não ataca no turno 1.',
+      ],
+    },
+    {
+      heading: 'DON!!: custo e poder',
+      body: 'DON!! é o recurso do jogo. Para jogar uma carta, vire DON!! ativos igual ao custo dela. Na Main, você também pode anexar DON!! ativos ao Líder ou a um Character: cada DON!! anexado dá +1000 de poder — mas só no seu turno. No turno do oponente, o bônus some (os DON!! continuam anexados até o seu próximo Refresh). Exemplo: um Character de 5000 com 2 DON!! anexados ataca com 7000 no seu turno e defende com 5000 no turno dele.',
+      bullets: [
+        'Efeitos DON!! -X devolvem DON!! do campo para o DON!! deck — é o preço de cartas roxas fortes.',
+        'Máximo de 5 Characters em jogo e 1 Stage.',
+      ],
+    },
+    {
+      heading: 'Atacar e defender',
+      bullets: [
+        'Ataque com o Líder ou um Character desvirado: vire o atacante e escolha o Líder adversário ou um Character virado dele. Character que acabou de entrar não ataca, salvo com [Rush].',
+        'Primeiro o defensor pode declarar [Blocker]: vira um Character com [Blocker] e o ataque passa a mirar nele.',
+        'Depois vem o Counter: o defensor descarta cartas da mão com Counter (+1000/+2000) ou usa Events [Counter] pagando o custo, somando poder ao alvo só nesta batalha.',
+        'Empate acerta: se o poder do atacante for maior ou igual ao do alvo, o ataque vence. Character que perde é K.O. (vai ao Trash); Líder que perde tira 1 carta de Vida.',
+        'A carta de Vida revelada pode ter [Trigger]: o defensor pode ativar o efeito de graça; se não ativar (ou não tiver), ela vai para a mão dele.',
+      ],
+    },
+    {
+      heading: 'Keywords',
+      bullets: [
+        '[Rush]: pode atacar no turno em que entra. [Rush: Character]: idem, mas só contra Characters.',
+        '[Blocker]: vire para virar o alvo do ataque. Ex.: Mihawk custo 6 bloqueia o golpe no seu Líder.',
+        '[Banish]: a carta de Vida atingida vai direto ao Trash, sem ir para a mão nem ativar Trigger.',
+        '[Double Attack]: o ataque tira 2 cartas de Vida de uma vez.',
+        '[Unblockable]: o ataque não pode ser bloqueado.',
+        '[On Play], [When Attacking], [Activate: Main], [On K.O.] e [Trigger] são os momentos em que os efeitos acontecem — o texto da carta manda.',
+      ],
+    },
+    {
+      heading: 'Na MesaTCG',
+      bullets: [
+        'Clique numa carta da mão para jogar; clique no Líder ou num Character seu para atacar ou ativar efeitos; as janelas de Blocker, Counter e Trigger aparecem na ordem certa.',
+        'Os 5 decks prontos são listas reais do meta OP-18 (torneios de dezembro de 2026): Buggy, Rocks.D.Xebec, Luffy ST10, Franky e Enel — não são decks iniciais.',
+        'Efeitos complexos sem automação segura ficam inertes e o log avisa; o resto resolve sozinho.',
+      ],
+    },
+  ],
+  footer:
+    'Resumo simplificado das regras oficiais. Em caso de dúvida, vale o texto da carta e as regras oficiais da Bandai.',
+};
+
 export const GAME_TUTORIALS: Partial<Record<GameType, GameTutorialContent>> = {
   gundam: GUNDAM_TUTORIAL,
-  // onepiece / lorcana: conteúdo entra depois, só dados aqui.
+  onepiece: ONEPIECE_TUTORIAL,
+  // lorcana: conteúdo entra depois, só dados aqui.
 };

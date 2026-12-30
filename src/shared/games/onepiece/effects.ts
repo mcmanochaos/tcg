@@ -1,8 +1,15 @@
-import { OP_MAX_DON, getEffectivePower, getOpponentId } from './rules.ts';
+import {
+  getEffectiveCost,
+  getEffectivePower,
+  getOpDonOnField,
+  getOpponentId,
+  isProtectedFromOpponentEffects,
+} from './rules.ts';
 import type {
   OpCardDefinition,
   OpCardEffect,
   OpCardInstance,
+  OpEffectCondition,
   OpEffectTiming,
   OpGameLogEntry,
   OpGameState,
@@ -15,7 +22,7 @@ import type {
  * Only cards listed here (or with explicit `def.abilities`) execute automatically.
  * Unmapped cards continue working normally in manual/assisted mode.
  */
-export const OP_STRUCTURED_EFFECTS: Record<string, OpStructuredEffectSpec[]> = {
+const OP_STARTER_STRUCTURED_EFFECTS: Record<string, OpStructuredEffectSpec[]> = {
   'ST01-016': [
     {
       id: 'st01-016-main',
@@ -545,6 +552,542 @@ export const OP_STRUCTURED_EFFECTS: Record<string, OpStructuredEffectSpec[]> = {
   ],
 };
 
+/**
+ * Efeitos estruturados dos 5 decks do meta OP-18 (dez/2026).
+ * Custos opcionais ("you may") são pagos automaticamente quando pagáveis e
+ * descartes automáticos pegam a pior carta da mão (menor Counter) — a mesa
+ * não tem janela de escolha para descarte. O que não tem estrutura segura
+ * fica inerte e listado em OP_INERT_EFFECTS, nunca inventado.
+ */
+const OP_META_STRUCTURED_EFFECTS: Record<string, OpStructuredEffectSpec[]> = {
+  // ---- Buggy (Azul / Cross Guild) ----
+  'OP09-042': [{
+    id: 'op09-042-play-cross-guild', timing: 'activate_main',
+    label: 'Virar 5 DON!! + descartar 1: jogar {Cross Guild} da mão',
+    restDonCost: 5, trashHandCost: 1,
+    effects: [{ type: 'play_from_hand', traitIncludes: 'Cross Guild', category: 'character', requiresTarget: true }],
+  }],
+  'OP09-056': [{
+    id: 'op09-056-search', timing: 'on_play', label: 'Buscar Cross Guild/Baroque Works',
+    effects: [{ type: 'search_top', count: 4, filter: { traitsAny: ['Cross Guild', 'Baroque Works'], excludeName: 'Mr.3(Galdino)' }, label: 'Cross Guild/Baroque Works' }],
+  }],
+  'OP18-047': [{
+    id: 'op18-047-unblockable', timing: 'on_play', label: 'Líder ganha [Unblockable]',
+    effects: [{ type: 'gain_unblockable', target: 'leader' }],
+  }],
+  'OP18-051': [{
+    id: 'op18-051-bottom', timing: 'on_play', label: 'Virar 5 DON!!: fundo do deck em 2 Characters',
+    restDonCost: 5,
+    effects: [
+      { type: 'bottom_deck_character', maxCost: 6, requiresTarget: true },
+      { type: 'bottom_deck_character', maxCost: 5 },
+    ],
+  }],
+  'EB05-021': [
+    {
+      id: 'eb05-021-play', timing: 'on_play', label: 'Comprar 2 e jogar {Cross Guild} custo ≤ 8',
+      effects: [
+        { type: 'draw', count: 2 },
+        { type: 'play_from_hand', traitIncludes: 'Cross Guild', category: 'character', maxCost: 8, requiresTarget: true },
+        { type: 'cannot_play_characters' },
+      ],
+    },
+  ],
+  'EB05-028': [{
+    id: 'eb05-028-trash', timing: 'on_play', label: 'Oponente com 9+ na mão descarta 4',
+    condition: { kind: 'opp_hand_at_least', count: 9 },
+    effects: [{ type: 'opp_trash_hand', count: 4 }],
+  }],
+  'ST25-005': [{
+    id: 'st25-005-on-ko', timing: 'on_ko', label: 'On K.O.: comprar 1 (Líder Buggy, mão ≤ 3)',
+    condition: { kind: 'leader_name', name: 'Buggy' },
+    effects: [{ type: 'draw', count: 1 }],
+  }],
+  'OP16-056': [{
+    id: 'op16-056-trash-self', timing: 'activate_main',
+    label: 'Trash nele: comprar 2 e travar ataque (custo ≤ 9)',
+    trashSelfCost: true,
+    effects: [
+      { type: 'draw', count: 2 },
+      { type: 'cannot_attack', maxCost: 9, requiresTarget: true },
+    ],
+  }],
+  'OP09-048': [{
+    id: 'op09-048-draw', timing: 'on_play', label: 'Comprar 2, descartar 1',
+    effects: [{ type: 'draw_trash', draw: 2, trash: 1 }],
+  }],
+  'ST25-003': [{
+    id: 'st25-003-play', timing: 'on_play', label: 'Comprar 2, descartar 1, jogar {Cross Guild} ≤ 4',
+    effects: [
+      { type: 'draw_trash', draw: 2, trash: 1 },
+      { type: 'play_from_hand', traitIncludes: 'Cross Guild', category: 'character', maxCost: 4, requiresTarget: true },
+    ],
+  }],
+  'OP09-051': [{
+    id: 'op09-051-bottom', timing: 'on_play', label: 'Fundo do deck em 1 Character do oponente',
+    effects: [
+      { type: 'bottom_deck_character', requiresTarget: true },
+      { type: 'buggy_bottom_self_if_few' },
+    ],
+  }],
+  'OP09-057': [
+    {
+      id: 'op09-057-search', timing: 'on_play', label: 'Buscar Cross Guild',
+      effects: [{ type: 'search_top', count: 4, filter: { traitIncludes: 'Cross Guild' }, label: 'Cross Guild' }],
+    },
+    {
+      id: 'op09-057-trigger', timing: 'trigger', label: 'Trigger: buscar Cross Guild',
+      effects: [{ type: 'search_top', count: 4, filter: { traitIncludes: 'Cross Guild' }, label: 'Cross Guild' }],
+    },
+  ],
+  'OP09-060': [{
+    id: 'op09-060-draw', timing: 'activate_main',
+    label: 'Fundo do deck em 2 da mão + virar Stage: comprar 2',
+    bottomHandCost: 2, restSelf: true,
+    condition: { kind: 'leader_trait', trait: 'Cross Guild' },
+    effects: [{ type: 'draw', count: 2 }],
+  }],
+
+  // ---- Rocks.D.Xebec (Azul / Rocks Pirates) ----
+  'OP17-039': [{
+    id: 'op17-039-reveal', timing: 'when_attacking',
+    label: 'Descartar 1: revelar topo; se Rocks Pirates, comprar 2',
+    trashHandCost: 1,
+    effects: [{ type: 'reveal_top_draw_if_trait', traitIncludes: 'Rocks Pirates', draw: 2 }],
+  }],
+  'OP17-050': [{
+    id: 'op17-050-draw', timing: 'on_play', label: 'Comprar 1 (reordenar topo: inerte)',
+    effects: [{ type: 'draw', count: 1 }],
+  }],
+  'OP17-045': [{
+    id: 'op17-045-draw', timing: 'on_play', label: 'Comprar 1',
+    effects: [{ type: 'draw', count: 1 }],
+  }],
+  'OP17-052': [{
+    id: 'op17-052-recover', timing: 'on_play', label: 'Recuperar Event azul custo 0 do Trash',
+    effects: [{ type: 'add_from_trash', color: 'Blue', category: 'event', maxCost: 0 }],
+  }],
+  'OP17-054': [
+    {
+      id: 'op17-054-lock', timing: 'on_play', label: 'Character custo ≤ 6 não ataca',
+      effects: [{ type: 'cannot_attack', maxCost: 6, requiresTarget: true }],
+    },
+    {
+      id: 'op17-054-activate', timing: 'activate_main',
+      label: 'Virar 3 DON!! + virar ela: 1 Character não ataca',
+      restDonCost: 3, restSelf: true,
+      effects: [{ type: 'cannot_attack', requiresTarget: true }],
+    },
+  ],
+  'OP17-046': [{
+    id: 'op17-046-bottom', timing: 'on_play', label: 'Fundo do deck em Character custo ≤ 5',
+    effects: [{ type: 'bottom_deck_character', maxCost: 5, requiresTarget: true }],
+  }],
+  'OP17-042': [{
+    id: 'op17-042-debuff', timing: 'on_play',
+    label: 'Revelar 3 Rocks Pirates da mão: -3000 poder',
+    condition: { kind: 'hand_trait_at_least', traitIncludes: 'Rocks Pirates', count: 3 },
+    effects: [{ type: 'power_debuff', amount: 3000, duration: 'eot', requiresTarget: true }],
+  }],
+  'OP17-049': [{
+    id: 'op17-049-choice', timing: 'on_play', label: 'Oponente compra 2 ou descarta 2',
+    effects: [{ type: 'opp_choice_draw_or_trash' }],
+  }],
+  'OP17-040': [{
+    id: 'op17-040-draw', timing: 'on_play', label: 'Comprar 1',
+    effects: [{ type: 'draw', count: 1 }],
+  }],
+  'OP17-048': [{
+    id: 'op17-048-debuff', timing: 'when_attacking',
+    label: 'Descartar 1 Rocks Pirates: -3000 poder',
+    oncePerTurn: true, trashHandCost: 1,
+    effects: [{ type: 'power_debuff', amount: 3000, duration: 'eot', requiresTarget: true }],
+  }],
+  'OP14-049': [{
+    id: 'op14-049-draw-bounce', timing: 'on_play',
+    label: 'Virar 2 DON!!: comprar 2 e devolver Character custo ≤ 7',
+    restDonCost: 2,
+    effects: [
+      { type: 'draw', count: 2 },
+      { type: 'return_to_hand', maxCost: 7, requiresTarget: true },
+    ],
+  }],
+  'OP17-118': [{
+    id: 'op17-118-play', timing: 'on_play',
+    label: 'Comprar 1 e jogar até 2 {Rocks Pirates} (total ≤ 9)',
+    effects: [
+      { type: 'draw', count: 1 },
+      { type: 'play_from_hand', traitIncludes: 'Rocks Pirates', count: 2, totalCostMax: 9, differentNames: true, requiresTarget: true },
+    ],
+  }],
+  'OP17-055': [{
+    id: 'op17-055-unblockable', timing: 'on_play',
+    label: 'Virar 1 DON!!: [Rocks.D.Xebec] ganha [Unblockable]',
+    restDonCost: 1,
+    effects: [{ type: 'gain_unblockable', name: 'Rocks.D.Xebec', requiresTarget: true }],
+  }],
+  'OP17-056': [{
+    id: 'op17-056-bounce', timing: 'on_play',
+    label: 'Virar 5 DON!!: devolver Character custo ≤ 6',
+    restDonCost: 5,
+    effects: [{ type: 'return_to_hand', maxCost: 6, requiresTarget: true }],
+  }],
+
+  // ---- Monkey.D.Luffy ST10 (Vermelho/Roxo) ----
+  'ST10-002': [{
+    id: 'st10-002-add-don', timing: 'activate_main',
+    label: '+1 DON!! ativo (0 ou 8+ DON!! no campo)',
+    oncePerTurn: true,
+    condition: { kind: 'don_field_zero_or_at_least', count: 8 },
+    effects: [{ type: 'add_don', count: 1 }],
+  }],
+  'EB04-002': [{
+    id: 'eb04-002-search', timing: 'on_play', label: 'Buscar Egghead/Straw Hat Crew',
+    effects: [{ type: 'search_top', count: 4, filter: { traitsAny: ['Egghead', 'Straw Hat Crew'], excludeName: 'Jewelry Bonney' }, label: 'Egghead/Straw Hat Crew' }],
+  }],
+  'EB05-033': [{
+    id: 'eb05-033-ramp', timing: 'on_play',
+    label: 'Comprar 3, descartar 2, +4 DON!! virados (6+ atrás)',
+    condition: { kind: 'don_field_less_than_opp_by', count: 6 },
+    effects: [
+      { type: 'draw_trash', draw: 3, trash: 2 },
+      { type: 'add_don', count: 4, rested: true },
+    ],
+  }],
+  'ST21-003': [{
+    id: 'st21-003-blocker-lock', timing: 'on_play',
+    label: 'Oponente não ativa [Blocker] (Straw Hat 6000+)',
+    condition: { kind: 'own_trait_power_at_least', trait: 'Straw Hat Crew', power: 6000 },
+    effects: [{ type: 'blocker_lock' }],
+  }],
+  'ST18-001': [{
+    id: 'st18-001-rest', timing: 'on_play', label: 'Virar Character custo ≤ 5 (8+ DON!!)',
+    condition: { kind: 'don_field_at_least', count: 8 },
+    effects: [{ type: 'rest_character', maxCost: 5, requiresTarget: true }],
+  }],
+  'OP17-074': [{
+    id: 'op17-074-add-don', timing: 'on_play', label: '+1 DON!! virado',
+    effects: [{ type: 'add_don', count: 1, rested: true }],
+  }],
+  'OP05-067': [{
+    id: 'op05-067-add-don', timing: 'when_attacking', label: '+1 DON!! ativo (Vida ≤ 3)',
+    condition: { kind: 'life_at_most', count: 3 },
+    effects: [{ type: 'add_don', count: 1 }],
+  }],
+  'EB01-061': [
+    {
+      id: 'eb01-061-add-don', timing: 'on_play', label: '+1 DON!! ativo',
+      effects: [{ type: 'add_don', count: 1 }],
+    },
+    {
+      id: 'eb01-061-copy', timing: 'when_attacking', label: 'Poder vira o do Character mais forte do oponente',
+      effects: [{ type: 'copy_opp_power' }],
+    },
+  ],
+  'EB04-007': [{
+    id: 'eb04-007-leader-boost', timing: 'on_play',
+    label: 'Líder +2000 até o fim do próximo turno do oponente',
+    effects: [{ type: 'power_boost', amount: 2000, target: 'leader', duration: 'until_opp_end' }],
+  }],
+  'P-107': [{
+    id: 'p-107-leader-boost', timing: 'on_play',
+    label: 'Líder +2000 (alguém com 10 DON!! no campo)',
+    condition: { kind: 'either_don_field_equals', count: 10 },
+    effects: [{ type: 'power_boost', amount: 2000, target: 'leader', duration: 'until_opp_end' }],
+  }],
+  'OP05-119': [
+    {
+      id: 'op05-119-extra-turn', timing: 'on_play',
+      label: 'DON!! -10: turno extra',
+      effects: [{ type: 'extra_turn_luffy' }],
+    },
+    {
+      id: 'op05-119-add-don', timing: 'activate_main',
+      label: 'Virar 1 DON!!: +1 DON!! ativo',
+      oncePerTurn: true, donCost: 1,
+      effects: [{ type: 'add_don', count: 1 }],
+    },
+  ],
+  'OP15-078': [{
+    id: 'op15-078-main', timing: 'on_play',
+    label: 'DON!! -2: comprar 1 e virar Character ≤ 5000',
+    donMinusCost: 2,
+    effects: [
+      { type: 'draw', count: 1 },
+      { type: 'rest_character', maxPower: 5000, requiresTarget: true },
+    ],
+  }],
+  'ST31-005': [
+    {
+      id: 'st31-005-search', timing: 'on_play', label: 'Buscar Straw Hat Crew',
+      effects: [{ type: 'search_top', count: 5, filter: { traitIncludes: 'Straw Hat Crew' }, label: 'Straw Hat Crew' }],
+    },
+    {
+      id: 'st31-005-give-don', timing: 'activate_main',
+      label: 'Virar Stage: +1 DON!! virado num [Monkey.D.Luffy]',
+      restSelf: true,
+      effects: [{ type: 'give_rested_don', count: 1, name: 'Monkey.D.Luffy', requiresTarget: true }],
+    },
+  ],
+
+  // ---- Franky (Verde/Roxo / Stages) ----
+  'OP18-021': [{
+    id: 'op18-021-play-stage', timing: 'activate_main',
+    label: 'DON!! -1: jogar Stage custo ≤ 5 da mão',
+    oncePerTurn: true, donMinusCost: 1,
+    effects: [{ type: 'play_from_hand', category: 'stage', maxCost: 5, requiresTarget: true }],
+  }],
+  'EB02-017': [{
+    id: 'eb02-017-search', timing: 'on_play', label: 'Buscar Straw Hat Crew',
+    effects: [{ type: 'search_top', count: 5, filter: { traitIncludes: 'Straw Hat Crew', excludeName: 'Nami' }, label: 'Straw Hat Crew' }],
+  }],
+  'OP18-061': [{
+    id: 'op18-061-search', timing: 'on_play', label: 'Buscar até 2 Stages/{Water Seven}',
+    effects: [{
+      type: 'search_top', count: 5, take: 2,
+      filter: { alternatives: [{ category: 'stage' }, { traitIncludes: 'Water Seven' }] },
+      label: 'Stage ou {Water Seven}',
+    }],
+  }],
+  'PRB02-005': [{
+    id: 'prb02-005-rest-don', timing: 'on_play',
+    label: 'Oponente vira 1 DON!! na próxima Main dele',
+    condition: { kind: 'opp_don_at_most', count: 7 },
+    effects: [{ type: 'opp_rest_don_next_main' }],
+  }],
+  'OP18-027': [{
+    id: 'op18-027-activate-don', timing: 'on_play',
+    label: 'Desvirar 2 DON!! e travar virar (custo ≤ 6)',
+    effects: [
+      { type: 'set_don_active', count: 2 },
+      { type: 'cannot_be_rested', maxCost: 6, requiresTarget: true },
+    ],
+  }],
+  'EB02-035': [{
+    id: 'eb02-035-draw', timing: 'on_play', label: 'Comprar 1 (DON!! ≤ oponente)',
+    condition: { kind: 'don_field_at_most_opp' },
+    effects: [{ type: 'draw', count: 1 }],
+  }],
+  'OP18-072': [{
+    id: 'op18-072-debuff', timing: 'activate_main',
+    label: 'K.O. num Stage próprio ≤ 5: -3000 poder',
+    oncePerTurn: true, koOwnStageCost: 5,
+    condition: { kind: 'source_played_this_turn' },
+    effects: [{ type: 'power_debuff', amount: 3000, duration: 'eot', requiresTarget: true }],
+  }],
+  'OP18-034': [{
+    id: 'op18-034-play', timing: 'on_play',
+    label: 'Jogar {Franky Family}/{Straw Hat Crew} ≤ 5 da mão',
+    effects: [
+      { type: 'play_from_hand', traitsAny: ['The Franky Family', 'Straw Hat Crew'], maxCost: 5, requiresTarget: true },
+    ],
+  }],
+  'EB02-061': [{
+    id: 'eb02-061-attack', timing: 'when_attacking',
+    label: 'Devolver 2 DON!! ativos: desvirar ele e Vida → mão',
+    oncePerTurn: true, returnActiveDonCost: 2,
+    effects: [
+      { type: 'set_active', target: 'self' },
+      { type: 'life_manipulate', mode: 'top_to_hand', targetPlayer: 'self' },
+    ],
+  }],
+  'OP18-038': [
+    {
+      id: 'op18-038-search', timing: 'on_play', label: 'Buscar Sogeking/Straw Hat Crew',
+      effects: [{ type: 'search_top', count: 5, filter: { alternatives: [{ name: 'Sogeking' }, { traitIncludes: 'Straw Hat Crew' }] }, label: 'Sogeking/Straw Hat Crew' }],
+    },
+    {
+      id: 'op18-038-trigger', timing: 'trigger', label: 'Trigger: comprar 1',
+      effects: [{ type: 'draw', count: 1 }],
+    },
+  ],
+  'OP18-075': [
+    {
+      id: 'op18-075-on-play', timing: 'on_play', label: 'Comprar 1, +1 DON!! virado',
+      effects: [{ type: 'draw', count: 1 }, { type: 'add_don', count: 1, rested: true }],
+    },
+    {
+      id: 'op18-075-activate', timing: 'activate_main',
+      label: 'DON!! -2 + virar Stage: desvirar {Straw Hat Crew} ≤ 7000',
+      donMinusCost: 2, restSelf: true,
+      effects: [{ type: 'set_active', target: 'own_character', maxPower: 7000, traitIncludes: 'Straw Hat Crew', requiresTarget: true }],
+    },
+  ],
+  'OP18-076': [{
+    id: 'op18-076-on-play', timing: 'on_play', label: 'Comprar 1, +1 DON!! virado',
+    effects: [{ type: 'draw', count: 1 }, { type: 'add_don', count: 1, rested: true }],
+  }],
+  'OP18-077': [
+    {
+      id: 'op18-077-on-play', timing: 'on_play', label: 'Comprar 1, +1 DON!! virado',
+      effects: [{ type: 'draw', count: 1 }, { type: 'add_don', count: 1, rested: true }],
+    },
+    {
+      id: 'op18-077-activate', timing: 'activate_main',
+      label: 'Virar Stage: {Straw Hat Crew} ganha [Rush: Character]',
+      restSelf: true,
+      effects: [{ type: 'gain_rush_character', traitIncludes: 'Straw Hat Crew', requiresTarget: true }],
+    },
+  ],
+  'OP18-078': [
+    {
+      id: 'op18-078-on-play', timing: 'on_play', label: 'Comprar 1, +1 DON!! virado',
+      effects: [{ type: 'draw', count: 1 }, { type: 'add_don', count: 1, rested: true }],
+    },
+    {
+      id: 'op18-078-activate', timing: 'activate_main',
+      label: 'Virar Stage: 1 DON!! virado em até 4 cartas suas',
+      restSelf: true,
+      effects: [{ type: 'give_rested_don_each', maxTargets: 4 }],
+    },
+  ],
+
+  // ---- Enel (Roxo / DON!! deck de 6) ----
+  'OP15-058': [{
+    id: 'op15-058-don', timing: 'activate_main',
+    label: '+1 DON!! ativo, até 4 virados e anexar até 4 num Character',
+    oncePerTurn: true,
+    condition: { kind: 'second_turn_or_later' },
+    effects: [{ type: 'enel_leader_don' }],
+  }],
+  'OP12-071': [{
+    id: 'op12-071-search', timing: 'on_play', label: 'Buscar [Sanji] ou Event',
+    effects: [{ type: 'search_top', count: 4, filter: { alternatives: [{ name: 'Sanji' }, { category: 'event' }] }, label: '[Sanji] ou Event' }],
+  }],
+  'OP15-061': [
+    {
+      id: 'op15-061-draw', timing: 'on_play', label: 'DON!! -1: comprar 1',
+      donMinusCost: 1,
+      effects: [{ type: 'draw', count: 1 }],
+    },
+    {
+      id: 'op15-061-debuff', timing: 'when_attacking', label: '-1000 poder (≤ 6 DON!!)',
+      condition: { kind: 'don_field_at_most', count: 6 },
+      effects: [{ type: 'power_debuff', amount: 1000, duration: 'eot', requiresTarget: true }],
+    },
+  ],
+  'OP15-066': [{
+    id: 'op15-066-draw', timing: 'on_play', label: 'DON!! -1: comprar 1',
+    donMinusCost: 1,
+    effects: [{ type: 'draw', count: 1 }],
+  }],
+  'OP15-067': [{
+    id: 'op15-067-draw', timing: 'on_play', label: 'DON!! -1: comprar 1',
+    donMinusCost: 1,
+    effects: [{ type: 'draw', count: 1 }],
+  }],
+  'OP09-072': [{
+    id: 'op09-072-draw', timing: 'on_play', label: 'DON!! -2 + descartar 1: comprar 2',
+    donMinusCost: 2, trashHandCost: 1,
+    effects: [{ type: 'draw', count: 2 }],
+  }],
+  'ST10-010': [{
+    id: 'st10-010-trash', timing: 'on_play',
+    label: 'DON!! -1: oponente com 7+ na mão descarta 2',
+    donMinusCost: 1,
+    condition: { kind: 'opp_hand_at_least', count: 7 },
+    effects: [{ type: 'opp_trash_hand', count: 2 }],
+  }],
+  'OP10-067': [{
+    id: 'op10-067-recover', timing: 'on_play',
+    label: 'DON!! -1: recuperar Event roxo ≤ 5 e desvirar 1 DON!!',
+    donMinusCost: 1,
+    effects: [
+      { type: 'add_from_trash', color: 'Purple', category: 'event', maxCost: 5 },
+      { type: 'set_don_active', count: 1 },
+    ],
+  }],
+  'OP15-118': [{
+    id: 'op15-118-search', timing: 'on_play',
+    label: 'DON!! -1: olhar 5, pegar 1, descartar 1',
+    donMinusCost: 1,
+    effects: [
+      { type: 'trash_from_hand', count: 1 },
+      { type: 'search_top', count: 5, label: 'qualquer carta' },
+    ],
+  }],
+  'OP15-074': [{
+    id: 'op15-074-main', timing: 'on_play',
+    label: 'DON!! -1: comprar 1 e +2 custo num Character seu',
+    donMinusCost: 1,
+    condition: { kind: 'leader_name', name: 'Enel' },
+    effects: [
+      { type: 'draw', count: 1 },
+      { type: 'cost_mod', amount: 2, requiresTarget: true },
+    ],
+  }],
+  'OP15-075': [{
+    id: 'op15-075-main', timing: 'on_play',
+    label: 'DON!! -1: +1000 poder e K.O. ≤ 3000',
+    donMinusCost: 1,
+    condition: { kind: 'leader_name', name: 'Enel' },
+    effects: [
+      { type: 'power_boost', amount: 1000, target: 'own_character_or_leader', duration: 'eot', requiresTarget: true },
+      { type: 'ko_character', maxPower: 3000 },
+    ],
+  }],
+  'OP15-076': [{
+    id: 'op15-076-main', timing: 'on_play',
+    label: 'DON!! -1: comprar 1 e -1000 poder',
+    donMinusCost: 1,
+    condition: { kind: 'leader_name', name: 'Enel' },
+    effects: [
+      { type: 'draw', count: 1 },
+      { type: 'power_debuff', amount: 1000, duration: 'eot', requiresTarget: true },
+    ],
+  }],
+  'OP15-077': [{
+    id: 'op15-077-main', timing: 'on_play',
+    label: 'DON!! -1: comprar 1 e congelar Character virado ≤ 6000',
+    donMinusCost: 1,
+    effects: [
+      { type: 'draw', count: 1 },
+      { type: 'freeze_refresh', maxPower: 6000, requiresTarget: true },
+    ],
+  }],
+  'OP05-077': [
+    {
+      id: 'op05-077-main', timing: 'on_play', label: 'DON!! -1: -5000 poder',
+      donMinusCost: 1,
+      effects: [{ type: 'power_debuff', amount: 5000, duration: 'eot', requiresTarget: true }],
+    },
+    {
+      id: 'op05-077-trigger', timing: 'trigger', label: 'Trigger: +1 DON!! ativo',
+      effects: [{ type: 'add_don', count: 1 }],
+    },
+  ],
+};
+
+export const OP_STRUCTURED_EFFECTS: Record<string, OpStructuredEffectSpec[]> = {
+  ...OP_STARTER_STRUCTURED_EFFECTS,
+  ...OP_META_STRUCTURED_EFFECTS,
+};
+
+/**
+ * Efeitos dos decks do meta sem estrutura segura: ficam inertes (a carta
+ * joga pelo corpo/custo/Counter/keyword) e documentados aqui, no padrão
+ * GUNDAM_INERT_EFFECTS. Nunca inventar comportamento.
+ */
+export const OP_INERT_EFFECTS: { code: string; name: string; reason: string }[] = [
+  { code: 'EB05-021', name: 'Alvida', reason: '[When Attacking] negar efeito de Character do oponente: sem janela de negação no motor.' },
+  { code: 'ST25-002', name: 'Cabaji', reason: 'Parcial: [Blocker]/+5000/+1 custo dinâmicos implementados; nada inerte além disso.' },
+  { code: 'OP16-058', name: 'The Prisoners Are Rioting!!', reason: '[Main] poder base 7000 dos [Prisoner of Impel Down]: nenhum Character do deck tem esse tipo; [Counter] +4000 em [Buggy] implementado.' },
+  { code: 'OP08-051', name: 'Buckin', reason: '+2000 num [Edward Weevil]: carta não está no deck.' },
+  { code: 'OP17-050', name: 'Streusen', reason: 'Olhar/reordenar 2 do topo inerte; comprar 1 implementado.' },
+  { code: 'OP17-045', name: 'Kyo', reason: 'Substituição de remoção (descartar 2) inerte; comprar 1 implementado.' },
+  { code: 'ST25-003', name: 'Crocodile & Mihawk', reason: 'Substituição de remoção (descartar 1) inerte; resto implementado.' },
+  { code: 'OP17-049', name: 'Charlotte Linlin', reason: '[On Your Opponent\'s Attack] +1000 descartando 1: sem janela de reação do defensor fora de Blocker/Counter.' },
+  { code: 'OP17-040', name: 'Edward.Newgate', reason: '+3000 ao Líder atacar/ser atacado descartando 1: sem janela de reação; comprar 1 implementado.' },
+  { code: 'OP17-048', name: 'Shiki', reason: 'Parcial: [Rush: Character] e -3000 ao atacar implementados; a variante [On Your Opponent\'s Attack] é inerte.' },
+  { code: 'OP14-049', name: 'Jinbe', reason: '[Rush] ao descartar da mão por efeito: inerte; On Play implementado.' },
+  { code: 'EB04-007', name: 'Roronoa Zoro', reason: '[Activate: Main] ganhar [Rush: Character] se oponente tem 8000+: inerte; +2000 ao Líder implementado.' },
+  { code: 'OP18-027', name: 'Zoro & Sogeking', reason: 'Passiva do Líder [Monkey.D.Luffy] 7000: Líder do deck é o Franky; On Play implementado.' },
+  { code: 'EB02-035', name: 'Sanji & Pudding', reason: 'Comprar ao devolver 2+ DON!! ao DON!! deck: sem gatilho de devolução no motor; On Play implementado.' },
+  { code: 'OP18-034', name: 'Franky', reason: 'Parcial: jogar da mão implementado; virar Character custo ≤ 6 se tiver Stage custo 5+ fica inerte (segunda cláusula condicional).' },
+  { code: 'OP18-076', name: 'Shark Submerge 3', reason: '[On Your Opponent\'s Attack] +1000 na equipe: sem janela de reação; On Play implementado.' },
+  { code: 'OP15-066', name: 'Satori', reason: '[When Attacking] olhar/reordenar 2 do topo: inerte; DON!! -1 comprar implementado.' },
+];
+
 export interface OpEffectContext {
   now: number;
   sourceCardId?: string;
@@ -552,6 +1095,10 @@ export interface OpEffectContext {
   battleTargetId?: string;
   drawCards: (state: OpGameState, playerId: string, count: number, now: number) => number;
   koCharacter: (state: OpGameState, card: OpCardInstance, now: number) => void;
+  /** Joga carta da mão sem pagar custo (efeitos "play ... from your hand"). */
+  playCardFromHand: (state: OpGameState, playerId: string, card: OpCardInstance, now: number) => boolean;
+  sendToTrash: (state: OpGameState, card: OpCardInstance) => void;
+  bottomDeckCard: (state: OpGameState, card: OpCardInstance) => void;
   pushLog: (
     state: OpGameState,
     text: string,
@@ -560,6 +1107,105 @@ export interface OpEffectContext {
     actorId?: string,
     emitToast?: boolean,
   ) => void;
+}
+
+/** Avalia a condição estruturada de um efeito (decks do meta). */
+export function opConditionMet(
+  state: OpGameState | SanitizedOpState,
+  actorId: string,
+  condition: OpEffectCondition | undefined,
+  sourceCardId?: string,
+): boolean {
+  if (!condition) return true;
+  const actor = state.players[actorId];
+  if (!actor) return false;
+  const oppId = getOpponentId(state, actorId);
+  const opp = oppId ? state.players[oppId] : null;
+  const myDon = getOpDonOnField(state, actorId);
+  const oppDon = oppId ? getOpDonOnField(state, oppId) : 0;
+  const leaderDef = state.definitions[actor.leaderCode];
+  switch (condition.kind) {
+    case 'don_field_at_most': return myDon <= condition.count;
+    case 'don_field_at_least': return myDon >= condition.count;
+    case 'don_field_zero_or_at_least': return myDon === 0 || myDon >= condition.count;
+    case 'either_don_field_equals': return myDon === condition.count || oppDon === condition.count;
+    case 'don_field_less_than_opp_by': return oppDon - myDon >= condition.count;
+    case 'don_field_at_most_opp': return myDon <= oppDon;
+    case 'second_turn_or_later': return (actor.turnsTaken ?? 0) >= 2;
+    case 'leader_name': return leaderDef?.name === condition.name;
+    case 'leader_trait':
+      return Boolean(leaderDef?.traits.some((t) => t.toLowerCase() === condition.trait.toLowerCase()));
+    case 'leader_multicolor': return (leaderDef?.colors.length ?? 0) >= 2;
+    case 'life_at_most': {
+      const life = 'lifeCount' in actor ? actor.lifeCount : actor.zones.life.length;
+      return life <= condition.count;
+    }
+    case 'hand_at_most': {
+      const hand = 'handCount' in actor ? actor.handCount : actor.zones.hand.length;
+      return hand <= condition.count;
+    }
+    case 'opp_hand_at_least': {
+      if (!opp) return false;
+      const hand = 'handCount' in opp ? opp.handCount : opp.zones.hand.length;
+      return hand >= condition.count;
+    }
+    case 'hand_trait_at_least': {
+      // Mão do oponente é oculta no estado sanitizado; condição é da própria mão.
+      const handIds = 'zones' in actor ? actor.zones.hand : [];
+      const count = handIds.filter((cid) => {
+        const d = state.definitions[state.cards[cid]?.code ?? ''];
+        return d?.traits.some((t) => t.toLowerCase().includes(condition.traitIncludes.toLowerCase()));
+      }).length;
+      return count >= condition.count;
+    }
+    case 'own_trait_power_at_least':
+      return actor.zones.characters.some((cid) => {
+        const c = state.cards[cid];
+        const d = c ? state.definitions[c.code] : undefined;
+        return Boolean(
+          c && d &&
+          d.traits.some((t) => t.toLowerCase() === condition.trait.toLowerCase()) &&
+          getEffectivePower(state, c, d) >= condition.power,
+        );
+      });
+    case 'own_stage_cost_at_least':
+      return actor.zones.stage.some((cid) => {
+        const d = state.definitions[state.cards[cid]?.code ?? ''];
+        return Boolean(d && d.cost >= condition.cost);
+      });
+    case 'source_played_this_turn': {
+      const src = sourceCardId ? state.cards[sourceCardId] : undefined;
+      return Boolean(src && src.playedOnTurn >= state.turnNumber);
+    }
+    case 'opp_don_at_most': return oppDon <= condition.count;
+    case 'opp_don_at_least': return oppDon >= condition.count;
+  }
+}
+
+/** Custos estruturados pagáveis agora? (DON!! -X, virar DON!!, descartar etc.) */
+export function canPayOpSpecCosts(
+  state: OpGameState | SanitizedOpState,
+  actorId: string,
+  ability: OpStructuredEffectSpec,
+  sourceCardId?: string,
+): boolean {
+  const actor = state.players[actorId];
+  if (!actor) return false;
+  if (ability.donMinusCost && getOpDonOnField(state, actorId) < ability.donMinusCost) return false;
+  if (ability.restDonCost && actor.activeDon < ability.restDonCost) return false;
+  if (ability.returnActiveDonCost && actor.activeDon < ability.returnActiveDonCost) return false;
+  const handCount = 'handCount' in actor ? actor.handCount : actor.zones.hand.length;
+  if (ability.trashHandCost && handCount < ability.trashHandCost) return false;
+  if (ability.bottomHandCost && handCount < ability.bottomHandCost) return false;
+  if (ability.koOwnStageCost !== undefined) {
+    const ok = actor.zones.stage.some((cid) => {
+      const d = state.definitions[state.cards[cid]?.code ?? ''];
+      return Boolean(d && d.cost <= ability.koOwnStageCost!);
+    });
+    if (!ok) return false;
+  }
+  if (ability.trashSelfCost && sourceCardId && !state.cards[sourceCardId]) return false;
+  return true;
 }
 
 export function getCardAbilitiesForTiming(
@@ -659,6 +1305,12 @@ export function canActivateMainAbility(
   if (ability.donMinusCost && getTotalPlayerDonOnField(state, playerId) < ability.donMinusCost) {
     return { ok: false, reason: `Requer DON!! -${ability.donMinusCost}.` };
   }
+  if (!opConditionMet(state, playerId, ability.condition, card.instanceId)) {
+    return { ok: false, reason: 'Condição do efeito não atendida.' };
+  }
+  if (!canPayOpSpecCosts(state, playerId, ability, card.instanceId)) {
+    return { ok: false, reason: 'Custo do efeito não pagável agora.' };
+  }
   return { ok: true };
 }
 
@@ -681,14 +1333,20 @@ export function getLegalTargetsForEffect(
       if (!opp) return [];
       return toCards(opp.zones.characters).filter((c) => {
         const d = state.definitions[c.code];
-        return Boolean(d && getEffectivePower(state, c, d) <= effect.maxPower);
+        return Boolean(
+          d && getEffectivePower(state, c, d) <= effect.maxPower &&
+          !isProtectedFromOpponentEffects(state, c, d),
+        );
       });
     }
     case 'ko_by_cost': {
       if (!opp) return [];
       return toCards(opp.zones.characters).filter((c) => {
         const d = state.definitions[c.code];
-        return Boolean(d && d.cost <= effect.maxCost);
+        return Boolean(
+          d && getEffectiveCost(state, c, d) <= effect.maxCost &&
+          !isProtectedFromOpponentEffects(state, c, d),
+        );
       });
     }
     case 'ko_blocker': {
@@ -702,9 +1360,9 @@ export function getLegalTargetsForEffect(
       if (!opp) return [];
       return toCards(opp.zones.characters).filter((c) => {
         const d = state.definitions[c.code];
-        if (!d) return false;
+        if (!d || isProtectedFromOpponentEffects(state, c, d)) return false;
         if (effect.maxPower !== undefined && getEffectivePower(state, c, d) > effect.maxPower) return false;
-        if (effect.maxCost !== undefined && d.cost > effect.maxCost) return false;
+        if (effect.maxCost !== undefined && getEffectiveCost(state, c, d) > effect.maxCost) return false;
         return true;
       });
     }
@@ -718,7 +1376,15 @@ export function getLegalTargetsForEffect(
       return toCards(opp.zones.characters).filter((c) => {
         const d = state.definitions[c.code];
         if (!d || c.rested) return false;
-        return effect.maxCost === undefined || d.cost <= effect.maxCost;
+        if (
+          c.cannotBeRestedUntilTurn !== undefined &&
+          c.cannotBeRestedUntilTurn >= state.turnNumber
+        ) return false;
+        const maxCost = 'maxCost' in effect ? effect.maxCost : undefined;
+        const maxPower = 'maxPower' in effect ? effect.maxPower : undefined;
+        if (maxCost !== undefined && getEffectiveCost(state, c, d) > maxCost) return false;
+        if (maxPower !== undefined && getEffectivePower(state, c, d) > maxPower) return false;
+        return true;
       });
     }
     case 'set_active': {
@@ -731,7 +1397,13 @@ export function getLegalTargetsForEffect(
       return toCards(actor.zones.characters).filter((c) => {
         const d = state.definitions[c.code];
         if (!d || !c.rested) return false;
-        return effect.maxCost === undefined || d.cost <= effect.maxCost;
+        if (effect.maxCost !== undefined && d.cost > effect.maxCost) return false;
+        if (effect.maxPower !== undefined && getEffectivePower(state, c, d) > effect.maxPower) return false;
+        if (
+          effect.traitIncludes &&
+          !d.traits.some((t) => t.toLowerCase().includes(effect.traitIncludes!.toLowerCase()))
+        ) return false;
+        return true;
       });
     }
     case 'set_active_character':
@@ -748,8 +1420,86 @@ export function getLegalTargetsForEffect(
     }
     case 'give_rested_don': {
       if (actor.restedDon <= 0) return [];
-      if (effect.target === 'leader') return toCards(actor.zones.leader);
-      return toCards([...actor.zones.leader, ...actor.zones.characters]);
+      const pool = effect.target === 'leader'
+        ? toCards(actor.zones.leader)
+        : toCards([...actor.zones.leader, ...actor.zones.characters]);
+      return effect.name
+        ? pool.filter((c) => state.definitions[c.code]?.name === effect.name)
+        : pool;
+    }
+    case 'bottom_deck_character':
+    case 'return_to_hand': {
+      if (!opp) return [];
+      return toCards(opp.zones.characters).filter((c) => {
+        const d = state.definitions[c.code];
+        return Boolean(
+          d && !isProtectedFromOpponentEffects(state, c, d) &&
+          (effect.maxCost === undefined || getEffectiveCost(state, c, d) <= effect.maxCost),
+        );
+      });
+    }
+    case 'cannot_attack':
+    case 'cannot_be_rested': {
+      if (!opp) return [];
+      return toCards(opp.zones.characters).filter((c) => {
+        const d = state.definitions[c.code];
+        return Boolean(
+          d && (effect.maxCost === undefined || getEffectiveCost(state, c, d) <= effect.maxCost),
+        );
+      });
+    }
+    case 'freeze_refresh': {
+      if (!opp) return [];
+      return toCards(opp.zones.characters).filter((c) => {
+        const d = state.definitions[c.code];
+        return Boolean(
+          d && c.rested &&
+          (effect.maxPower === undefined || getEffectivePower(state, c, d) <= effect.maxPower),
+        );
+      });
+    }
+    case 'gain_unblockable': {
+      const pool = effect.target === 'leader'
+        ? toCards(actor.zones.leader)
+        : toCards([...actor.zones.leader, ...actor.zones.characters]);
+      return effect.name
+        ? pool.filter((c) => state.definitions[c.code]?.name === effect.name)
+        : pool;
+    }
+    case 'gain_rush_character': {
+      return toCards(actor.zones.characters).filter((c) => {
+        const d = state.definitions[c.code];
+        if (!d) return false;
+        if (
+          effect.traitIncludes &&
+          !d.traits.some((t) => t.toLowerCase().includes(effect.traitIncludes!.toLowerCase()))
+        ) return false;
+        if (effect.maxPower !== undefined && getEffectivePower(state, c, d) > effect.maxPower) return false;
+        return true;
+      });
+    }
+    case 'cost_mod':
+      return toCards(actor.zones.characters);
+    case 'play_from_hand': {
+      return toCards(actor.zones.hand).filter((c) => {
+        if (sourceCardId && c.instanceId === sourceCardId) return false;
+        const d = state.definitions[c.code];
+        if (!d || d.category === 'leader') return false;
+        if (effect.category && d.category !== effect.category) return false;
+        if (!effect.category && d.category !== 'character' && d.category !== 'stage') return false;
+        if (effect.maxCost !== undefined && d.cost > effect.maxCost) return false;
+        if (
+          effect.traitIncludes &&
+          !d.traits.some((t) => t.toLowerCase().includes(effect.traitIncludes!.toLowerCase()))
+        ) return false;
+        if (
+          effect.traitsAny &&
+          !effect.traitsAny.some((want) =>
+            d.traits.some((t) => t.toLowerCase().includes(want.toLowerCase())),
+          )
+        ) return false;
+        return true;
+      });
     }
     default:
       return [];
@@ -774,6 +1524,15 @@ export function getTargetRequirementForEffects(
       else if (eff.type === 'set_active') label = 'Escolha Character aliado virado para reativar';
       else if (eff.type === 'power_boost') label = `Escolha Líder/Character aliado (+${eff.amount} poder)`;
       else if (eff.type === 'give_rested_don') label = 'Escolha Líder/Character aliado para receber DON!!';
+      else if (eff.type === 'play_from_hand') label = 'Escolha a carta da mão para jogar de graça';
+      else if (eff.type === 'bottom_deck_character') label = 'Escolha Character oponente (fundo do deck)';
+      else if (eff.type === 'return_to_hand') label = 'Escolha Character oponente (volta à mão)';
+      else if (eff.type === 'cannot_attack') label = 'Escolha Character oponente que não atacará';
+      else if (eff.type === 'freeze_refresh') label = 'Escolha Character virado que não desvirará';
+      else if (eff.type === 'cannot_be_rested') label = 'Escolha Character oponente que não poderá ser virado';
+      else if (eff.type === 'gain_unblockable') label = 'Escolha quem ganha [Unblockable]';
+      else if (eff.type === 'gain_rush_character') label = 'Escolha Character que ganha [Rush: Character]';
+      else if (eff.type === 'cost_mod') label = 'Escolha seu Character (+custo)';
       return { label, targets };
     }
   }
@@ -796,7 +1555,13 @@ export function chooseBestTargetForEffect(
     effect.type === 'ko_blocker' ||
     effect.type === 'power_debuff' ||
     effect.type === 'rest_character' ||
-    effect.type === 'rest_opponent_character'
+    effect.type === 'rest_opponent_character' ||
+    effect.type === 'bottom_deck_character' ||
+    effect.type === 'return_to_hand' ||
+    effect.type === 'cannot_attack' ||
+    effect.type === 'freeze_refresh' ||
+    effect.type === 'cannot_be_rested' ||
+    effect.type === 'play_from_hand'
   ) {
     return [...targets].sort((a, b) => {
       const da = state.definitions[a.code];
@@ -859,7 +1624,7 @@ export function deductDonMinus(
   }
 
   const returned = count - remaining;
-  player.donDeckCount = Math.min(OP_MAX_DON, player.donDeckCount + returned);
+  player.donDeckCount = Math.min(player.donDeckSize ?? 10, player.donDeckCount + returned);
   return returned;
 }
 
@@ -869,15 +1634,111 @@ function matchesSearchFilter(
 ): boolean {
   if (!filter) return true;
   if (filter.excludeSelfCode && def.code === filter.excludeSelfCode) return false;
+  if (filter.alternatives && filter.alternatives.length > 0) {
+    const hit = filter.alternatives.some((alt) => {
+      if (alt.category && def.category !== alt.category) return false;
+      if (alt.name && def.name !== alt.name) return false;
+      if (
+        alt.traitIncludes &&
+        !def.traits.some((t) => t.toLowerCase().includes(alt.traitIncludes!.toLowerCase()))
+      ) return false;
+      return true;
+    });
+    if (!hit) return false;
+  }
   if (filter.category && def.category !== filter.category) return false;
+  if (filter.categoriesAny && !filter.categoriesAny.includes(def.category)) return false;
   if (filter.color && !def.colors.includes(filter.color)) return false;
+  if (filter.nameIn && !filter.nameIn.includes(def.name)) return false;
+  if (filter.excludeName && def.name === filter.excludeName) return false;
   if (
     filter.trait &&
     !def.traits.some((t) => t.toLowerCase() === filter.trait!.toLowerCase())
   ) {
     return false;
   }
+  if (
+    filter.traitIncludes &&
+    !def.traits.some((t) => t.toLowerCase().includes(filter.traitIncludes!.toLowerCase()))
+  ) {
+    return false;
+  }
+  if (
+    filter.traitsAny &&
+    !filter.traitsAny.some((want) =>
+      def.traits.some((t) => t.toLowerCase().includes(want.toLowerCase())),
+    )
+  ) {
+    return false;
+  }
   return true;
+}
+
+
+/** Pior carta da mão para descarte automático (menor Counter, depois menor custo). */
+function worstHandCard(
+  state: OpGameState,
+  playerId: string,
+  excludeId?: string,
+): OpCardInstance | undefined {
+  const player = state.players[playerId];
+  if (!player) return undefined;
+  return player.zones.hand
+    .filter((cid) => cid !== excludeId)
+    .map((cid) => state.cards[cid])
+    .filter((c): c is OpCardInstance => Boolean(c))
+    .sort((a, b) => {
+      const da = state.definitions[a.code];
+      const db = state.definitions[b.code];
+      const score = (d: typeof da) => (d?.counter ?? 0) + (d?.cost ?? 0) * 400;
+      return score(da) - score(db);
+    })[0];
+}
+
+export function trashWorstFromHand(
+  state: OpGameState,
+  playerId: string,
+  count: number,
+  ctx: OpEffectContext,
+  sourceName: string,
+): number {
+  let trashed = 0;
+  for (let i = 0; i < count; i++) {
+    const card = worstHandCard(state, playerId, ctx.sourceCardId);
+    if (!card) break;
+    ctx.sendToTrash(state, card);
+    trashed += 1;
+    ctx.pushLog(
+      state,
+      `${state.players[playerId]?.name ?? 'Jogador'} descartou ${state.definitions[card.code]?.name ?? 'carta'} (${sourceName}).`,
+      'action', ctx.now, playerId,
+    );
+  }
+  return trashed;
+}
+
+export function bottomWorstFromHand(
+  state: OpGameState,
+  playerId: string,
+  count: number,
+  ctx: OpEffectContext,
+  sourceName: string,
+): number {
+  let moved = 0;
+  for (let i = 0; i < count; i++) {
+    const card = worstHandCard(state, playerId, ctx.sourceCardId);
+    if (!card) break;
+    ctx.bottomDeckCard(state, card);
+    moved += 1;
+  }
+  if (moved > 0) {
+    ctx.pushLog(
+      state,
+      `${state.players[playerId]?.name ?? 'Jogador'} colocou ${moved} carta(s) da mão no fundo do deck (${sourceName}).`,
+      'action', ctx.now, playerId,
+    );
+  }
+  return moved;
 }
 
 export function executeOpEffects(
@@ -937,7 +1798,10 @@ export function executeOpEffects(
       case 'buff_power':
       case 'power_boost': {
         const applyMod = (c: OpCardInstance) => {
-          if (eff.duration === 'battle') c.battlePowerMod += eff.amount;
+          if (eff.type === 'power_boost' && eff.duration === 'until_opp_end') {
+            c.longPowerMod = (c.longPowerMod ?? 0) + eff.amount;
+            c.longPowerModExpiryTurn = state.turnNumber + 2;
+          } else if (eff.duration === 'battle') c.battlePowerMod += eff.amount;
           else c.tempPowerMod += eff.amount;
         };
         if (eff.target === 'own_team') {
@@ -1081,6 +1945,7 @@ export function executeOpEffects(
           cardIds: topIds,
           eligibleCardIds: eligibleIds,
           filterLabel: eff.label ?? eff.filter?.trait ?? eff.filter?.category ?? 'qualquer carta',
+          picksRemaining: Math.max(1, eff.take ?? 1),
         };
         ctx.pushLog(
           state,
@@ -1089,6 +1954,348 @@ export function executeOpEffects(
           ctx.now,
           actorId,
         );
+        break;
+      }
+
+      case 'draw_if_don_at_most': {
+        if (getOpDonOnField(state, actorId) <= eff.maxDon) {
+          const n = ctx.drawCards(state, actorId, eff.count, ctx.now);
+          ctx.pushLog(state, `${actor.name} comprou ${n} carta(s) (${sourceName}).`, 'action', ctx.now, actorId);
+        }
+        break;
+      }
+
+      case 'draw_trash': {
+        const n = ctx.drawCards(state, actorId, eff.draw, ctx.now);
+        ctx.pushLog(state, `${actor.name} comprou ${n} carta(s) (${sourceName}).`, 'action', ctx.now, actorId);
+        trashWorstFromHand(state, actorId, eff.trash, ctx, sourceName);
+        break;
+      }
+
+      case 'trash_from_hand': {
+        trashWorstFromHand(state, actorId, eff.count, ctx, sourceName);
+        break;
+      }
+
+      case 'opp_trash_hand': {
+        const oppId = getOpponentId(state, actorId);
+        if (oppId) trashWorstFromHand(state, oppId, eff.count, ctx, sourceName);
+        break;
+      }
+
+      case 'play_from_hand': {
+        const want = Math.max(1, eff.count ?? 1);
+        let budget = eff.totalCostMax ?? Number.POSITIVE_INFINITY;
+        const playedNames = new Set<string>();
+        for (let i = 0; i < want; i++) {
+          const legal = getLegalTargetsForEffect(state, actorId, eff, ctx.sourceCardId).filter((c) => {
+            const d = state.definitions[c.code];
+            if (!d || d.cost > budget) return false;
+            if (eff.differentNames && playedNames.has(d.name)) return false;
+            return true;
+          });
+          if (legal.length === 0) break;
+          const chosen =
+            (i === 0 && ctx.targetInstanceId
+              ? legal.find((c) => c.instanceId === ctx.targetInstanceId)
+              : undefined) ??
+            [...legal].sort((a, b) => {
+              const da = state.definitions[a.code];
+              const db = state.definitions[b.code];
+              return (db?.cost ?? 0) - (da?.cost ?? 0) || (db?.power ?? 0) - (da?.power ?? 0);
+            })[0];
+          const chosenDef = state.definitions[chosen.code];
+          if (!ctx.playCardFromHand(state, actorId, chosen, ctx.now)) break;
+          budget -= chosenDef?.cost ?? 0;
+          if (chosenDef) playedNames.add(chosenDef.name);
+          ctx.pushLog(
+            state,
+            `${actor.name} jogou ${chosenDef?.name ?? 'carta'} da mão sem pagar custo (${sourceName}).`,
+            'action', ctx.now, actorId, true,
+          );
+        }
+        break;
+      }
+
+      case 'bottom_deck_character':
+      case 'return_to_hand': {
+        const count = eff.type === 'bottom_deck_character' ? Math.max(1, eff.count ?? 1) : 1;
+        for (let i = 0; i < count; i++) {
+          const legal = getLegalTargetsForEffect(state, actorId, eff, ctx.sourceCardId);
+          const chosen =
+            (i === 0 && ctx.targetInstanceId
+              ? legal.find((c) => c.instanceId === ctx.targetInstanceId)
+              : undefined) ??
+            chooseBestTargetForEffect(state, actorId, eff, ctx.sourceCardId);
+          if (!chosen) break;
+          const name = state.definitions[chosen.code]?.name ?? 'Character';
+          if (eff.type === 'bottom_deck_character') {
+            ctx.bottomDeckCard(state, chosen);
+            ctx.pushLog(state, `${sourceName} colocou ${name} no fundo do deck do dono!`, 'combat', ctx.now, actorId, true);
+          } else {
+            const owner = state.players[chosen.ownerId];
+            ctx.sendToTrash(state, chosen); // limpa DON!! anexado/zonas
+            if (owner) {
+              owner.zones.trash = owner.zones.trash.filter((id) => id !== chosen.instanceId);
+              chosen.zone = 'hand';
+              owner.zones.hand.push(chosen.instanceId);
+            }
+            ctx.pushLog(state, `${sourceName} devolveu ${name} à mão do dono!`, 'combat', ctx.now, actorId, true);
+          }
+        }
+        break;
+      }
+
+      case 'add_don': {
+        const add = Math.min(eff.count, actor.donDeckCount);
+        if (add > 0) {
+          actor.donDeckCount -= add;
+          if (eff.rested) actor.restedDon += add;
+          else actor.activeDon += add;
+          ctx.pushLog(
+            state,
+            `${actor.name} adicionou ${add} DON!! ${eff.rested ? 'virado(s)' : 'ativo(s)'} do DON!! deck (${sourceName}).`,
+            'action', ctx.now, actorId,
+          );
+        }
+        break;
+      }
+
+      case 'set_don_active': {
+        const n = Math.min(eff.count, actor.restedDon);
+        actor.restedDon -= n;
+        actor.activeDon += n;
+        if (n > 0) {
+          ctx.pushLog(state, `${sourceName}: ${n} DON!! de ${actor.name} desvirado(s).`, 'action', ctx.now, actorId);
+        }
+        break;
+      }
+
+      case 'cannot_attack':
+      case 'cannot_be_rested':
+      case 'freeze_refresh': {
+        const legal = getLegalTargetsForEffect(state, actorId, eff, ctx.sourceCardId);
+        const chosen =
+          (ctx.targetInstanceId ? legal.find((c) => c.instanceId === ctx.targetInstanceId) : undefined) ??
+          chooseBestTargetForEffect(state, actorId, eff, ctx.sourceCardId);
+        if (chosen) {
+          const name = state.definitions[chosen.code]?.name ?? 'Character';
+          if (eff.type === 'cannot_attack') {
+            chosen.cannotAttackOnTurn = state.turnNumber + 1;
+            ctx.pushLog(state, `${sourceName}: ${name} não pode atacar no próximo turno do dono.`, 'action', ctx.now, actorId, true);
+          } else if (eff.type === 'cannot_be_rested') {
+            chosen.cannotBeRestedUntilTurn = state.turnNumber + 1;
+            ctx.pushLog(state, `${sourceName}: ${name} não pode ser virado até o fim do próximo turno do dono.`, 'action', ctx.now, actorId, true);
+          } else {
+            chosen.skipNextRefresh = true;
+            ctx.pushLog(state, `${sourceName}: ${name} não desvira no próximo Refresh do dono.`, 'action', ctx.now, actorId, true);
+          }
+        }
+        break;
+      }
+
+      case 'gain_unblockable':
+      case 'gain_rush_character':
+      case 'cost_mod': {
+        const legal = getLegalTargetsForEffect(state, actorId, eff, ctx.sourceCardId);
+        const chosen =
+          (ctx.targetInstanceId ? legal.find((c) => c.instanceId === ctx.targetInstanceId) : undefined) ??
+          chooseBestTargetForEffect(state, actorId, eff, ctx.sourceCardId);
+        if (chosen) {
+          const name = state.definitions[chosen.code]?.name ?? 'carta';
+          if (eff.type === 'gain_unblockable') {
+            chosen.unblockableUntilTurn = state.turnNumber;
+            ctx.pushLog(state, `${sourceName}: ${name} ganhou [Unblockable] neste turno.`, 'action', ctx.now, actorId, true);
+          } else if (eff.type === 'gain_rush_character') {
+            chosen.rushCharacterUntilTurn = state.turnNumber;
+            ctx.pushLog(state, `${sourceName}: ${name} ganhou [Rush: Character] neste turno.`, 'action', ctx.now, actorId, true);
+          } else {
+            chosen.costMod = (chosen.costMod ?? 0) + eff.amount;
+            chosen.costModExpiryTurn = state.turnNumber + 2;
+            ctx.pushLog(state, `${sourceName}: ${name} ganhou +${eff.amount} de custo.`, 'action', ctx.now, actorId);
+          }
+        }
+        break;
+      }
+
+      case 'add_from_trash': {
+        const candidates = actor.zones.trash
+          .map((cid) => state.cards[cid])
+          .filter((c): c is OpCardInstance => Boolean(c))
+          .filter((c) => {
+            const d = state.definitions[c.code];
+            if (!d) return false;
+            if (eff.color && !d.colors.includes(eff.color)) return false;
+            if (eff.category && d.category !== eff.category) return false;
+            if (eff.maxCost !== undefined && d.cost > eff.maxCost) return false;
+            return true;
+          })
+          .sort((a, b) => (state.definitions[b.code]?.cost ?? 0) - (state.definitions[a.code]?.cost ?? 0));
+        const chosen = candidates[0];
+        if (chosen) {
+          actor.zones.trash = actor.zones.trash.filter((id) => id !== chosen.instanceId);
+          chosen.zone = 'hand';
+          actor.zones.hand.push(chosen.instanceId);
+          ctx.pushLog(
+            state,
+            `${actor.name} recuperou ${state.definitions[chosen.code]?.name ?? 'carta'} do Trash (${sourceName}).`,
+            'action', ctx.now, actorId,
+          );
+        }
+        break;
+      }
+
+      case 'give_rested_don_each': {
+        const targets = [...actor.zones.leader, ...actor.zones.characters]
+          .map((cid) => state.cards[cid])
+          .filter((c): c is OpCardInstance => Boolean(c))
+          .sort((a, b) => (state.definitions[b.code]?.power ?? 0) - (state.definitions[a.code]?.power ?? 0))
+          .slice(0, eff.maxTargets);
+        let given = 0;
+        for (const t of targets) {
+          if (actor.restedDon <= 0) break;
+          actor.restedDon -= 1;
+          t.attachedDon += 1;
+          given += 1;
+        }
+        if (given > 0) {
+          ctx.pushLog(state, `${sourceName}: ${given} carta(s) de ${actor.name} receberam 1 DON!! virado cada.`, 'action', ctx.now, actorId);
+        }
+        break;
+      }
+
+      case 'reveal_top_draw_if_trait': {
+        const topId = actor.zones.deck[actor.zones.deck.length - 1];
+        const topDef = topId ? state.definitions[state.cards[topId]?.code ?? ''] : undefined;
+        const hit = Boolean(
+          topDef?.traits.some((t) => t.toLowerCase().includes(eff.traitIncludes.toLowerCase())),
+        );
+        ctx.pushLog(
+          state,
+          `${actor.name} revelou ${topDef?.name ?? 'nada'} do topo (${sourceName})${hit ? ` — comprou ${eff.draw}!` : '.'}`,
+          'action', ctx.now, actorId,
+        );
+        if (hit) ctx.drawCards(state, actorId, eff.draw, ctx.now);
+        break;
+      }
+
+      case 'opp_choice_draw_or_trash': {
+        const oppId = getOpponentId(state, actorId);
+        const opp = oppId ? state.players[oppId] : null;
+        if (opp && oppId) {
+          // Heurística: mão pequena compra; mão cheia descarta.
+          if (opp.zones.hand.length <= 4) {
+            ctx.drawCards(state, oppId, 2, ctx.now);
+            ctx.pushLog(state, `${opp.name} escolheu comprar 2 (${sourceName}).`, 'action', ctx.now, actorId);
+          } else {
+            trashWorstFromHand(state, oppId, 2, ctx, sourceName);
+            ctx.pushLog(state, `${opp.name} escolheu descartar 2 (${sourceName}).`, 'action', ctx.now, actorId);
+          }
+        }
+        break;
+      }
+
+      case 'copy_opp_power': {
+        const source = ctx.sourceCardId ? state.cards[ctx.sourceCardId] : undefined;
+        const oppId = getOpponentId(state, actorId);
+        const opp = oppId ? state.players[oppId] : null;
+        if (source && opp) {
+          const best = opp.zones.characters
+            .map((cid) => state.cards[cid])
+            .filter((c): c is OpCardInstance => Boolean(c))
+            .map((c) => {
+              const d = state.definitions[c.code];
+              return d ? getEffectivePower(state, c, d) : 0;
+            })
+            .reduce((a, b) => Math.max(a, b), 0);
+          const sourceDef = state.definitions[source.code];
+          if (sourceDef && best > 0) {
+            source.tempPowerMod += best - getEffectivePower(state, source, sourceDef);
+            ctx.pushLog(state, `${sourceName}: poder base virou ${best} neste turno.`, 'action', ctx.now, actorId);
+          }
+        }
+        break;
+      }
+
+      case 'extra_turn_luffy': {
+        if (getOpDonOnField(state, actorId) < 10) break;
+        deductDonMinus(state, actorId, 10);
+        for (const cid of [...actor.zones.characters]) {
+          if (cid === ctx.sourceCardId) continue;
+          const c = state.cards[cid];
+          if (c) ctx.bottomDeckCard(state, c);
+        }
+        state.pendingExtraTurnPlayerId = actorId;
+        ctx.pushLog(
+          state,
+          `${sourceName}: DON!! -10, outros Characters no fundo do deck — ${actor.name} joga um turno extra!`,
+          'system', ctx.now, actorId, true,
+        );
+        break;
+      }
+
+      case 'enel_leader_don': {
+        const addActive = Math.min(1, actor.donDeckCount);
+        actor.donDeckCount -= addActive;
+        actor.activeDon += addActive;
+        const addRested = Math.min(4, actor.donDeckCount);
+        actor.donDeckCount -= addRested;
+        actor.restedDon += addRested;
+        const target = actor.zones.characters
+          .map((cid) => state.cards[cid])
+          .filter((c): c is OpCardInstance => Boolean(c))
+          .sort((a, b) => {
+            const pa = state.definitions[a.code]?.power ?? 0;
+            const pb = state.definitions[b.code]?.power ?? 0;
+            return Number(!b.rested) - Number(!a.rested) || pb - pa;
+          })[0];
+        let attached = 0;
+        if (target) {
+          attached = Math.min(4, actor.restedDon);
+          actor.restedDon -= attached;
+          target.attachedDon += attached;
+        }
+        ctx.pushLog(
+          state,
+          `${sourceName}: +${addActive} DON!! ativo, +${addRested} virados${target ? `, ${attached} anexados em ${state.definitions[target.code]?.name ?? 'Character'}` : ''}.`,
+          'action', ctx.now, actorId, true,
+        );
+        break;
+      }
+
+      case 'buggy_bottom_self_if_few': {
+        const bigCount = actor.zones.characters.filter((cid) => {
+          const d = state.definitions[state.cards[cid]?.code ?? ''];
+          return Boolean(d && d.cost >= 5);
+        }).length;
+        const source = ctx.sourceCardId ? state.cards[ctx.sourceCardId] : undefined;
+        if (bigCount < 5 && source && source.zone === 'characters') {
+          ctx.bottomDeckCard(state, source);
+          ctx.pushLog(
+            state,
+            `${sourceName}: sem 5 Characters de custo 5+, ele mesmo foi ao fundo do deck.`,
+            'action', ctx.now, actorId, true,
+          );
+        }
+        break;
+      }
+
+      case 'cannot_play_characters': {
+        actor.cannotPlayCharactersUntilTurn = state.turnNumber;
+        break;
+      }
+
+      case 'opp_rest_don_next_main': {
+        const oppId = getOpponentId(state, actorId);
+        const opp = oppId ? state.players[oppId] : null;
+        if (opp) {
+          opp.restDonAtNextMain = true;
+          ctx.pushLog(
+            state,
+            `${sourceName}: ${opp.name} virará 1 DON!! ativo no início da próxima Main dele.`,
+            'action', ctx.now, actorId, true,
+          );
+        }
         break;
       }
 

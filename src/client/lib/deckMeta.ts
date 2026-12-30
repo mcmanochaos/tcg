@@ -73,12 +73,11 @@ export const EDH_BUILTIN_DECK_META: EdhDeckMeta[] = [
 ];
 
 export const OP_BUILTIN_DECK_META: OpDeckMeta[] = [
-  {"id": "op-starter-luffy", "name": "Red Luffy Aggro", "description": "Deck Vermelho rápido com Luffy Rush e pressão constante na Vida.", "leaderColors": ["Red"], "leaderLife": 5, "isStarter": true},
-  {"id": "op-starter-kid", "name": "Green Kid Tempo", "description": "Deck Verde focado em controle de mesa, Blockers resistentes e Counter Events fortes.", "leaderColors": ["Green"], "leaderLife": 5, "isStarter": true},
-  {"id": "op-starter-crocodile", "name": "Blue Seven Warlords Control", "description": "Deck Azul focado em compra de cartas, busca no topo do deck e Blockers de alto impacto.", "leaderColors": ["Blue"], "leaderLife": 5, "isStarter": true},
-  {"id": "op-starter-kaido", "name": "Purple Kaido DON!! Ramp", "description": "Deck Roxo com mecânica DON!! -X para remover ameaças, comprar cartas e queimar Vida do oponente.", "leaderColors": ["Purple"], "leaderLife": 5, "isStarter": true},
-  {"id": "op-starter-sakazuki", "name": "Black Navy Justice", "description": "Deck Preto focado em redução de poder e K.O. por custo com a Marinha.", "leaderColors": ["Black"], "leaderLife": 5, "isStarter": true},
-  {"id": "op-starter-linlin", "name": "Yellow Big Mom Life Control", "description": "Deck Amarelo focado em manipular a própria Vida, Triggers fortes e buscas Big Mom Pirates.", "leaderColors": ["Yellow"], "leaderLife": 5, "isStarter": true},
+  {"id": "op-meta-buggy", "name": "Buggy — Cross Guild (Azul)", "description": "Meta OP-18: Líder Buggy trapaceia Characters {Cross Guild} caros virando 5 DON!! e descartando 1. Lista vencedora 6-0 da ChinoizeCup #150 (16/12/2026, prootipie).", "leaderColors": ["Blue"], "leaderLife": 5, "isStarter": false},
+  {"id": "op-meta-rocks", "name": "Rocks.D.Xebec — Rocks Pirates (Azul)", "description": "Meta OP-18: mão enorme ao atacar com o Líder e finisher Xebec custo 10 jogando dois Rocks Pirates. Lista vencedora do Utrecht Regional (05–06/12/2026, Buri_Burinsson).", "leaderColors": ["Blue"], "leaderLife": 5, "isStarter": false},
+  {"id": "op-meta-luffy-st10", "name": "Monkey.D.Luffy ST10 — Turno Extra (Vermelho/Roxo)", "description": "Meta OP-18: rampa DON!! até 10, joga o Luffy custo 10, devolve os 10 DON!! e joga um turno extra. Lista 3º lugar da ChinoizeCup #153 (23/12/2026, RubenTR).", "leaderColors": ["Purple", "Red"], "leaderLife": 3, "isStarter": false},
+  {"id": "op-meta-franky", "name": "Franky — Stages (Verde/Roxo)", "description": "Meta OP-18: Stages na mão têm +3000 de Counter e o Líder joga Stage custo ≤ 5 com DON!! -1. Lista vencedora do Utrecht Treasure Cup (06/12/2026, Olli-Baba).", "leaderColors": ["Green", "Purple"], "leaderLife": 4, "isStarter": false},
+  {"id": "op-meta-enel", "name": "Enel — Controle de 6 DON!! (Roxo)", "description": "Meta OP-18: DON!! deck de só 6 cartas, repõe DON!! do 2º turno em diante e controla com 23 Events. Lista vencedora 7-0 da ChinoizeCup #154 (28/12/2026, izidab).", "leaderColors": ["Purple"], "leaderLife": 5, "isStarter": false},
 ];
 
 export const LORCANA_BUILTIN_DECK_META: LorcanaDeckMeta[] = [

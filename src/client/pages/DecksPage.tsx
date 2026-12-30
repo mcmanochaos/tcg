@@ -1401,7 +1401,11 @@ export function DecksPage({
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-bold text-slate-100">{deck.name}</h3>
-                        {deck.isStarter ? (
+                        {deck.isBuiltin ? (
+                          <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                            Meta OP-18
+                          </span>
+                        ) : deck.isStarter ? (
                           <span className="rounded-full border border-rose-500/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
                             Inicial
                           </span>
@@ -1416,6 +1420,14 @@ export function DecksPage({
                         ({leader?.colors.join('/') ?? '—'}) • {total} cartas
                       </p>
                       {deck.description && <p className="text-[11px] text-slate-500">{deck.description}</p>}
+                      {deck.source && (
+                        <p className="text-[11px] text-slate-500">
+                          Fonte:{' '}
+                          <a href={deck.source} target="_blank" rel="noreferrer" className="text-sky-300 underline">
+                            {deck.sourceLabel ?? 'lista do torneio'}
+                          </a>
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -1451,7 +1463,7 @@ export function DecksPage({
                       >
                         <Save className="h-3.5 w-3.5" /> Duplicar
                       </button>
-                      {!deck.isStarter && (
+                      {!deck.isStarter && !deck.isBuiltin && (
                         <button
                           type="button"
                           onClick={() => handleDeleteOpDeck(deck.id)}

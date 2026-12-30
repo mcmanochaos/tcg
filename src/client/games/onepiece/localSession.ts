@@ -1,6 +1,6 @@
 import { executeSafeOpBotStep } from '../../../shared/games/onepiece/botAI.ts';
 import { createInitialOpState, onePieceGameAdapter } from '../../../shared/games/onepiece/engine.ts';
-import { OP_STARTER_DECKS } from '../../../shared/games/onepiece/starterDecks.ts';
+import { OP_META_DECKS } from '../../../shared/games/onepiece/metaDecks.ts';
 import type { OpAction, OpGameState, OpSavedDeck } from '../../../shared/games/onepiece/types.ts';
 import type { ChatMessage, LobbySeat } from '../../../shared/platform/types.ts';
 import type { RoomEventHandler } from '../../lib/roomClient.ts';
@@ -50,7 +50,7 @@ export class LocalOpRoomSession {
 
     if (params.mode === 'bots') {
       const oppDeck =
-        OP_STARTER_DECKS.find((d) => d.id !== params.playerDeck.id) ?? OP_STARTER_DECKS[0];
+        OP_META_DECKS.find((d) => d.id !== params.playerDeck.id) ?? OP_META_DECKS[0];
       const botId = 'op-bot-1';
       seats.push({
         playerId: botId,

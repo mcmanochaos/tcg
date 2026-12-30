@@ -52,16 +52,16 @@ const GAME_HOME_COPY: Record<
   },
   onepiece: {
     subtitle: 'One Piece Card Game • 1×1',
-    badge: 'Líder, DON!! e vida — Blocker e Counter na ordem certa',
+    badge: 'Líder, DON!! e vida — decks reais do meta OP-18',
     badgeClass: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
     titleLead: 'Sua mesa de ',
     titleAccent: 'One Piece',
     accentClass: 'text-rose-400',
     description:
-      'Monte seu Líder + 50 cartas, gerencie os 10 DON!! e derrube a vida do Líder adversário a zero — online 1×1, no Goldfish ou contra o bot, com imagens e dados via optcgapi.com.',
+      'Jogue com os 5 decks do meta OP-18 (listas de torneio de dezembro de 2026) ou importe o seu: gerencie os DON!! e derrube a vida do Líder adversário a zero — online 1×1, no Goldfish ou contra o bot, com imagens e dados via optcgapi.com.',
     features: ['1×1 online', 'Bot que bloqueia e usa Counter', 'Trigger de vida resolvido na mesa'],
     deckCardText:
-      'Importe seu deck de One Piece e validamos 50 cartas, cores do Líder e máximo de 4 cópias antes de jogar.',
+      'Importe seu deck de One Piece e validamos 50 cartas, cores do Líder, máximo de 4 cópias e a banlist vigente antes de jogar.',
     documentTitle: 'MesaTCG — One Piece Card Game 1×1',
   },
   gundam: {
@@ -124,7 +124,7 @@ export function HomePage({
     document.title = gameCopy.documentTitle;
   }, [gameCopy.documentTitle]);
   const opDecks = listOpDeckMeta();
-  const [selectedOpDeckId, setSelectedOpDeckId] = useState<string>(opDecks[0]?.id ?? 'op-starter-luffy');
+  const [selectedOpDeckId, setSelectedOpDeckId] = useState<string>(opDecks[0]?.id ?? 'op-meta-buggy');
   const gundamDecks = listGundamDeckMeta();
   const [selectedGundamDeckId, setSelectedGundamDeckId] = useState<string>(
     gundamDecks[0]?.id ?? 'gundam-meta-mobile-fighter',
@@ -423,7 +423,7 @@ export function HomePage({
                     htmlFor="home-op-deck-select"
                     className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400"
                   >
-                    Deck One Piece (1 Líder + 50 cartas)
+                    Deck One Piece — meta OP-18 (1 Líder + 50 cartas)
                   </label>
                   <select
                     id="home-op-deck-select"
@@ -460,6 +460,7 @@ export function HomePage({
                     Goldfish
                   </button>
                 </div>
+                <GameTutorialButton game="onepiece" label="Como jogar One Piece" className="w-full rounded-xl border border-rose-500/50 bg-rose-500/15 px-3 py-2.5 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/25" />
               </>
             ) : (
               <>
