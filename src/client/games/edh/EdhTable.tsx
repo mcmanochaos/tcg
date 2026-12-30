@@ -55,6 +55,7 @@ import {
   type ZoneName,
 } from '../../../shared/games/edh/types.ts';
 import type { ChatMessage, ReactionEvent } from '../../../shared/platform/types.ts';
+import { abilityTargetRequirement, getAbilityUiState } from './abilityUi.ts';
 import { CardHoverPreview, CardZoomModal } from './CardZoomModal.tsx';
 import { ChatDrawer } from './ChatDrawer.tsx';
 import { HandBar } from './HandBar.tsx';
@@ -278,6 +279,15 @@ export function EdhTable({
     manualOverride: boolean;
   } | null>(null);
 
+  // Pending activated-ability target selection (same modal as spells)
+  const [pendingAbilityTarget, setPendingAbilityTarget] = useState<{
+    cardInstanceId: string;
+    abilityIndex: number;
+    def: CardDefinition;
+    requirement: SpellTargetRequirement;
+    legalTargets: LegalTargetOption[];
+  } | null>(null);
+
   // Hand drag-and-drop state (Pointer Events)
   const [dragState, setDragState] = useState<{
     cardInstanceId: string;
@@ -376,6 +386,12 @@ export function EdhTable({
   }, [pendingSpellTarget, state.cards]);
 
   useEffect(() => {
+    if (pendingAbilityTarget && !state.cards[pendingAbilityTarget.cardInstanceId]) {
+      setPendingAbilityTarget(null);
+    }
+  }, [pendingAbilityTarget, state.cards]);
+
+  useEffect(() => {
     if (hoverCard && !state.cards[hoverCard.inst.instanceId]) {
       handleHoverCard(null);
     }
@@ -441,7 +457,12 @@ export function EdhTable({
 
   const dispatchWithSound = (action: EdhAction) => {
     if (action.type === 'draw_card') soundEngine.play('draw');
-    else if (action.type === 'tap_card' || action.type === 'tap_for_mana') soundEngine.play('tap');
+    else if (
+      action.type === 'tap_card' ||
+      action.type === 'tap_for_mana' ||
+      action.type === 'activate_ability'
+    )
+      soundEngine.play('tap');
     else if (action.type === 'play_card') soundEngine.play('play');
     else if (action.type === 'resolve_combat_damage') soundEngine.play('combat');
     else if (action.type === 'pass_turn') soundEngine.play('turn');
@@ -545,6 +566,38 @@ export function EdhTable({
     inFlightPlayRef.current.set(cardInstanceId, Date.now());
     dispatchWithSound({ type: 'play_card', cardInstanceId, autoPay, manualOverride });
     setSelectedCardId(null);
+  };
+
+  const handleRequestActivateAbility = (cardInstanceId: string, abilityIndex: number) => {
+    const card = state.cards[cardInstanceId];
+    const def = card ? effectiveDefinitions[card.definitionId] : undefined;
+    const ability = def?.activatedAbilities?.[abilityIndex];
+    if (!card || !def || !ability) return;
+
+    const { blocker, legalTargets } = getAbilityUiState(
+      effectiveState,
+      playerId,
+      cardInstanceId,
+      abilityIndex,
+    );
+    if (blocker) {
+      showLocalNotice(blocker);
+      return;
+    }
+
+    const requirement = abilityTargetRequirement(ability);
+    if (requirement) {
+      setPendingAbilityTarget({
+        cardInstanceId,
+        abilityIndex,
+        def,
+        requirement,
+        legalTargets,
+      });
+      return;
+    }
+
+    dispatchWithSound({ type: 'activate_ability', cardInstanceId, abilityIndex });
   };
 
   const detectDropZone = (x: number, y: number): 'battlefield' | 'graveyard' | null => {
@@ -1478,6 +1531,7 @@ export function EdhTable({
         }
         onHoverCard={handleHoverCard}
         onRequestPlayCard={handleRequestPlayCard}
+        onRequestActivateAbility={handleRequestActivateAbility}
         onHandDragStart={handleHandDragStart}
         onHandDragMove={handleHandDragMove}
         onHandDragEnd={handleHandDragEnd}
@@ -1642,6 +1696,30 @@ export function EdhTable({
             setSelectedCardId(null);
           }}
           onCancel={() => setPendingSpellTarget(null)}
+        />
+      )}
+
+      {pendingAbilityTarget && (
+        <TargetSelectionModal
+          spellDef={pendingAbilityTarget.def}
+          requirement={pendingAbilityTarget.requirement}
+          legalTargets={pendingAbilityTarget.legalTargets}
+          initialTargetId={
+            pendingAbilityTarget.legalTargets.length === 1
+              ? pendingAbilityTarget.legalTargets[0].id
+              : null
+          }
+          isUnmapped={false}
+          onConfirm={(targetId) => {
+            dispatchWithSound({
+              type: 'activate_ability',
+              cardInstanceId: pendingAbilityTarget.cardInstanceId,
+              abilityIndex: pendingAbilityTarget.abilityIndex,
+              targetId,
+            });
+            setPendingAbilityTarget(null);
+          }}
+          onCancel={() => setPendingAbilityTarget(null)}
         />
       )}
 

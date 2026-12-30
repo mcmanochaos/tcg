@@ -4,6 +4,27 @@ import { createInitialEdhState, edhGameAdapter } from '../shared/games/edh/engin
 import { getFormatConfig, isValidFormatId, type MagicFormatId } from '../shared/games/edh/formats.ts';
 import { getStarterDeckById, STARTER_DECKS } from '../shared/games/edh/starterDecks.ts';
 import type { EdhAction, EdhGameState, SanitizedEdhState, SavedDeck } from '../shared/games/edh/types.ts';
+import { executeSafeOpBotStep } from '../shared/games/onepiece/botAI.ts';
+import { createInitialOpState, onePieceGameAdapter } from '../shared/games/onepiece/engine.ts';
+import { getOpStarterDeckById, OP_STARTER_DECKS } from '../shared/games/onepiece/starterDecks.ts';
+import type {
+  OpAction,
+  OpGameState,
+  OpSavedDeck,
+  SanitizedOpState,
+} from '../shared/games/onepiece/types.ts';
+import { executeSafeLorcanaBotStep } from '../shared/games/lorcana/botAI.ts';
+import { createInitialLorcanaState, lorcanaGameAdapter } from '../shared/games/lorcana/engine.ts';
+import {
+  getLorcanaStarterDeckById,
+  LORCANA_STARTER_DECKS,
+} from '../shared/games/lorcana/starterDecks.ts';
+import type {
+  LorcanaAction,
+  LorcanaGameState,
+  LorcanaSavedDeck,
+  SanitizedLorcanaState,
+} from '../shared/games/lorcana/types.ts';
 import type {
   ChatMessage,
   ClientMessage,
@@ -14,6 +35,11 @@ import type {
   RoomStatus,
   ServerMessage,
 } from '../shared/platform/types.ts';
+
+type AnyGameState = EdhGameState | OpGameState | LorcanaGameState;
+type AnySanitizedState = SanitizedEdhState | SanitizedOpState | SanitizedLorcanaState;
+type AnyGameAction = EdhAction | OpAction | LorcanaAction;
+type AnySavedDeck = SavedDeck | OpSavedDeck | LorcanaSavedDeck;
 
 interface PersistedRoomMeta {
   roomId: string;
@@ -50,8 +76,8 @@ function randomId(prefix: string): string {
 
 export class GameRoom extends DurableObject<Env> {
   private meta: PersistedRoomMeta | null = null;
-  private gameState: EdhGameState | null = null;
-  private decks: Record<string, SavedDeck> = {};
+  private gameState: AnyGameState | null = null;
+  private decks: Record<string, AnySavedDeck> = {};
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -88,8 +114,8 @@ export class GameRoom extends DurableObject<Env> {
 
   private loadFromStorage(): void {
     this.meta = this.readKv<PersistedRoomMeta>('meta');
-    this.gameState = this.readKv<EdhGameState>('game_state');
-    this.decks = this.readKv<Record<string, SavedDeck>>('decks') ?? {};
+    this.gameState = this.readKv<AnyGameState>('game_state');
+    this.decks = this.readKv<Record<string, AnySavedDeck>>('decks') ?? {};
   }
 
   private saveMeta(): void {
@@ -143,21 +169,40 @@ export class GameRoom extends DurableObject<Env> {
         formatId?: string;
         maxPlayers?: number;
       };
-      const format = getFormatConfig(isValidFormatId(body.formatId) ? body.formatId : 'commander');
+      const gameType: GameType =
+        body.gameType === 'onepiece'
+          ? 'onepiece'
+          : body.gameType === 'lorcana'
+            ? 'lorcana'
+            : 'edh';
       const meta = this.ensureMeta(body.roomId);
       if (body.roomId) meta.roomId = body.roomId;
-      if (body.gameType) meta.gameType = body.gameType;
-      meta.formatId = format.id;
-      meta.maxPlayers = Math.max(
-        format.minPlayers,
-        Math.min(format.maxPlayers, body.maxPlayers ?? format.defaultPlayers),
-      );
+      meta.gameType = gameType;
+      if (gameType === 'onepiece') {
+        meta.formatId = undefined;
+        meta.maxPlayers = 2;
+      } else if (gameType === 'lorcana') {
+        meta.formatId = undefined;
+        meta.maxPlayers = Math.max(2, Math.min(4, body.maxPlayers ?? 2));
+      } else {
+        const format = getFormatConfig(isValidFormatId(body.formatId) ? body.formatId : 'commander');
+        meta.formatId = format.id;
+        meta.maxPlayers = Math.max(
+          format.minPlayers,
+          Math.min(format.maxPlayers, body.maxPlayers ?? format.defaultPlayers),
+        );
+      }
       this.saveMeta();
       await this.ctx.storage.setAlarm(Date.now() + INACTIVE_ROOM_TTL_MS);
       return Response.json({
         roomId: meta.roomId,
         gameType: meta.gameType,
-        formatId: meta.formatId,
+        formatId:
+          meta.gameType === 'onepiece'
+            ? 'onepiece-1v1'
+            : meta.gameType === 'lorcana'
+              ? 'lorcana-1v1'
+              : meta.formatId,
         status: meta.status,
         seatsCount: meta.seats.length,
         maxPlayers: meta.maxPlayers,
@@ -171,7 +216,12 @@ export class GameRoom extends DurableObject<Env> {
       return Response.json({
         roomId: this.meta.roomId,
         gameType: this.meta.gameType,
-        formatId: this.meta.formatId ?? 'commander',
+        formatId:
+          this.meta.gameType === 'onepiece'
+            ? 'onepiece-1v1'
+            : this.meta.gameType === 'lorcana'
+              ? 'lorcana-1v1'
+              : (this.meta.formatId ?? 'commander'),
         status: this.meta.status,
         seatsCount: this.meta.seats.length,
         maxPlayers: this.meta.maxPlayers,
@@ -203,10 +253,14 @@ export class GameRoom extends DurableObject<Env> {
     return null;
   }
 
-  private buildSnapshotForViewer(viewerId: string): RoomSnapshot<SanitizedEdhState> {
+  private buildSnapshotForViewer(viewerId: string): RoomSnapshot<AnySanitizedState> {
     const meta = this.ensureMeta();
-    const sanitizedGame = this.gameState
-      ? edhGameAdapter.sanitizeForPlayer(this.gameState, viewerId)
+    const sanitizedGame: AnySanitizedState | null = this.gameState
+      ? meta.gameType === 'onepiece'
+        ? onePieceGameAdapter.sanitizeForPlayer(this.gameState as OpGameState, viewerId)
+        : meta.gameType === 'lorcana'
+          ? lorcanaGameAdapter.sanitizeForPlayer(this.gameState as LorcanaGameState, viewerId)
+          : edhGameAdapter.sanitizeForPlayer(this.gameState as EdhGameState, viewerId)
       : null;
 
     if (this.gameState?.winnerId && meta.status === 'playing') {
@@ -217,7 +271,12 @@ export class GameRoom extends DurableObject<Env> {
     return {
       roomId: meta.roomId,
       gameType: meta.gameType,
-      formatId: meta.formatId ?? 'commander',
+      formatId:
+        meta.gameType === 'onepiece'
+          ? 'onepiece-1v1'
+          : meta.gameType === 'lorcana'
+            ? 'lorcana-1v1'
+            : (meta.formatId ?? 'commander'),
       status: meta.status,
       hostId: meta.hostId,
       seats: meta.seats,
@@ -229,7 +288,7 @@ export class GameRoom extends DurableObject<Env> {
     };
   }
 
-  private sendJson(ws: WebSocket, msg: ServerMessage<SanitizedEdhState>): void {
+  private sendJson(ws: WebSocket, msg: ServerMessage<AnySanitizedState>): void {
     try {
       ws.send(JSON.stringify(msg));
     } catch {
@@ -248,7 +307,7 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  private broadcastEvent(msg: ServerMessage<SanitizedEdhState>): void {
+  private broadcastEvent(msg: ServerMessage<AnySanitizedState>): void {
     const encoded = JSON.stringify(msg);
     for (const ws of this.ctx.getWebSockets()) {
       try {
@@ -281,7 +340,12 @@ export class GameRoom extends DurableObject<Env> {
     if (!this.gameState || this.meta.status !== 'playing' || this.meta.botsPaused) {
       return;
     }
-    const check = edhGameAdapter.needsBotStep(this.gameState);
+    const check =
+      this.meta.gameType === 'onepiece'
+        ? onePieceGameAdapter.needsBotStep(this.gameState as OpGameState)
+        : this.meta.gameType === 'lorcana'
+          ? lorcanaGameAdapter.needsBotStep(this.gameState as LorcanaGameState)
+          : edhGameAdapter.needsBotStep(this.gameState as EdhGameState);
     if (check.shouldAct) {
       await this.ctx.storage.setAlarm(Date.now() + this.meta.botDelayMs);
     }
@@ -310,16 +374,49 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
-    const check = edhGameAdapter.needsBotStep(this.gameState);
+    if (this.meta.gameType === 'onepiece') {
+      const opState = this.gameState as OpGameState;
+      const check = onePieceGameAdapter.needsBotStep(opState);
+      if (!check.shouldAct || !check.botId) return;
+      const step = executeSafeOpBotStep(opState, check.botId, Date.now());
+      this.gameState = step.state;
+      if (this.gameState.winnerId) {
+        this.meta.status = 'finished';
+        this.saveMeta();
+      }
+      this.saveGameState();
+      this.broadcastRoomState();
+      await this.scheduleBotAlarmIfNeeded();
+      return;
+    }
+
+    if (this.meta.gameType === 'lorcana') {
+      const lorState = this.gameState as LorcanaGameState;
+      const check = lorcanaGameAdapter.needsBotStep(lorState);
+      if (!check.shouldAct || !check.botId) return;
+      const step = executeSafeLorcanaBotStep(lorState, check.botId, Date.now());
+      this.gameState = step.state;
+      if (this.gameState.winnerId) {
+        this.meta.status = 'finished';
+        this.saveMeta();
+      }
+      this.saveGameState();
+      this.broadcastRoomState();
+      await this.scheduleBotAlarmIfNeeded();
+      return;
+    }
+
+    const edhState = this.gameState as EdhGameState;
+    const check = edhGameAdapter.needsBotStep(edhState);
     if (!check.shouldAct || !check.botId) {
       return;
     }
 
-    const prevStackLen = this.gameState.stack.length;
-    const prevPriorityId = this.gameState.priorityPlayerId;
-    const prevPassesLen = this.gameState.priorityPasses.length;
+    const prevStackLen = edhState.stack.length;
+    const prevPriorityId = edhState.priorityPlayerId;
+    const prevPassesLen = edhState.priorityPasses.length;
 
-    const step = executeSafeBotStep(this.gameState, check.botId, Date.now());
+    const step = executeSafeBotStep(edhState, check.botId, Date.now());
     let nextState = step.state;
 
     // Extra anti-loop safeguard for stack priority inside Durable Object alarm()
@@ -370,9 +467,9 @@ export class GameRoom extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     const raw = typeof message === 'string' ? message : new TextDecoder().decode(message);
-    let parsed: ClientMessage<EdhAction>;
+    let parsed: ClientMessage<AnyGameAction>;
     try {
-      parsed = JSON.parse(raw) as ClientMessage<EdhAction>;
+      parsed = JSON.parse(raw) as ClientMessage<AnyGameAction>;
     } catch {
       this.sendJson(ws, { type: 'error', code: 'bad_json', message: 'Mensagem inválida.' });
       return;
@@ -422,7 +519,12 @@ export class GameRoom extends DurableObject<Env> {
         const isHost = meta.seats.length === 0 || !meta.hostId;
         if (isHost) meta.hostId = playerId;
 
-        const defaultDeck = STARTER_DECKS[meta.seats.length % STARTER_DECKS.length];
+        const defaultDeck =
+          meta.gameType === 'onepiece'
+            ? OP_STARTER_DECKS[meta.seats.length % OP_STARTER_DECKS.length]
+            : meta.gameType === 'lorcana'
+              ? LORCANA_STARTER_DECKS[meta.seats.length % LORCANA_STARTER_DECKS.length]
+              : STARTER_DECKS[meta.seats.length % STARTER_DECKS.length];
         meta.seats.push({
           playerId,
           name: playerName,
@@ -456,6 +558,7 @@ export class GameRoom extends DurableObject<Env> {
         roomId: meta.roomId,
       });
       this.broadcastRoomState();
+      await this.scheduleBotAlarmIfNeeded();
       return;
     }
 
@@ -479,6 +582,34 @@ export class GameRoom extends DurableObject<Env> {
     switch (parsed.type) {
       case 'select_deck': {
         if (meta.status !== 'lobby') return;
+        if (meta.gameType === 'onepiece') {
+          const deck = parsed.deck.serialized as OpSavedDeck | undefined;
+          if (!deck || !deck.leaderCode || !Array.isArray(deck.entries)) {
+            this.sendJson(ws, { type: 'error', code: 'invalid_deck', message: 'Deck de One Piece inválido.' });
+            return;
+          }
+          this.decks[actorId] = deck;
+          seat.deckId = deck.id;
+          seat.deckName = deck.name;
+          this.saveDecks();
+          this.saveMeta();
+          this.broadcastRoomState();
+          return;
+        }
+        if (meta.gameType === 'lorcana') {
+          const deck = parsed.deck.serialized as LorcanaSavedDeck | undefined;
+          if (!deck || !Array.isArray(deck.entries) || !deck.definitions) {
+            this.sendJson(ws, { type: 'error', code: 'invalid_deck', message: 'Deck de Lorcana inválido.' });
+            return;
+          }
+          this.decks[actorId] = deck;
+          seat.deckId = deck.id;
+          seat.deckName = deck.name;
+          this.saveDecks();
+          this.saveMeta();
+          this.broadcastRoomState();
+          return;
+        }
         const deck = parsed.deck.serialized as SavedDeck | undefined;
         if (!deck || !deck.commanderId || !Array.isArray(deck.entries)) {
           this.sendJson(ws, { type: 'error', code: 'invalid_deck', message: 'Deck inválido.' });
@@ -500,8 +631,14 @@ export class GameRoom extends DurableObject<Env> {
           return;
         }
         const deck =
-          (parsed.deckId ? getStarterDeckById(parsed.deckId) : undefined) ??
-          STARTER_DECKS[meta.seats.length % STARTER_DECKS.length];
+          meta.gameType === 'onepiece'
+            ? (parsed.deckId ? getOpStarterDeckById(parsed.deckId) : undefined) ??
+              OP_STARTER_DECKS[meta.seats.length % OP_STARTER_DECKS.length]
+            : meta.gameType === 'lorcana'
+              ? (parsed.deckId ? getLorcanaStarterDeckById(parsed.deckId) : undefined) ??
+                LORCANA_STARTER_DECKS[meta.seats.length % LORCANA_STARTER_DECKS.length]
+              : (parsed.deckId ? getStarterDeckById(parsed.deckId) : undefined) ??
+                STARTER_DECKS[meta.seats.length % STARTER_DECKS.length];
         const botId = randomId('bot');
         meta.seats.push({
           playerId: botId,
@@ -553,7 +690,7 @@ export class GameRoom extends DurableObject<Env> {
       }
 
       case 'set_format': {
-        if (meta.status !== 'lobby' || !seat.isHost) return;
+        if (meta.status !== 'lobby' || !seat.isHost || meta.gameType !== 'edh') return;
         if (!isValidFormatId(parsed.formatId)) {
           this.sendJson(ws, { type: 'error', code: 'invalid_format', message: 'Formato inválido.' });
           return;
@@ -576,6 +713,50 @@ export class GameRoom extends DurableObject<Env> {
 
       case 'start_game': {
         if (meta.status !== 'lobby' || !seat.isHost) return;
+        if (meta.gameType === 'onepiece') {
+          for (let i = 0; i < meta.seats.length; i++) {
+            const s = meta.seats[i];
+            if (!this.decks[s.playerId]) {
+              this.decks[s.playerId] = OP_STARTER_DECKS[i % OP_STARTER_DECKS.length];
+              s.deckId = this.decks[s.playerId].id;
+              s.deckName = this.decks[s.playerId].name;
+            }
+          }
+          this.saveDecks();
+          this.gameState = createInitialOpState({
+            seats: meta.seats,
+            decksByPlayerId: this.decks as Record<string, OpSavedDeck>,
+            now: Date.now(),
+          });
+          meta.status = 'playing';
+          this.saveGameState();
+          this.saveMeta();
+          this.broadcastRoomState();
+          await this.scheduleBotAlarmIfNeeded();
+          return;
+        }
+        if (meta.gameType === 'lorcana') {
+          for (let i = 0; i < meta.seats.length; i++) {
+            const s = meta.seats[i];
+            if (!this.decks[s.playerId]) {
+              this.decks[s.playerId] = LORCANA_STARTER_DECKS[i % LORCANA_STARTER_DECKS.length];
+              s.deckId = this.decks[s.playerId].id;
+              s.deckName = this.decks[s.playerId].name;
+            }
+          }
+          this.saveDecks();
+          this.gameState = createInitialLorcanaState({
+            seats: meta.seats,
+            decksByPlayerId: this.decks as Record<string, LorcanaSavedDeck>,
+            now: Date.now(),
+          });
+          meta.status = 'playing';
+          this.saveGameState();
+          this.saveMeta();
+          this.broadcastRoomState();
+          await this.scheduleBotAlarmIfNeeded();
+          return;
+        }
         // Ensure every seat has a deck
         for (let i = 0; i < meta.seats.length; i++) {
           const s = meta.seats[i];
@@ -590,7 +771,7 @@ export class GameRoom extends DurableObject<Env> {
         const formatId = isValidFormatId(meta.formatId) ? meta.formatId : 'commander';
         this.gameState = createInitialEdhState({
           seats: meta.seats,
-          decksByPlayerId: this.decks,
+          decksByPlayerId: this.decks as Record<string, SavedDeck>,
           formatId,
           now: Date.now(),
         });
@@ -607,7 +788,27 @@ export class GameRoom extends DurableObject<Env> {
           this.sendJson(ws, { type: 'error', code: 'no_game', message: 'Nenhuma partida em andamento.' });
           return;
         }
-        const res = edhGameAdapter.applyAction(this.gameState, actorId, parsed.action, Date.now());
+        const res =
+          meta.gameType === 'onepiece'
+            ? onePieceGameAdapter.applyAction(
+                this.gameState as OpGameState,
+                actorId,
+                parsed.action as OpAction,
+                Date.now(),
+              )
+            : meta.gameType === 'lorcana'
+              ? lorcanaGameAdapter.applyAction(
+                  this.gameState as LorcanaGameState,
+                  actorId,
+                  parsed.action as LorcanaAction,
+                  Date.now(),
+                )
+              : edhGameAdapter.applyAction(
+                  this.gameState as EdhGameState,
+                  actorId,
+                  parsed.action as EdhAction,
+                  Date.now(),
+                );
         if (!res.ok) {
           this.sendJson(ws, {
             type: 'error',
@@ -670,6 +871,7 @@ export class GameRoom extends DurableObject<Env> {
       seat.connected = false;
       this.saveMeta();
       this.broadcastRoomState();
+      await this.scheduleBotAlarmIfNeeded();
     }
   }
 

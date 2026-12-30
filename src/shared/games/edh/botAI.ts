@@ -1,11 +1,12 @@
 import { canCreatureAttack, canCreatureBlock } from './combat.ts';
 import {
+  countControlledSubtype,
   getLegalSpellTargets,
   getSpellTargetRequirement,
   isCardInstantSpeed,
   validateSpellTarget,
 } from './effects.ts';
-import { applyEdhAction } from './engine.ts';
+import { applyEdhAction, getActivatedAbilityBlocker } from './engine.ts';
 import { computeAutoTapPlan } from './mana.ts';
 import {
   getCommanderTaxExtraCost,
@@ -24,6 +25,11 @@ import type {
 } from './types.ts';
 
 export const MAX_BOT_ACTIONS_PER_PHASE = 8;
+
+/** Static/activated data plus explicit trigger effects, for bot valuation. */
+function allCardEffects(def: CardDefinition) {
+  return [...(def.effects ?? []), ...(def.triggers ?? []).flatMap((t) => t.effects)];
+}
 export const MAX_BOT_ACTIONS_PER_TURN = 20;
 export const MAX_STACK_RESPONSES = 4;
 
@@ -192,22 +198,22 @@ function scoreSpellPriority(
   let score = def.cmc;
   const earlyGame = turnNumber <= 4;
   if (isCommander) score += earlyGame ? 7 : 9;
-  if (def.effects?.some((e) => e.type === 'mana_rock' || e.type === 'ramp_land' || e.type === 'extra_land_play')) {
+  if (allCardEffects(def).some((e) => e.type === 'mana_rock' || e.type === 'ramp_land' || e.type === 'extra_land_play')) {
     score += earlyGame ? 12 : 5;
   }
-  if (def.effects?.some((e) => e.type === 'create_token')) score += 6;
-  if (def.effects?.some((e) => e.type === 'draw')) score += 5;
-  if (def.effects?.some((e) => e.type === 'drain')) score += 6;
-  if (def.effects?.some((e) => e.type === 'destroy_creature' || e.type === 'bounce' || e.type === 'exile_permanent') && hasOppCreature) {
+  if (allCardEffects(def).some((e) => e.type === 'create_token')) score += 6;
+  if (allCardEffects(def).some((e) => e.type === 'draw')) score += 5;
+  if (allCardEffects(def).some((e) => e.type === 'drain')) score += 6;
+  if (allCardEffects(def).some((e) => e.type === 'destroy_creature' || e.type === 'bounce' || e.type === 'exile_permanent') && hasOppCreature) {
     score += 7;
   }
-  if (def.effects?.some((e) => e.type === 'destroy_artifact_enchantment') && hasOppPermanent) {
+  if (allCardEffects(def).some((e) => e.type === 'destroy_artifact_enchantment') && hasOppPermanent) {
     score += 6;
   }
-  if (def.effects?.some((e) => e.type === 'reanimate')) score += 8;
-  if (def.effects?.some((e) => e.type === 'sacrifice')) score += 6;
-  if (def.effects?.some((e) => e.type === 'tutor_card')) score += earlyGame ? 10 : 7;
-  if (def.effects?.some((e) => e.type === 'draw_discard')) score += 6;
+  if (allCardEffects(def).some((e) => e.type === 'reanimate')) score += 8;
+  if (allCardEffects(def).some((e) => e.type === 'sacrifice')) score += 6;
+  if (allCardEffects(def).some((e) => e.type === 'tutor_card')) score += earlyGame ? 10 : 7;
+  if (allCardEffects(def).some((e) => e.type === 'draw_discard')) score += 6;
   if (def.isCreature) score += 4;
   return score;
 }
@@ -253,6 +259,42 @@ function shouldBotCounterStackItem(state: EdhGameState, botId: string, item: Sta
   }
 
   return false;
+}
+
+/**
+ * Pick a beneficial activated ability worth using in a main phase.
+ * Conservative v1: only tap-cost abilities (so it can never loop), no
+ * required target, and only clearly positive effects. Token makers that
+ * scale with the board (Krenko) wait for a minimum board so the tap is
+ * not wasted on a single token early.
+ */
+function chooseBotActivatedAbility(state: EdhGameState, botId: string): EdhAction | null {
+  const bot = state.players[botId];
+  if (!bot) return null;
+  for (const cid of bot.zones.battlefield) {
+    const card = state.cards[cid];
+    const def = card ? state.definitions[card.definitionId] : undefined;
+    if (!card || !def?.activatedAbilities) continue;
+    for (let i = 0; i < def.activatedAbilities.length; i++) {
+      const ability = def.activatedAbilities[i];
+      if (ability.target) continue;
+      if (!ability.cost.some((c) => c.type === 'tap')) continue;
+      const beneficial = ability.effects.every((e) =>
+        ['create_token', 'draw', 'lifegain', 'add_counters', 'buff_until_eot'].includes(e.type),
+      );
+      if (!beneficial || ability.effects.length === 0) continue;
+      const scaling = ability.effects.find(
+        (e) => e.type === 'create_token' && e.countPerControlledSubtype,
+      );
+      if (scaling && scaling.type === 'create_token' && scaling.countPerControlledSubtype) {
+        const board = countControlledSubtype(state, botId, scaling.countPerControlledSubtype);
+        if (board < 3) continue;
+      }
+      if (getActivatedAbilityBlocker(state, botId, cid, i)) continue;
+      return { type: 'activate_ability', cardInstanceId: cid, abilityIndex: i };
+    }
+  }
+  return null;
 }
 
 export function decideNextBotAction(state: EdhGameState, botId: string): EdhAction | null {
@@ -397,7 +439,7 @@ export function decideNextBotAction(state: EdhGameState, botId: string): EdhActi
         const def = card ? state.definitions[card.definitionId] : undefined;
         if (!card || !def || def.isLand) continue;
 
-        const effects = def.effects ?? [];
+        const effects = allCardEffects(def);
         // Skip single-target spells with no legal target
         if (
           effects.length > 0 &&
@@ -510,6 +552,11 @@ export function decideNextBotAction(state: EdhGameState, botId: string): EdhActi
           autoPay: true,
         };
       }
+
+      // 3. Activate a beneficial tap ability (e.g. Krenko before combat,
+      // after casting every Goblin spell that grows the token count).
+      const activation = chooseBotActivatedAbility(state, botId);
+      if (activation) return activation;
 
       return { type: 'advance_phase' };
     }

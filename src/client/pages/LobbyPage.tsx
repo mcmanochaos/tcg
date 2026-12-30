@@ -11,21 +11,29 @@ import {
   User,
 } from 'lucide-react';
 import { FanContentFooter } from '../components/FanContentFooter.tsx';
-import { listAllDecks } from '../lib/deckStorage.ts';
+import { listAllDecks, listAllLorcanaDecks, listAllOpDecks } from '../lib/deckStorage.ts';
+import {
+  enrichLorcanaDeckWithImages,
+  hydrateLorcanaDeckFromCache,
+} from '../lib/lorcanaClient.ts';
+import type { AnyGameAction, AnySanitizedGameState } from '../lib/roomClient.ts';
 import { enrichDeckWithScryfallImages } from '../lib/scryfallClient.ts';
 import { MAGIC_FORMAT_LIST, getFormatConfig, type MagicFormatId } from '../../shared/games/edh/formats.ts';
 import { STARTER_DECKS } from '../../shared/games/edh/starterDecks.ts';
-import type { SanitizedEdhState, SavedDeck } from '../../shared/games/edh/types.ts';
+import type { SavedDeck } from '../../shared/games/edh/types.ts';
+import { OP_STARTER_DECKS } from '../../shared/games/onepiece/starterDecks.ts';
+import type { OpSavedDeck } from '../../shared/games/onepiece/types.ts';
+import { LORCANA_STARTER_DECKS } from '../../shared/games/lorcana/starterDecks.ts';
+import type { LorcanaSavedDeck } from '../../shared/games/lorcana/types.ts';
 import type { ChatMessage, ClientMessage, RoomSnapshot } from '../../shared/platform/types.ts';
-import type { EdhAction } from '../../shared/games/edh/types.ts';
 
 interface LobbyPageProps {
-  snapshot: RoomSnapshot<SanitizedEdhState> | null;
+  snapshot: RoomSnapshot<AnySanitizedGameState> | null;
   playerId: string | null;
   connected: boolean;
   error: string | null;
   chat: ChatMessage[];
-  onSend: (msg: ClientMessage<EdhAction>) => void;
+  onSend: (msg: ClientMessage<AnyGameAction>) => void;
   onLeave: () => void;
 }
 
@@ -40,12 +48,55 @@ export function LobbyPage({
 }: LobbyPageProps) {
   const [copied, setCopied] = useState(false);
   const [chatText, setChatText] = useState('');
+  const isOnePiece = snapshot?.gameType === 'onepiece';
+  const isLorcana = snapshot?.gameType === 'lorcana';
   const [botDeckId, setBotDeckId] = useState<string>(STARTER_DECKS[1]?.id ?? STARTER_DECKS[0].id);
+  const [opBotDeckId, setOpBotDeckId] = useState<string>(OP_STARTER_DECKS[1]?.id ?? OP_STARTER_DECKS[0].id);
+  const [lorcanaBotDeckId, setLorcanaBotDeckId] = useState<string>(
+    LORCANA_STARTER_DECKS[1]?.id ?? LORCANA_STARTER_DECKS[0].id,
+  );
   const decks = listAllDecks();
+  const opDecks = listAllOpDecks();
+  const lorcanaDecks = listAllLorcanaDecks();
 
   const me = snapshot?.seats.find((s) => s.playerId === playerId);
   const isHost = Boolean(me?.isHost);
   const roomFormat = getFormatConfig(snapshot?.formatId);
+
+  const handleSelectLorcanaDeck = async (deck: LorcanaSavedDeck) => {
+    const cached = hydrateLorcanaDeckFromCache(deck);
+    const enriched = await Promise.race([
+      enrichLorcanaDeckWithImages(cached),
+      new Promise<LorcanaSavedDeck>((resolve) =>
+        window.setTimeout(() => resolve(cached), 2500),
+      ),
+    ]).catch(() => cached);
+    const inks = Array.from(new Set(Object.values(enriched.definitions).map((d) => d.ink)));
+    onSend({
+      type: 'select_deck',
+      deck: {
+        id: enriched.id,
+        name: enriched.name,
+        commanderName: inks.join(' / '),
+        colors: inks,
+        serialized: enriched,
+      },
+    });
+  };
+
+  const handleSelectOpDeck = (deck: OpSavedDeck) => {
+    const leader = deck.definitions[deck.leaderCode];
+    onSend({
+      type: 'select_deck',
+      deck: {
+        id: deck.id,
+        name: deck.name,
+        commanderName: leader?.name ?? 'Líder',
+        colors: leader?.colors ?? [],
+        serialized: deck,
+      },
+    });
+  };
 
   const handleCopyInvite = async () => {
     try {
@@ -129,25 +180,73 @@ export function LobbyPage({
               </h2>
               {isHost && (snapshot?.seats.length ?? 0) < (snapshot?.maxPlayers ?? 4) && (
                 <div className="flex items-center gap-2">
-                  <select
-                    value={botDeckId}
-                    onChange={(e) => setBotDeckId(e.target.value)}
-                    className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
-                  >
-                    {STARTER_DECKS.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => onSend({ type: 'add_bot', deckId: botDeckId })}
-                    className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-semibold text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-500/30"
-                  >
-                    <Bot className="h-3.5 w-3.5" />
-                    + Bot
-                  </button>
+                  {isOnePiece ? (
+                    <>
+                      <select
+                        value={opBotDeckId}
+                        onChange={(e) => setOpBotDeckId(e.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+                      >
+                        {OP_STARTER_DECKS.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => onSend({ type: 'add_bot', deckId: opBotDeckId })}
+                        className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-semibold text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-500/30"
+                      >
+                        <Bot className="h-3.5 w-3.5" />
+                        + Bot
+                      </button>
+                    </>
+                  ) : isLorcana ? (
+                    <>
+                      <select
+                        value={lorcanaBotDeckId}
+                        onChange={(e) => setLorcanaBotDeckId(e.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+                      >
+                        {LORCANA_STARTER_DECKS.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => onSend({ type: 'add_bot', deckId: lorcanaBotDeckId })}
+                        className="inline-flex items-center gap-1 rounded-lg bg-purple-500/20 px-2.5 py-1 text-xs font-semibold text-purple-200 ring-1 ring-purple-400/40 hover:bg-purple-500/30"
+                      >
+                        <Bot className="h-3.5 w-3.5" />
+                        + Bot
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <select
+                        value={botDeckId}
+                        onChange={(e) => setBotDeckId(e.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+                      >
+                        {STARTER_DECKS.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => onSend({ type: 'add_bot', deckId: botDeckId })}
+                        className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-semibold text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-500/30"
+                      >
+                        <Bot className="h-3.5 w-3.5" />
+                        + Bot
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -208,69 +307,116 @@ export function LobbyPage({
 
           {/* My Deck & Settings */}
           <div className="mesa-panel space-y-4 rounded-2xl p-5">
-            <div>
-              <label
-                htmlFor="lobby-format-select"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400"
-              >
-                Formato da sala
-              </label>
-              {isHost && snapshot?.status === 'lobby' ? (
-                <select
-                  id="lobby-format-select"
-                  value={roomFormat.id}
-                  onChange={(e) =>
-                    onSend({ type: 'set_format', formatId: e.target.value as MagicFormatId })
-                  }
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-none"
+            {isOnePiece ? (
+              <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200">
+                One Piece Card Game · Duelo 1×1 (Líder + 50 cartas · 10 DON!!)
+              </div>
+            ) : isLorcana ? (
+              <div className="rounded-xl border border-purple-500/35 bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-200">
+                Disney Lorcana · Corrida até 20 Lore (60 cartas · até 2 tintas)
+              </div>
+            ) : (
+              <div>
+                <label
+                  htmlFor="lobby-format-select"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400"
                 >
-                  {MAGIC_FORMAT_LIST.map((fmt) => (
-                    <option key={fmt.id} value={fmt.id}>
-                      {fmt.label} ({fmt.startingLife} vida · {fmt.defaultPlayers === 2 ? '1×1' : `${fmt.minPlayers} a ${fmt.maxPlayers} jogadores`})
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs font-semibold text-amber-300">
-                  {roomFormat.label} · {roomFormat.startingLife} vida
-                </div>
-              )}
-            </div>
+                  Formato da sala
+                </label>
+                {isHost && snapshot?.status === 'lobby' ? (
+                  <select
+                    id="lobby-format-select"
+                    value={roomFormat.id}
+                    onChange={(e) =>
+                      onSend({ type: 'set_format', formatId: e.target.value as MagicFormatId })
+                    }
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-none"
+                  >
+                    {MAGIC_FORMAT_LIST.map((fmt) => (
+                      <option key={fmt.id} value={fmt.id}>
+                        {fmt.label} ({fmt.startingLife} vida · {fmt.defaultPlayers === 2 ? '1×1' : `${fmt.minPlayers} a ${fmt.maxPlayers} jogadores`})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs font-semibold text-amber-300">
+                    {roomFormat.label} · {roomFormat.startingLife} vida
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Seu Deck
               </label>
-              <select
-                value={me?.deckId ?? decks[0]?.id ?? ''}
-                onChange={(e) => {
-                  const chosen = decks.find((d) => d.id === e.target.value);
-                  if (chosen) void handleSelectDeck(chosen);
-                }}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-none"
-              >
-                {decks.map((d) => {
-                  const df = getFormatConfig(d.formatId);
-                  const compat = roomFormat.id === 'casual' || df.id === roomFormat.id;
-                  return (
+              {isOnePiece ? (
+                <select
+                  value={me?.deckId ?? opDecks[0]?.id ?? ''}
+                  onChange={(e) => {
+                    const chosen = opDecks.find((d) => d.id === e.target.value);
+                    if (chosen) handleSelectOpDeck(chosen);
+                  }}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-rose-400 focus:outline-none"
+                >
+                  {opDecks.map((d) => {
+                    const leader = d.definitions[d.leaderCode];
+                    return (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({leader?.colors.join('/') ?? 'OP'} · Vida {leader?.life ?? 5})
+                      </option>
+                    );
+                  })}
+                </select>
+              ) : isLorcana ? (
+                <select
+                  value={me?.deckId ?? lorcanaDecks[0]?.id ?? ''}
+                  onChange={(e) => {
+                    const chosen = lorcanaDecks.find((d) => d.id === e.target.value);
+                    if (chosen) void handleSelectLorcanaDeck(chosen);
+                  }}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-none"
+                >
+                  {lorcanaDecks.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {compat ? '✓ ' : '⚠ '}
-                      {d.name} ({df.shortLabel})
+                      {d.name}
                     </option>
-                  );
-                })}
-              </select>
-              {(() => {
-                const currentDeck = decks.find((d) => d.id === (me?.deckId ?? decks[0]?.id));
-                if (!currentDeck || roomFormat.id === 'casual') return null;
-                const df = getFormatConfig(currentDeck.formatId);
-                if (df.id === roomFormat.id) return null;
-                return (
-                  <p className="mt-1 text-[11px] text-amber-300">
-                    Deck salvo como {df.label} (sala em {roomFormat.label}).
-                  </p>
-                );
-              })()}
+                  ))}
+                </select>
+              ) : (
+                <>
+                  <select
+                    value={me?.deckId ?? decks[0]?.id ?? ''}
+                    onChange={(e) => {
+                      const chosen = decks.find((d) => d.id === e.target.value);
+                      if (chosen) void handleSelectDeck(chosen);
+                    }}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-none"
+                  >
+                    {decks.map((d) => {
+                      const df = getFormatConfig(d.formatId);
+                      const compat = roomFormat.id === 'casual' || df.id === roomFormat.id;
+                      return (
+                        <option key={d.id} value={d.id}>
+                          {compat ? '✓ ' : '⚠ '}
+                          {d.name} ({df.shortLabel})
+                        </option>
+                      );
+                    })}
+                  </select>
+                  {(() => {
+                    const currentDeck = decks.find((d) => d.id === (me?.deckId ?? decks[0]?.id));
+                    if (!currentDeck || roomFormat.id === 'casual') return null;
+                    const df = getFormatConfig(currentDeck.formatId);
+                    if (df.id === roomFormat.id) return null;
+                    return (
+                      <p className="mt-1 text-[11px] text-amber-300">
+                        Deck salvo como {df.label} (sala em {roomFormat.label}).
+                      </p>
+                    );
+                  })()}
+                </>
+              )}
             </div>
 
             {isHost && (
@@ -328,7 +474,11 @@ export function LobbyPage({
                   className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
                 >
                   <Play className="h-4 w-4" />
-                  Iniciar Partida EDH
+                  {isOnePiece
+                    ? 'Iniciar Partida One Piece'
+                    : isLorcana
+                      ? 'Iniciar Partida Lorcana'
+                      : 'Iniciar Partida EDH'}
                 </button>
               )}
             </div>

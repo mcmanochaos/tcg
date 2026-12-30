@@ -114,11 +114,11 @@ describe('structured effects & hybrid fallback', () => {
 
   it('supports drain, bounce, destroy_artifact_enchantment, buff_until_eot and ramp_land', () => {
     let state = setup();
-    // Drain
+    // Drain is a dies trigger on Blood Artist: casting it drains nobody.
     injectCard(state, 'p1', 'drainer', STARTER_DECKS[2].definitions['blood-artist'], 'hand');
     state = applyEdhAction(state, 'p1', { type: 'play_card', cardInstanceId: 'drainer', autoPay: false }).state;
-    expect(state.players.p2.life).toBe(38);
-    expect(state.players.p1.life).toBe(42);
+    expect(state.players.p2.life).toBe(40);
+    expect(state.players.p1.life).toBe(40);
 
     // Bounce (returns opponent creature to hand)
     injectCard(state, 'p2', 'bear', makeCreatureDef('bear', 2, 2), 'battlefield');
