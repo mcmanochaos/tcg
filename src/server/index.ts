@@ -1,5 +1,6 @@
 import { getFormatConfig, isValidFormatId } from '../shared/games/edh/formats.ts';
 import { GameRoom } from './GameRoom.ts';
+import { handleLorcanaCards } from './lorcanaProxy.ts';
 import { handleOnePieceCards, handleOnePieceImage } from './onePieceProxy.ts';
 import { handleScryfallCollection, handleScryfallNamed } from './scryfallProxy.ts';
 import type { GameType } from '../shared/platform/types.ts';
@@ -43,6 +44,10 @@ export default {
       return handleOnePieceCards(request);
     }
 
+    if (pathname === '/api/lorcana/cards') {
+      return handleLorcanaCards(request);
+    }
+
     const opImgMatch = pathname.match(/^\/api\/onepiece\/image\/([^/]+)$/);
     if (opImgMatch && request.method === 'GET') {
       return handleOnePieceImage(request, decodeURIComponent(opImgMatch[1]));
@@ -54,18 +59,25 @@ export default {
         formatId?: string;
         maxPlayers?: number;
       };
-      const gameType: GameType = body.gameType === 'onepiece' ? 'onepiece' : 'edh';
+      const gameType: GameType =
+        body.gameType === 'onepiece'
+          ? 'onepiece'
+          : body.gameType === 'lorcana'
+            ? 'lorcana'
+            : 'edh';
       const format =
-        gameType === 'onepiece'
-          ? null
-          : getFormatConfig(isValidFormatId(body.formatId) ? body.formatId : 'commander');
+        gameType === 'edh'
+          ? getFormatConfig(isValidFormatId(body.formatId) ? body.formatId : 'commander')
+          : null;
       const maxPlayers =
         gameType === 'onepiece'
           ? 2
-          : Math.max(
-              format!.minPlayers,
-              Math.min(format!.maxPlayers, body.maxPlayers ?? format!.defaultPlayers),
-            );
+          : gameType === 'lorcana'
+            ? Math.max(2, Math.min(4, body.maxPlayers ?? 2))
+            : Math.max(
+                format!.minPlayers,
+                Math.min(format!.maxPlayers, body.maxPlayers ?? format!.defaultPlayers),
+              );
       for (let attempt = 0; attempt < 5; attempt++) {
         const roomId = generateRoomCode(6);
         const stub = env.GAME_ROOM.getByName(roomId);
@@ -75,7 +87,11 @@ export default {
           body: JSON.stringify({
             roomId,
             gameType,
-            formatId: format ? format.id : 'onepiece-1v1',
+            formatId: format
+              ? format.id
+              : gameType === 'onepiece'
+                ? 'onepiece-1v1'
+                : 'lorcana-1v1',
             maxPlayers,
           }),
         });

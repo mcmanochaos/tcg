@@ -13,12 +13,16 @@ import { FanContentFooter } from '../components/FanContentFooter.tsx';
 import { ColorIdentityPips } from '../components/ManaCostBadges.tsx';
 import {
   deleteCustomDeck,
+  deleteCustomLorcanaDeck,
   deleteCustomOpDeck,
   listAllDecks,
+  listAllLorcanaDecks,
   listAllOpDecks,
   upsertCustomDeck,
+  upsertCustomLorcanaDeck,
   upsertCustomOpDeck,
 } from '../lib/deckStorage.ts';
+import { fetchLorcanaCards } from '../lib/lorcanaClient.ts';
 import { fetchOpCardsByCodes } from '../lib/onePieceClient.ts';
 import { fetchCardsByIdentifiers } from '../lib/scryfallClient.ts';
 import { parseDecklist } from '../../shared/games/edh/deckParser.ts';
@@ -43,15 +47,43 @@ import type {
   OpDeckValidationResult,
   OpSavedDeck,
 } from '../../shared/games/onepiece/types.ts';
+import { hasLorcanaAvifImages } from '../../shared/games/lorcana/cardCatalog.ts';
+import {
+  formatLorcanaDecklistText,
+  parseLorcanaDecklist,
+} from '../../shared/games/lorcana/deckParser.ts';
+import { validateLorcanaDeck } from '../../shared/games/lorcana/rules.ts';
+import {
+  LORCANA_INK_LABELS,
+  type LorcanaCardDefinition,
+  type LorcanaDeckValidationResult,
+  type LorcanaInk,
+  type LorcanaSavedDeck,
+} from '../../shared/games/lorcana/types.ts';
 import type { GameType } from '../../shared/platform/types.ts';
+
+const LORCANA_INK_BADGE: Record<LorcanaInk, string> = {
+  Amber: 'border-amber-400/50 bg-amber-500/20 text-amber-200',
+  Amethyst: 'border-purple-400/50 bg-purple-500/20 text-purple-200',
+  Emerald: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
+  Ruby: 'border-rose-400/50 bg-rose-500/20 text-rose-200',
+  Sapphire: 'border-sky-400/50 bg-sky-500/20 text-sky-200',
+  Steel: 'border-slate-400/50 bg-slate-500/20 text-slate-200',
+};
 
 interface DecksPageProps {
   onNavigate: (path: string) => void;
   onTestGoldfish: (deckId: string) => void;
   onTestOpGame?: (mode: 'goldfish' | 'bots', deckId: string) => void;
+  onTestLorcanaGame?: (mode: 'goldfish' | 'bots', deckId: string) => void;
 }
 
-export function DecksPage({ onNavigate, onTestGoldfish, onTestOpGame }: DecksPageProps) {
+export function DecksPage({
+  onNavigate,
+  onTestGoldfish,
+  onTestOpGame,
+  onTestLorcanaGame,
+}: DecksPageProps) {
   const [selectedGame, setSelectedGame] = useState<GameType>('edh');
   const [decks, setDecks] = useState<SavedDeck[]>(() => listAllDecks());
   const [opDecks, setOpDecks] = useState<OpSavedDeck[]>(() => listAllOpDecks());
@@ -63,6 +95,16 @@ export function DecksPage({ onNavigate, onTestGoldfish, onTestOpGame }: DecksPag
   const [opValidation, setOpValidation] = useState<OpDeckValidationResult | null>(null);
   const [opFeedback, setOpFeedback] = useState<string | null>(null);
   const [opConfirmDeleteId, setOpConfirmDeleteId] = useState<string | null>(null);
+  const [lorDecks, setLorDecks] = useState<LorcanaSavedDeck[]>(() => listAllLorcanaDecks());
+  const [lorDeckName, setLorDeckName] = useState('');
+  const [lorRawList, setLorRawList] = useState('');
+  const [lorLoading, setLorLoading] = useState(false);
+  const [lorProgress, setLorProgress] = useState<{ done: number; total: number } | null>(null);
+  const [lorWarnings, setLorWarnings] = useState<string[]>([]);
+  const [lorPreviewDeck, setLorPreviewDeck] = useState<LorcanaSavedDeck | null>(null);
+  const [lorValidation, setLorValidation] = useState<LorcanaDeckValidationResult | null>(null);
+  const [lorFeedback, setLorFeedback] = useState<string | null>(null);
+  const [lorConfirmDeleteId, setLorConfirmDeleteId] = useState<string | null>(null);
   const [deckName, setDeckName] = useState('');
   const [selectedFormatId, setSelectedFormatId] = useState<MagicFormatId>(DEFAULT_FORMAT_ID);
   const [rawList, setRawList] = useState('');
@@ -483,6 +525,145 @@ export function DecksPage({ onNavigate, onTestGoldfish, onTestOpGame }: DecksPag
     }
   };
 
+  const handleLorImport = async () => {
+    setLorFeedback(null);
+    setLorPreviewDeck(null);
+    setLorValidation(null);
+    setLorProgress(null);
+
+    if (!lorRawList.trim()) {
+      setLorFeedback('Cole uma decklist de Disney Lorcana antes de importar.');
+      return;
+    }
+
+    const parsed = parseLorcanaDecklist(lorRawList);
+    setLorWarnings(parsed.warnings);
+
+    if (parsed.entries.length === 0) {
+      setLorFeedback('Nenhuma carta reconhecida na lista.');
+      return;
+    }
+
+    setLorLoading(true);
+    setLorProgress({ done: 0, total: parsed.entries.length });
+    try {
+      const { cards, missingNames } = await fetchLorcanaCards(parsed.entries, (done, total) => {
+        setLorProgress({ done, total });
+      });
+
+      const definitions: Record<string, LorcanaCardDefinition> = {};
+      const entriesMap = new Map<string, { definition: LorcanaCardDefinition; quantity: number }>();
+
+      for (const entry of parsed.entries) {
+        const key = entry.fullName
+          .trim()
+          .toLowerCase()
+          .replace(/\s+[–—-]\s+/g, ' - ')
+          .replace(/\s+/g, ' ');
+        const def = cards[key];
+        if (!def) continue;
+        definitions[def.id] = def;
+        const prev = entriesMap.get(def.id);
+        entriesMap.set(def.id, {
+          definition: def,
+          quantity: (prev?.quantity ?? 0) + entry.quantity,
+        });
+      }
+
+      const valEntries = Array.from(entriesMap.values());
+      const val = validateLorcanaDeck(valEntries);
+      setLorValidation(val);
+
+      const inksLabel =
+        val.inks.length > 0
+          ? val.inks.map((ink) => LORCANA_INK_LABELS[ink]).join(' / ')
+          : 'Custom';
+      setLorPreviewDeck({
+        id: `lor-custom-${Date.now()}`,
+        name: lorDeckName.trim() || `Deck Lorcana (${inksLabel})`,
+        archetype: inksLabel,
+        description: `Lista Lorcana com ${val.totalCards} carta(s) · ${val.inkableCount} Inkable / ${val.uninkableCount} Uninkable.`,
+        isStarter: false,
+        entries: valEntries.map((item) => ({
+          definitionId: item.definition.id,
+          quantity: item.quantity,
+        })),
+        definitions,
+        updatedAt: Date.now(),
+      });
+
+      const withImages = Object.values(definitions).filter((d) => hasLorcanaAvifImages(d)).length;
+      if (missingNames.length > 0) {
+        setLorFeedback(
+          `${missingNames.length} carta(s) indisponíveis na Lorcast — criadas em modo texto: ${missingNames.slice(0, 5).join(', ')}${missingNames.length > 5 ? '...' : ''}.`,
+        );
+      } else {
+        setLorFeedback(
+          `Lista carregada (${withImages}/${Object.keys(definitions).length} cartas com imagem AVIF)!`,
+        );
+      }
+    } catch (err) {
+      setLorFeedback(err instanceof Error ? err.message : 'Erro ao importar lista de Lorcana.');
+    } finally {
+      setLorLoading(false);
+    }
+  };
+
+  const handleSaveLorDeck = () => {
+    if (!lorPreviewDeck) return;
+    const toSave: LorcanaSavedDeck = {
+      ...lorPreviewDeck,
+      name: lorDeckName.trim() || lorPreviewDeck.name,
+    };
+    upsertCustomLorcanaDeck(toSave);
+    setLorDecks(listAllLorcanaDecks());
+    setLorFeedback(`Deck "${toSave.name}" salvo no navegador!`);
+  };
+
+  const handleDuplicateLorDeck = (deck: LorcanaSavedDeck) => {
+    const copy: LorcanaSavedDeck = {
+      ...deck,
+      id: `lor-custom-${Date.now()}`,
+      name: `${deck.name} (Cópia)`,
+      isStarter: false,
+      updatedAt: Date.now(),
+    };
+    upsertCustomLorcanaDeck(copy);
+    setLorDecks(listAllLorcanaDecks());
+    setLorFeedback(`Deck duplicado como "${copy.name}".`);
+  };
+
+  const handleDeleteLorDeck = (deckId: string) => {
+    if (lorConfirmDeleteId !== deckId) {
+      setLorConfirmDeleteId(deckId);
+      window.setTimeout(
+        () => setLorConfirmDeleteId((prev) => (prev === deckId ? null : prev)),
+        4000,
+      );
+      return;
+    }
+    deleteCustomLorcanaDeck(deckId);
+    setLorConfirmDeleteId(null);
+    setLorDecks(listAllLorcanaDecks());
+  };
+
+  const handleExportLorText = (deck: LorcanaSavedDeck) => {
+    const content = formatLorcanaDecklistText(deck);
+    try {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${deck.name.replace(/[^a-zA-Z0-9_-]+/g, '_')}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setLorFeedback(`Decklist "${deck.name}" exportada em texto (.txt).`);
+    } catch {
+      void navigator.clipboard?.writeText(content);
+      setLorFeedback(`Decklist "${deck.name}" copiada para a área de transferência.`);
+    }
+  };
+
   const targetSizeText =
     selectedFormat.exactDeckSize !== undefined
       ? `${selectedFormat.exactDeckSize}`
@@ -506,12 +687,14 @@ export function DecksPage({ onNavigate, onTestGoldfish, onTestOpGame }: DecksPag
               <p className="text-xs text-slate-400">
                 {selectedGame === 'onepiece'
                   ? 'One Piece Card Game · 1 Líder + 50 cartas (OPTCGSim / Limitless)'
-                  : 'Commander, Standard, Pioneer, Modern, Pauper, Legacy e Casual'}
+                  : selectedGame === 'lorcana'
+                    ? 'Disney Lorcana · 60+ cartas · até 2 tintas · máx. 4 cópias (Dreamborn / Lorcania)'
+                    : 'Commander, Standard, Pioneer, Modern, Pauper, Legacy e Casual'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/80 p-1">
             <button
               type="button"
               onClick={() => setSelectedGame('edh')}
@@ -534,11 +717,277 @@ export function DecksPage({ onNavigate, onTestGoldfish, onTestOpGame }: DecksPag
             >
               One Piece CG
             </button>
+            <button
+              type="button"
+              onClick={() => setSelectedGame('lorcana')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                selectedGame === 'lorcana'
+                  ? 'bg-purple-500 text-white'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              Disney Lorcana
+            </button>
           </div>
         </div>
       </header>
 
-      {selectedGame === 'onepiece' ? (
+      {selectedGame === 'lorcana' ? (
+        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[1.05fr_0.95fr]">
+          <section className="mesa-panel space-y-4 rounded-2xl p-5">
+            <div className="flex items-center gap-2">
+              <Upload className="h-5 w-5 text-purple-400" />
+              <h2 className="text-base font-bold text-slate-100">Importar Decklist Lorcana</h2>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-400">Nome do deck</label>
+              <input
+                type="text"
+                value={lorDeckName}
+                onChange={(e) => setLorDeckName(e.target.value)}
+                placeholder="Ex: Amber/Amethyst Bounce Control"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-purple-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-400">
+                Lista (Dreamborn.ink / Lorcania / texto)
+              </label>
+              <textarea
+                value={lorRawList}
+                onChange={(e) => setLorRawList(e.target.value)}
+                rows={11}
+                placeholder={`# Characters\n4 Mickey Mouse - Brave Little Tailor\n4x Elsa - Spirit of Winter\n4 Aladdin - Heroic Outlaw (1-104)\n...`}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950/80 p-3 font-mono text-xs leading-relaxed text-slate-100 placeholder-slate-600 focus:border-purple-400 focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={lorLoading}
+              onClick={() => void handleLorImport()}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-purple-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-purple-400 disabled:opacity-60"
+            >
+              <Download className="h-4 w-4" />
+              {lorLoading && lorProgress
+                ? `Importando da Lorcast (${lorProgress.done}/${lorProgress.total})...`
+                : 'Importar e Validar'}
+            </button>
+
+            {lorLoading && lorProgress && lorProgress.total > 0 && (
+              <div className="space-y-1">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-400 transition-all duration-200"
+                    style={{
+                      width: `${Math.min(100, Math.round((lorProgress.done / lorProgress.total) * 100))}%`,
+                    }}
+                  />
+                </div>
+                <p className="text-right font-mono text-[10px] text-slate-400">
+                  {lorProgress.done}/{lorProgress.total} cartas verificadas
+                </p>
+              </div>
+            )}
+
+            {lorFeedback && (
+              <div className="rounded-xl border border-slate-700 bg-slate-900/90 px-3 py-2 text-xs text-slate-200">
+                {lorFeedback}
+              </div>
+            )}
+
+            {lorWarnings.length > 0 && (
+              <ul className="space-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                {lorWarnings.map((w, idx) => (
+                  <li key={idx}>• {w}</li>
+                ))}
+              </ul>
+            )}
+
+            {lorValidation && (
+              <div
+                className={`space-y-2.5 rounded-xl border p-3.5 text-xs ${
+                  lorValidation.valid
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100'
+                    : 'border-rose-500/40 bg-rose-500/10 text-rose-100'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-bold">
+                    {lorValidation.valid ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 text-rose-400" />
+                    )}
+                    {lorValidation.valid
+                      ? 'Deck válido para Disney Lorcana!'
+                      : 'Pendências encontradas'}
+                  </span>
+                  <span className="font-mono">{lorValidation.totalCards}/60+ cartas</span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {lorValidation.inks.map((ink) => (
+                    <span
+                      key={ink}
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${LORCANA_INK_BADGE[ink]}`}
+                    >
+                      {LORCANA_INK_LABELS[ink]}
+                    </span>
+                  ))}
+                  <span className="rounded-full border border-emerald-400/40 bg-slate-950/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                    Inkable: {lorValidation.inkableCount}
+                  </span>
+                  <span className="rounded-full border border-slate-600 bg-slate-950/60 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                    Uninkable: {lorValidation.uninkableCount}
+                  </span>
+                </div>
+
+                {lorValidation.issues.length > 0 && (
+                  <ul className="max-h-36 space-y-1 overflow-y-auto pt-1 text-[11px]">
+                    {lorValidation.issues.slice(0, 14).map((issue, idx) => (
+                      <li
+                        key={idx}
+                        className={
+                          issue.level === 'warning' ? 'text-amber-200' : 'text-rose-100'
+                        }
+                      >
+                        • {issue.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {lorPreviewDeck && (
+                  <button
+                    type="button"
+                    onClick={handleSaveLorDeck}
+                    className="mt-1 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-purple-200 ring-1 ring-purple-400/40 transition hover:bg-slate-800"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Salvar deck Lorcana
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-base font-bold text-slate-100">
+              Decks Lorcana ({lorDecks.length})
+            </h2>
+            <div className="grid gap-3">
+              {lorDecks.map((deck) => {
+                const inks = Array.from(
+                  new Set(
+                    deck.entries
+                      .map((e) => deck.definitions[e.definitionId]?.ink)
+                      .filter((ink): ink is LorcanaInk => Boolean(ink)),
+                  ),
+                );
+                let total = 0;
+                let inkableCount = 0;
+                let uninkableCount = 0;
+                for (const e of deck.entries) {
+                  const def = deck.definitions[e.definitionId];
+                  total += e.quantity;
+                  if (def?.inkable) inkableCount += e.quantity;
+                  else uninkableCount += e.quantity;
+                }
+
+                return (
+                  <div
+                    key={deck.id}
+                    className="mesa-panel flex flex-col justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold text-slate-100">{deck.name}</h3>
+                        {deck.isStarter ? (
+                          <span className="rounded-full border border-purple-500/40 bg-purple-500/15 px-2 py-0.5 text-[10px] font-semibold text-purple-200">
+                            Inicial
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-sky-500/40 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                            Custom
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {inks.map((ink) => (
+                          <span
+                            key={ink}
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${LORCANA_INK_BADGE[ink]}`}
+                          >
+                            {LORCANA_INK_LABELS[ink]}
+                          </span>
+                        ))}
+                        <span className="text-[11px] text-slate-400">
+                          {total} cartas · {inkableCount} Inkable / {uninkableCount} Uninkable
+                        </span>
+                      </div>
+                      {deck.description && (
+                        <p className="text-[11px] text-slate-500">{deck.description}</p>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      {onTestLorcanaGame && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onTestLorcanaGame('goldfish', deck.id)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                          >
+                            <Play className="h-3.5 w-3.5" /> Goldfish
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onTestLorcanaGame('bots', deck.id)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-purple-500 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-purple-400"
+                          >
+                            1×1 vs Bot
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleExportLorText(deck)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-400/50"
+                      >
+                        <Download className="h-3.5 w-3.5" /> .txt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicateLorDeck(deck)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-sky-400/50"
+                      >
+                        <Save className="h-3.5 w-3.5" /> Duplicar
+                      </button>
+                      {!deck.isStarter && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteLorDeck(deck.id)}
+                          className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition ${
+                            lorConfirmDeleteId === deck.id
+                              ? 'border-rose-500 bg-rose-500 text-white'
+                              : 'border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
+                          }`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {lorConfirmDeleteId === deck.id ? 'Confirmar?' : ''}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </main>
+      ) : selectedGame === 'onepiece' ? (
         <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[1.05fr_0.95fr]">
           <section className="mesa-panel space-y-4 rounded-2xl p-5">
             <div className="flex items-center gap-2">

@@ -1,8 +1,15 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
-import { getDeckById, getOpDeckById } from './lib/deckStorage.ts';
+import { getDeckById, getLorcanaDeckById, getOpDeckById } from './lib/deckStorage.ts';
+import {
+  enrichLorcanaDeckWithImages,
+  hydrateLorcanaDeckFromCache,
+  hydrateLorcanaStarterDecksFromCache,
+  preloadLorcanaStarterDecks,
+} from './lib/lorcanaClient.ts';
 import { hydrateOpDeckFromCache } from './lib/onePieceClient.ts';
 import {
+  LocalLorcanaRoomSession,
   LocalOpRoomSession,
   LocalRoomSession,
   OnlineRoomClient,
@@ -22,6 +29,12 @@ import { STARTER_DECKS } from '../shared/games/edh/starterDecks.ts';
 import type { CardDefinition, EdhAction, SanitizedEdhState } from '../shared/games/edh/types.ts';
 import { OP_STARTER_DECKS } from '../shared/games/onepiece/starterDecks.ts';
 import type { OpAction, SanitizedOpState } from '../shared/games/onepiece/types.ts';
+import { LORCANA_STARTER_DECKS } from '../shared/games/lorcana/starterDecks.ts';
+import type {
+  LorcanaAction,
+  LorcanaCardDefinition,
+  SanitizedLorcanaState,
+} from '../shared/games/lorcana/types.ts';
 import type { ChatMessage, ReactionEvent, RoomSnapshot } from '../shared/platform/types.ts';
 
 const DecksPage = lazy(() =>
@@ -35,6 +48,9 @@ const EdhTable = lazy(() =>
 );
 const OnePieceTable = lazy(() =>
   import('./games/onepiece/OnePieceTable.tsx').then((m) => ({ default: m.OnePieceTable })),
+);
+const LorcanaTable = lazy(() =>
+  import('./games/lorcana/LorcanaTable.tsx').then((m) => ({ default: m.LorcanaTable })),
 );
 
 const PLAYER_NAME_KEY = 'mesatcg:player-name:v1';
@@ -70,13 +86,16 @@ export function App() {
   const onlineRef = useRef<OnlineRoomClient | null>(null);
   const localRef = useRef<LocalRoomSession | null>(null);
   const localOpRef = useRef<LocalOpRoomSession | null>(null);
+  const localLorcanaRef = useRef<LocalLorcanaRoomSession | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const startingMatchRef = useRef(false);
 
-  // Immediately hydrate starter decks from localStorage/memory cache and preload missing WebP images
+  // Immediately hydrate starter decks from localStorage/memory cache and preload missing art
   useEffect(() => {
     hydrateStarterDecksFromCache();
     void preloadStarterDecks();
+    hydrateLorcanaStarterDecksFromCache();
+    void preloadLorcanaStarterDecks();
   }, []);
 
   const showToast = (text: string) => {
@@ -108,6 +127,8 @@ export function App() {
     localRef.current = null;
     localOpRef.current?.destroy();
     localOpRef.current = null;
+    localLorcanaRef.current?.destroy();
+    localLorcanaRef.current = null;
     setSnapshot(null);
     setPlayerId(null);
     setChat([]);
@@ -130,6 +151,8 @@ export function App() {
       document.title = 'Decks · MesaTCG';
     } else if (pathname.startsWith('/local/onepiece')) {
       document.title = 'One Piece CG 1×1 · MesaTCG';
+    } else if (pathname.startsWith('/local/lorcana')) {
+      document.title = 'Disney Lorcana · MesaTCG';
     } else if (pathname.startsWith('/local/goldfish')) {
       document.title = 'Solo (Goldfish) · EDH Table';
     } else if (pathname.startsWith('/local/bots')) {
@@ -300,13 +323,62 @@ export function App() {
     navigate(`/local/onepiece-${mode}`);
   };
 
+  const startLocalLorcanaGame = (mode: 'goldfish' | 'bots', deckId: string) => {
+    cleanupSessions();
+    const rawDeck = getLorcanaDeckById(deckId) ?? LORCANA_STARTER_DECKS[0];
+    const deck = hydrateLorcanaDeckFromCache(rawDeck);
+    const session = new LocalLorcanaRoomSession({
+      mode,
+      playerName: playerName || 'Você',
+      playerDeck: deck,
+      botDelayMs: 950,
+      onEvent: (ev) => {
+        if (ev.connected !== undefined) setConnected(ev.connected);
+        if (ev.playerId) setPlayerId(ev.playerId);
+        if (ev.snapshot) {
+          setSnapshot(ev.snapshot);
+          setChat(ev.snapshot.chat);
+        }
+        if (ev.chatMessage) setChat((prev) => [...prev, ev.chatMessage!]);
+        if (ev.reaction) {
+          setLastReaction(ev.reaction);
+          window.setTimeout(() => setLastReaction(null), 2500);
+        }
+        if (ev.error) showToast(ev.error);
+        if (ev.notice) showToast(ev.notice);
+      },
+    });
+    localLorcanaRef.current = session;
+    session.start();
+    navigate(`/local/lorcana-${mode}`);
+
+    // Hydrate AVIF images asynchronously in background without delaying launch
+    const decksToEnrich =
+      mode === 'bots'
+        ? [
+            deck,
+            LORCANA_STARTER_DECKS.find((d) => d.id !== deck.id) ?? LORCANA_STARTER_DECKS[0],
+          ]
+        : [deck];
+    void Promise.all(decksToEnrich.map((d) => enrichLorcanaDeckWithImages(d))).then((enriched) => {
+      if (localLorcanaRef.current !== session) return;
+      const merged: Record<string, LorcanaCardDefinition> = {};
+      for (const d of enriched) {
+        Object.assign(merged, d.definitions);
+      }
+      session.mergeDefinitions(merged);
+    });
+  };
+
   const handleLeaveToHome = () => {
     cleanupSessions();
     navigate('/');
   };
 
   const dispatchAction = (action: AnyGameAction) => {
-    if (localOpRef.current) {
+    if (localLorcanaRef.current) {
+      localLorcanaRef.current.dispatchAction(action as LorcanaAction);
+    } else if (localOpRef.current) {
       localOpRef.current.dispatchAction(action as OpAction);
     } else if (localRef.current) {
       localRef.current.dispatchAction(action as EdhAction);
@@ -316,7 +388,9 @@ export function App() {
   };
 
   const sendChat = (text: string) => {
-    if (localOpRef.current) {
+    if (localLorcanaRef.current) {
+      localLorcanaRef.current.sendChat(text);
+    } else if (localOpRef.current) {
       localOpRef.current.sendChat(text);
     } else if (localRef.current) {
       localRef.current.sendChat(text);
@@ -326,7 +400,9 @@ export function App() {
   };
 
   const sendReaction = (emoji: string) => {
-    if (localOpRef.current) {
+    if (localLorcanaRef.current) {
+      localLorcanaRef.current.sendReaction(emoji);
+    } else if (localOpRef.current) {
       localOpRef.current.sendReaction(emoji);
     } else if (localRef.current) {
       localRef.current.sendReaction(emoji);
@@ -343,11 +419,37 @@ export function App() {
             onNavigate={navigate}
             onTestGoldfish={(deckId) => startLocalGame('goldfish', deckId)}
             onTestOpGame={startLocalOpGame}
+            onTestLorcanaGame={startLocalLorcanaGame}
           />
         ) : (pathname.startsWith('/room/') || pathname.startsWith('/local/')) &&
           snapshot?.gameState &&
           playerId ? (
-          snapshot.gameType === 'onepiece' ? (
+          snapshot.gameType === 'lorcana' ? (
+            <LorcanaTable
+              roomId={snapshot.roomId}
+              state={snapshot.gameState as SanitizedLorcanaState}
+              playerId={playerId}
+              chat={chat}
+              lastReaction={lastReaction}
+              toastText={toastText}
+              botDelayMs={snapshot.botDelayMs}
+              botsPaused={snapshot.botsPaused}
+              hasBots={snapshot.seats.some((s) => s.isBot)}
+              isHost={Boolean(snapshot.seats.find((s) => s.playerId === playerId)?.isHost)}
+              onSetBotDelay={(ms) => {
+                if (localLorcanaRef.current) localLorcanaRef.current.setBotDelay(ms);
+                else onlineRef.current?.send({ type: 'set_bot_delay', botDelayMs: ms });
+              }}
+              onToggleBotsPause={(paused) => {
+                if (localLorcanaRef.current) localLorcanaRef.current.toggleBotsPause(paused);
+                else onlineRef.current?.send({ type: 'toggle_bots_pause', paused });
+              }}
+              onAction={(action) => dispatchAction(action)}
+              onSendChat={sendChat}
+              onSendReaction={sendReaction}
+              onLeave={handleLeaveToHome}
+            />
+          ) : snapshot.gameType === 'onepiece' ? (
             <OnePieceTable
               roomId={snapshot.roomId}
               state={snapshot.gameState as SanitizedOpState}
@@ -415,6 +517,7 @@ export function App() {
             onNavigate={navigate}
             onStartLocal={startLocalGame}
             onStartLocalOp={startLocalOpGame}
+            onStartLocalLorcana={startLocalLorcanaGame}
           />
         )}
       </Suspense>

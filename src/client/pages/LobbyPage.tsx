@@ -11,7 +11,11 @@ import {
   User,
 } from 'lucide-react';
 import { FanContentFooter } from '../components/FanContentFooter.tsx';
-import { listAllDecks, listAllOpDecks } from '../lib/deckStorage.ts';
+import { listAllDecks, listAllLorcanaDecks, listAllOpDecks } from '../lib/deckStorage.ts';
+import {
+  enrichLorcanaDeckWithImages,
+  hydrateLorcanaDeckFromCache,
+} from '../lib/lorcanaClient.ts';
 import type { AnyGameAction, AnySanitizedGameState } from '../lib/roomClient.ts';
 import { enrichDeckWithScryfallImages } from '../lib/scryfallClient.ts';
 import { MAGIC_FORMAT_LIST, getFormatConfig, type MagicFormatId } from '../../shared/games/edh/formats.ts';
@@ -19,6 +23,8 @@ import { STARTER_DECKS } from '../../shared/games/edh/starterDecks.ts';
 import type { SavedDeck } from '../../shared/games/edh/types.ts';
 import { OP_STARTER_DECKS } from '../../shared/games/onepiece/starterDecks.ts';
 import type { OpSavedDeck } from '../../shared/games/onepiece/types.ts';
+import { LORCANA_STARTER_DECKS } from '../../shared/games/lorcana/starterDecks.ts';
+import type { LorcanaSavedDeck } from '../../shared/games/lorcana/types.ts';
 import type { ChatMessage, ClientMessage, RoomSnapshot } from '../../shared/platform/types.ts';
 
 interface LobbyPageProps {
@@ -43,14 +49,40 @@ export function LobbyPage({
   const [copied, setCopied] = useState(false);
   const [chatText, setChatText] = useState('');
   const isOnePiece = snapshot?.gameType === 'onepiece';
+  const isLorcana = snapshot?.gameType === 'lorcana';
   const [botDeckId, setBotDeckId] = useState<string>(STARTER_DECKS[1]?.id ?? STARTER_DECKS[0].id);
   const [opBotDeckId, setOpBotDeckId] = useState<string>(OP_STARTER_DECKS[1]?.id ?? OP_STARTER_DECKS[0].id);
+  const [lorcanaBotDeckId, setLorcanaBotDeckId] = useState<string>(
+    LORCANA_STARTER_DECKS[1]?.id ?? LORCANA_STARTER_DECKS[0].id,
+  );
   const decks = listAllDecks();
   const opDecks = listAllOpDecks();
+  const lorcanaDecks = listAllLorcanaDecks();
 
   const me = snapshot?.seats.find((s) => s.playerId === playerId);
   const isHost = Boolean(me?.isHost);
   const roomFormat = getFormatConfig(snapshot?.formatId);
+
+  const handleSelectLorcanaDeck = async (deck: LorcanaSavedDeck) => {
+    const cached = hydrateLorcanaDeckFromCache(deck);
+    const enriched = await Promise.race([
+      enrichLorcanaDeckWithImages(cached),
+      new Promise<LorcanaSavedDeck>((resolve) =>
+        window.setTimeout(() => resolve(cached), 2500),
+      ),
+    ]).catch(() => cached);
+    const inks = Array.from(new Set(Object.values(enriched.definitions).map((d) => d.ink)));
+    onSend({
+      type: 'select_deck',
+      deck: {
+        id: enriched.id,
+        name: enriched.name,
+        commanderName: inks.join(' / '),
+        colors: inks,
+        serialized: enriched,
+      },
+    });
+  };
 
   const handleSelectOpDeck = (deck: OpSavedDeck) => {
     const leader = deck.definitions[deck.leaderCode];
@@ -170,6 +202,28 @@ export function LobbyPage({
                         + Bot
                       </button>
                     </>
+                  ) : isLorcana ? (
+                    <>
+                      <select
+                        value={lorcanaBotDeckId}
+                        onChange={(e) => setLorcanaBotDeckId(e.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+                      >
+                        {LORCANA_STARTER_DECKS.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => onSend({ type: 'add_bot', deckId: lorcanaBotDeckId })}
+                        className="inline-flex items-center gap-1 rounded-lg bg-purple-500/20 px-2.5 py-1 text-xs font-semibold text-purple-200 ring-1 ring-purple-400/40 hover:bg-purple-500/30"
+                      >
+                        <Bot className="h-3.5 w-3.5" />
+                        + Bot
+                      </button>
+                    </>
                   ) : (
                     <>
                       <select
@@ -257,6 +311,10 @@ export function LobbyPage({
               <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200">
                 One Piece Card Game · Duelo 1×1 (Líder + 50 cartas · 10 DON!!)
               </div>
+            ) : isLorcana ? (
+              <div className="rounded-xl border border-purple-500/35 bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-200">
+                Disney Lorcana · Corrida até 20 Lore (60 cartas · até 2 tintas)
+              </div>
             ) : (
               <div>
                 <label
@@ -309,6 +367,21 @@ export function LobbyPage({
                       </option>
                     );
                   })}
+                </select>
+              ) : isLorcana ? (
+                <select
+                  value={me?.deckId ?? lorcanaDecks[0]?.id ?? ''}
+                  onChange={(e) => {
+                    const chosen = lorcanaDecks.find((d) => d.id === e.target.value);
+                    if (chosen) void handleSelectLorcanaDeck(chosen);
+                  }}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-purple-400 focus:outline-none"
+                >
+                  {lorcanaDecks.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
                 </select>
               ) : (
                 <>
@@ -401,7 +474,11 @@ export function LobbyPage({
                   className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
                 >
                   <Play className="h-4 w-4" />
-                  {isOnePiece ? 'Iniciar Partida One Piece' : 'Iniciar Partida EDH'}
+                  {isOnePiece
+                    ? 'Iniciar Partida One Piece'
+                    : isLorcana
+                      ? 'Iniciar Partida Lorcana'
+                      : 'Iniciar Partida EDH'}
                 </button>
               )}
             </div>

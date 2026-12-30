@@ -10,7 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { FanContentFooter } from '../components/FanContentFooter.tsx';
-import { listAllDecks, listAllOpDecks } from '../lib/deckStorage.ts';
+import { listAllDecks, listAllLorcanaDecks, listAllOpDecks } from '../lib/deckStorage.ts';
 import {
   DEFAULT_FORMAT_ID,
   MAGIC_FORMAT_LIST,
@@ -25,6 +25,7 @@ interface HomePageProps {
   onNavigate: (path: string) => void;
   onStartLocal: (mode: 'goldfish' | 'bots', deckId: string, formatId?: MagicFormatId) => void;
   onStartLocalOp: (mode: 'goldfish' | 'bots', deckId: string) => void;
+  onStartLocalLorcana: (mode: 'goldfish' | 'bots', deckId: string) => void;
 }
 
 export function HomePage({
@@ -33,6 +34,7 @@ export function HomePage({
   onNavigate,
   onStartLocal,
   onStartLocalOp,
+  onStartLocalLorcana,
 }: HomePageProps) {
   const [joinCode, setJoinCode] = useState('');
   const [creatingRoom, setCreatingRoom] = useState(false);
@@ -40,6 +42,10 @@ export function HomePage({
   const [selectedGame, setSelectedGame] = useState<GameType>('edh');
   const opDecks = listAllOpDecks();
   const [selectedOpDeckId, setSelectedOpDeckId] = useState<string>(opDecks[0]?.id ?? 'op-starter-luffy');
+  const lorcanaDecks = listAllLorcanaDecks();
+  const [selectedLorcanaDeckId, setSelectedLorcanaDeckId] = useState<string>(
+    lorcanaDecks[0]?.id ?? 'lorcana-starter-amber-amethyst',
+  );
   const decks = listAllDecks();
   const [selectedFormatId, setSelectedFormatId] = useState<MagicFormatId>(DEFAULT_FORMAT_ID);
   const [selectedDeckId, setSelectedDeckId] = useState<string>(decks[0]?.id ?? 'starter-krenko');
@@ -74,11 +80,13 @@ export function HomePage({
         body: JSON.stringify(
           selectedGame === 'onepiece'
             ? { gameType: 'onepiece', maxPlayers: 2 }
-            : {
-                gameType: 'edh',
-                formatId: selectedFormatId,
-                maxPlayers: selectedFormat.defaultPlayers,
-              },
+            : selectedGame === 'lorcana'
+              ? { gameType: 'lorcana', maxPlayers: 2 }
+              : {
+                  gameType: 'edh',
+                  formatId: selectedFormatId,
+                  maxPlayers: selectedFormat.defaultPlayers,
+                },
         ),
       });
       if (!res.ok) {
@@ -180,33 +188,89 @@ export function HomePage({
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Jogo
               </span>
-              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/80 p-1">
+              <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/80 p-1">
                 <button
                   type="button"
                   onClick={() => setSelectedGame('edh')}
-                  className={`rounded-lg px-2.5 py-2 text-xs font-bold transition ${
+                  className={`rounded-lg px-2 py-2 text-[11px] font-bold transition ${
                     selectedGame === 'edh'
                       ? 'bg-amber-500 text-slate-950 shadow'
                       : 'text-slate-300 hover:bg-slate-800'
                   }`}
                 >
-                  Magic: The Gathering
+                  Magic
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedGame('onepiece')}
-                  className={`rounded-lg px-2.5 py-2 text-xs font-bold transition ${
+                  className={`rounded-lg px-2 py-2 text-[11px] font-bold transition ${
                     selectedGame === 'onepiece'
                       ? 'bg-rose-500 text-white shadow'
                       : 'text-slate-300 hover:bg-slate-800'
                   }`}
                 >
-                  One Piece CG
+                  One Piece
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedGame('lorcana')}
+                  className={`rounded-lg px-2 py-2 text-[11px] font-bold transition ${
+                    selectedGame === 'lorcana'
+                      ? 'bg-purple-500 text-white shadow'
+                      : 'text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  Lorcana
                 </button>
               </div>
             </div>
 
-            {selectedGame === 'onepiece' ? (
+            {selectedGame === 'lorcana' ? (
+              <>
+                <div>
+                  <label
+                    htmlFor="home-lorcana-deck-select"
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                  >
+                    Deck Disney Lorcana (60 cartas · 20 Lore)
+                  </label>
+                  <select
+                    id="home-lorcana-deck-select"
+                    value={selectedLorcanaDeckId}
+                    onChange={(e) => setSelectedLorcanaDeckId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 py-2.5 text-sm text-slate-100 focus:border-purple-400 focus:outline-none"
+                  >
+                    {lorcanaDecks.map((deck) => (
+                      <option key={deck.id} value={deck.id}>
+                        {deck.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    {lorcanaDecks.find((d) => d.id === selectedLorcanaDeckId)?.description}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onStartLocalLorcana('bots', selectedLorcanaDeckId)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-500 px-3 py-2.5 text-sm font-bold text-white transition hover:bg-purple-400"
+                  >
+                    <Bot className="h-4 w-4" />
+                    1×1 vs Bot
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onStartLocalLorcana('goldfish', selectedLorcanaDeckId)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm font-semibold text-slate-100 transition hover:border-purple-400/60 hover:bg-slate-700"
+                  >
+                    <Sparkles className="h-4 w-4 text-purple-300" />
+                    Goldfish
+                  </button>
+                </div>
+              </>
+            ) : selectedGame === 'onepiece' ? (
               <>
                 <div>
                   <label
@@ -350,7 +414,9 @@ export function HomePage({
                 ? 'Criando sala...'
                 : selectedGame === 'onepiece'
                   ? 'Nova Sala One Piece 1×1'
-                  : `Nova Sala ${selectedFormat.shortLabel}`}
+                  : selectedGame === 'lorcana'
+                    ? 'Nova Sala Lorcana 1×1'
+                    : `Nova Sala ${selectedFormat.shortLabel}`}
             </button>
           </div>
 
