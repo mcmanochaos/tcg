@@ -25,6 +25,8 @@ function setupMatch(): OpGameState {
   state.phase = 'main';
   state.players.p1.mulliganResolved = true;
   state.players.p2.mulliganResolved = true;
+  state.players.p1.lifePlaced = true;
+  state.players.p2.lifePlaced = true;
   return state;
 }
 

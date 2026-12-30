@@ -20,7 +20,7 @@ function setupOpMatch(options?: { p2Bot?: boolean; mode?: 'multiplayer' | 'bots'
           connected: true,
         },
       ];
-  return createInitialOpState({
+  let state = createInitialOpState({
     seats,
     decksByPlayerId: isGoldfish
       ? { p1: OP_STARTER_DECKS[0] }
@@ -29,6 +29,12 @@ function setupOpMatch(options?: { p2Bot?: boolean; mode?: 'multiplayer' | 'bots'
     now: 1000,
     rng: () => 0.42,
   });
+  // Setup oficial: decidir mulligan (manter) coloca a Vida e inicia o turno 1.
+  state = applyOpAction(state, 'p1', { type: 'keep_hand' }).state;
+  if (!isGoldfish && !options?.p2Bot) {
+    state = applyOpAction(state, 'p2', { type: 'keep_hand' }).state;
+  }
+  return state;
 }
 
 function injectOpCard(

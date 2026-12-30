@@ -155,7 +155,9 @@ function declareWinner(
   reason: string,
   now: number,
 ): void {
+  if (state.winnerId) return;
   const loser = state.players[loserId];
+  if (loser?.eliminated && state.mode === 'goldfish') return;
   if (loser) {
     loser.eliminated = true;
     loser.eliminationReason = reason;
@@ -176,6 +178,27 @@ function declareWinner(
       winnerId,
       true,
     );
+  }
+}
+
+/**
+ * Deck-out (regra do Marcio: "vencer se o baralho do oponente acabar"):
+ * zerar o deck = derrota imediata, não só ao tentar comprar de deck vazio.
+ * Só vale depois do setup deste jogador (Vida colocada) — durante o
+ * mulligan o deck ainda está sendo montado. Não há efeito no motor que
+ * embaralhe cartas de volta no mesmo passo, então não há estado
+ * transitório legítimo com deck zerado fora da busca pendente (na busca,
+ * as cartas reveladas continuam contadas no deck até a resolução).
+ */
+function checkDeckOut(state: OpGameState, now: number): void {
+  if (state.winnerId) return;
+  for (const pid of state.turnOrder) {
+    const player = state.players[pid];
+    if (!player || player.eliminated || !player.lifePlaced) continue;
+    if (player.zones.deck.length === 0) {
+      declareWinner(state, pid, 'Baralho acabou (deck zerado)', now);
+      return;
+    }
   }
 }
 
@@ -201,6 +224,10 @@ function drawCardsInternal(
     card.rested = false;
     player.zones.hand.push(cid);
     drawn += 1;
+    if (player.zones.deck.length === 0 && player.lifePlaced) {
+      declareWinner(state, playerId, 'Baralho acabou (deck zerado ao comprar)', now);
+      break;
+    }
   }
   return drawn;
 }
@@ -215,6 +242,9 @@ function applyOpEffects(
 ): void {
   if (!effects || effects.length === 0) return;
   executeOpEffects(state, actorId, effects, sourceName, makeEffectContext(state, now, context));
+  // Efeitos que tiram carta do deck (deck_top_to_life etc.) também
+  // disparam deck-out ao zerar.
+  checkDeckOut(state, now);
 }
 
 function executeRefreshPhase(state: OpGameState, playerId: string, now: number): void {
@@ -298,6 +328,23 @@ function startNextPlayerTurn(state: OpGameState, now: number): void {
 
   const active = state.players[state.activePlayerId];
   if (!active || active.eliminated) return;
+
+  if (!active.mulliganResolved) {
+    // Janela própria do segundo jogador: o início do turno dele
+    // (Refresh/Draw/DON!!) só roda depois da decisão de mulligan,
+    // pra compra do turno não contaminar a mão inicial.
+    state.pendingTurnStartPlayerId = active.playerId;
+    state.phase = 'main';
+    pushLog(
+      state,
+      `Turno ${state.turnNumber}: aguardando ${active.name} decidir o mulligan.`,
+      'system',
+      now,
+      active.playerId,
+      true,
+    );
+    return;
+  }
 
   executeRefreshPhase(state, active.playerId, now);
   executeDrawPhase(state, active.playerId, now);
@@ -397,6 +444,64 @@ function applyLeaderDamageStep(state: OpGameState, now: number): void {
   state.pendingBattle = null;
 }
 
+function placeLifeCards(state: OpGameState, player: OpPlayerState): void {
+  if (player.lifePlaced) return;
+  const leaderDef = state.definitions[player.leaderCode];
+  const lifeCount = Math.max(1, leaderDef?.life ?? 5);
+  for (let i = 0; i < lifeCount; i++) {
+    const cid = player.zones.deck.pop();
+    if (!cid) break;
+    const card = state.cards[cid];
+    if (!card) continue;
+    removeFromAllZones(state, cid);
+    card.zone = 'life';
+    player.zones.life.push(cid);
+  }
+  player.lifePlaced = true;
+}
+
+function startFirstTurn(state: OpGameState, now: number): void {
+  if (state.firstTurnStarted || !state.activePlayerId) return;
+  state.firstTurnStarted = true;
+  // Turn 1 official rule: 1st player gets +1 DON!!, NO draw, cannot attack.
+  executeDonPhase(state, state.activePlayerId, now);
+  state.phase = 'main';
+  const starterName = state.players[state.activePlayerId]?.name ?? 'Jogador';
+  pushLog(
+    state,
+    state.mode === 'goldfish'
+      ? `One Piece Solo (Goldfish) iniciado! Turno 1: ${starterName} (+1 DON!!, sem compra, sem ataque).`
+      : `Partida One Piece 1×1 iniciada! Turno 1: ${starterName} (+1 DON!!, sem compra, sem ataque).`,
+    'system',
+    now,
+    state.activePlayerId,
+    true,
+  );
+}
+
+/**
+ * Fecha o setup de um jogador após a decisão de mulligan: coloca a Vida
+ * dele (só agora, ordem oficial) e destrava o que estava esperando —
+ * o Turno 1, se ele é o primeiro jogador, ou o início do turno dele,
+ * se o oponente já jogou e passou a vez.
+ */
+function resolvePlayerSetup(state: OpGameState, player: OpPlayerState, now: number): void {
+  placeLifeCards(state, player);
+  if (player.playerId === state.turnOrder[0] && !state.firstTurnStarted) {
+    startFirstTurn(state, now);
+    return;
+  }
+  if (state.pendingTurnStartPlayerId === player.playerId) {
+    state.pendingTurnStartPlayerId = null;
+    executeRefreshPhase(state, player.playerId, now);
+    executeDrawPhase(state, player.playerId, now);
+    if (state.winnerId) return;
+    executeDonPhase(state, player.playerId, now);
+    state.phase = 'main';
+    pushLog(state, `Turno ${state.turnNumber}: ${player.name} (Main).`, 'system', now, player.playerId, true);
+  }
+}
+
 export function createInitialOpState(params: {
   seats: LobbySeat[];
   decksByPlayerId: Record<string, OpSavedDeck>;
@@ -429,6 +534,8 @@ export function createInitialOpState(params: {
     log: [],
     undoStack: [],
     winnerId: null,
+    firstTurnStarted: false,
+    pendingTurnStartPlayerId: null,
     nextInstanceSeq: 0,
   };
 
@@ -467,8 +574,10 @@ export function createInitialOpState(params: {
       botArchetype: seat.botArchetype,
       deckName: deck.name,
       leaderCode: leaderDef.code,
+      // Bot mantém a mão (sem mulligan) — decisão já tomada no setup.
       mulliganResolved: seat.isBot,
       mulligansTaken: 0,
+      lifePlaced: false,
       activeDon: 0,
       restedDon: 0,
       donDeckCount: OP_MAX_DON,
@@ -524,30 +633,24 @@ export function createInitialOpState(params: {
     player.zones.deck = shuffleArray(deckIds, rng);
     state.players[seat.playerId] = player;
 
+    // Setup oficial: comprar 5 → mulligan → só depois a Vida.
     drawCardsInternal(state, seat.playerId, OP_STARTING_HAND, now);
-
-    const lifeCount = Math.max(1, leaderDef.life ?? 5);
-    for (let i = 0; i < lifeCount; i++) {
-      const cid = player.zones.deck.pop();
-      if (!cid) break;
-      const card = state.cards[cid];
-      if (!card) continue;
-      removeFromAllZones(state, cid);
-      card.zone = 'life';
-      player.zones.life.push(cid);
-    }
   }
 
-  // Turn 1 official rule: 1st player gets +1 DON!!, NO draw, cannot attack.
-  if (state.activePlayerId) {
-    executeDonPhase(state, state.activePlayerId, now);
-    state.phase = 'main';
-    const starterName = state.players[state.activePlayerId]?.name ?? 'Jogador';
+  // Bots já decidiram (mantêm a mão): Vida deles entra agora. Humanos
+  // colocam a Vida ao decidir, cada um na sua janela — o segundo
+  // jogador não perde o mulligan se o primeiro começar a jogar.
+  for (const player of Object.values(state.players)) {
+    if (player.mulliganResolved) placeLifeCards(state, player);
+  }
+
+  const firstPlayer = state.players[state.turnOrder[0]];
+  if (firstPlayer?.mulliganResolved) {
+    startFirstTurn(state, now);
+  } else {
     pushLog(
       state,
-      mode === 'goldfish'
-        ? `One Piece Solo (Goldfish) iniciado! Turno 1: ${starterName} (+1 DON!!, sem compra, sem ataque).`
-        : `Partida One Piece 1×1 iniciada! Turno 1: ${starterName} (+1 DON!!, sem compra, sem ataque).`,
+      'Setup: decida o mulligan da mão inicial (a Vida entra depois da decisão).',
       'system',
       now,
       state.activePlayerId,
@@ -569,9 +672,24 @@ export function applyOpAction(
     if (prevState.undoStack.length === 0) {
       return { ok: false, state: prevState, error: 'Nada para desfazer.' };
     }
+    // Multiplayer: só desfaz a própria última ação, e nunca o fim da
+    // partida. Contra bot/Goldfish o undo segue livre (sandbox).
+    if (prevState.mode === 'multiplayer') {
+      if (prevState.winnerId) {
+        return { ok: false, state: prevState, error: 'A partida já terminou — não dá para desfazer.' };
+      }
+      const top = prevState.undoStack[prevState.undoStack.length - 1];
+      if (top.actorId !== actorId) {
+        return {
+          ok: false,
+          state: prevState,
+          error: 'Só dá para desfazer a sua própria última ação (o oponente já agiu).',
+        };
+      }
+    }
     const nextStack = [...prevState.undoStack];
-    const snapshot = nextStack.pop()!;
-    const restored = JSON.parse(snapshot) as OpGameState;
+    const entry = nextStack.pop()!;
+    const restored = JSON.parse(entry.snapshot) as OpGameState;
     restored.undoStack = nextStack;
     pushLog(restored, `${prevState.players[actorId]?.name ?? 'Jogador'} desfez a última ação.`, 'warning', now, actorId, true);
     return { ok: true, state: restored };
@@ -588,7 +706,7 @@ export function applyOpAction(
 
   const undoSnapshot = cloneForUndo(prevState);
   const state = JSON.parse(undoSnapshot) as OpGameState;
-  state.undoStack = [...prevState.undoStack, undoSnapshot];
+  state.undoStack = [...prevState.undoStack, { actorId, snapshot: undoSnapshot }];
   if (state.undoStack.length > MAX_UNDO_STACK) {
     state.undoStack.splice(0, state.undoStack.length - MAX_UNDO_STACK);
   }
@@ -598,16 +716,38 @@ export function applyOpAction(
     state.botActionsInTurn += 1;
   }
 
+  if (
+    !player.mulliganResolved &&
+    action.type !== 'mulligan' &&
+    action.type !== 'keep_hand' &&
+    action.type !== 'concede'
+  ) {
+    return {
+      ok: false,
+      state: prevState,
+      error: 'Decida o mulligan da mão inicial antes de jogar.',
+    };
+  }
+
   switch (action.type) {
     case 'keep_hand': {
+      if (player.mulliganResolved) {
+        return { ok: false, state: prevState, error: 'Mulligan já decidido.' };
+      }
       player.mulliganResolved = true;
       pushLog(state, `${player.name} manteve a mão inicial.`, 'info', now, actorId);
+      resolvePlayerSetup(state, player, now);
       return { ok: true, state };
     }
 
     case 'mulligan': {
-      if (state.turnNumber > 1 || player.mulliganResolved || player.mulligansTaken >= 1) {
+      // Janela própria: vale até o jogador decidir, mesmo que o
+      // oponente já tenha jogado e passado o turno.
+      if (player.mulliganResolved || player.mulligansTaken >= 1) {
         return { ok: false, state: prevState, error: 'Mulligan opcional só está disponível 1 vez no início.' };
+      }
+      if (state.pendingBattle || state.pendingSearch) {
+        return { ok: false, state: prevState, error: 'Resolva a batalha/busca atual antes do mulligan.' };
       }
       const returned = [...player.zones.hand];
       player.zones.hand = [];
@@ -622,6 +762,7 @@ export function applyOpAction(
       player.mulliganResolved = true;
       drawCardsInternal(state, actorId, OP_STARTING_HAND, now);
       pushLog(state, `${player.name} fez mulligan e comprou ${OP_STARTING_HAND} novas cartas.`, 'action', now, actorId, true);
+      resolvePlayerSetup(state, player, now);
       return { ok: true, state };
     }
 
@@ -715,7 +856,6 @@ export function applyOpAction(
 
       player.activeDon -= def.cost;
       player.restedDon += def.cost;
-      player.mulliganResolved = true;
       removeFromAllZones(state, card.instanceId);
 
       if (def.category === 'character') {
@@ -872,6 +1012,8 @@ export function applyOpAction(
       }
 
       state.pendingSearch = null;
+      // Busca que esvazia o deck (escolheu a última carta) = deck-out.
+      checkDeckOut(state, now);
       return { ok: true, state };
     }
 
@@ -951,7 +1093,6 @@ export function applyOpAction(
       const defenderId = target.ownerId;
 
       attacker.rested = true;
-      player.mulliganResolved = true;
 
       const whenAttacking = getCardAbilitiesForTiming(attDef, 'when_attacking').filter(
         (ab) => !ab.minAttachedDon || attacker.attachedDon >= ab.minAttachedDon,
@@ -1259,6 +1400,7 @@ export function sanitizeOpStateForPlayer(state: OpGameState, viewerId: string): 
       leaderCode: p.leaderCode,
       mulliganResolved: p.mulliganResolved,
       mulligansTaken: p.mulligansTaken,
+      lifePlaced: p.lifePlaced,
       activeDon: p.activeDon,
       restedDon: p.restedDon,
       donDeckCount: p.donDeckCount,
@@ -1330,7 +1472,11 @@ export function sanitizeOpStateForPlayer(state: OpGameState, viewerId: string): 
     blockerLockAttackerIds: [...(state.blockerLockAttackerIds ?? [])],
     lastToast: state.lastToast ? { ...state.lastToast } : null,
     log: state.log.slice(-80),
-    canUndo: state.undoStack.length > 0,
+    canUndo:
+      state.undoStack.length > 0 &&
+      (state.mode !== 'multiplayer' ||
+        (!state.winnerId &&
+          state.undoStack[state.undoStack.length - 1].actorId === viewerId)),
     winnerId: state.winnerId,
   };
 }

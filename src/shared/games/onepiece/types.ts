@@ -211,6 +211,8 @@ export interface OpPlayerState {
   leaderCode: string;
   mulliganResolved: boolean;
   mulligansTaken: number;
+  /** Vida só é colocada depois da decisão de mulligan deste jogador. */
+  lifePlaced: boolean;
   activeDon: number;
   restedDon: number;
   donDeckCount: number;
@@ -237,8 +239,12 @@ export interface OpGameState {
   lastToast: OpToastNotice | null;
   botActionsInTurn: number;
   log: OpGameLogEntry[];
-  undoStack: string[];
+  undoStack: OpUndoEntry[];
   winnerId: string | null;
+  /** Turno 1 só começa (DON!!) quando o primeiro jogador decide o mulligan. */
+  firstTurnStarted: boolean;
+  /** Jogador cujo início de turno aguarda a decisão de mulligan dele. */
+  pendingTurnStartPlayerId: string | null;
   nextInstanceSeq: number;
 }
 
@@ -253,6 +259,11 @@ export interface SanitizedOpPlayerState extends Omit<OpPlayerState, 'zones'> {
   deckCount: number;
   handCount: number;
   lifeCount: number;
+}
+
+export interface OpUndoEntry {
+  actorId: string;
+  snapshot: string;
 }
 
 export interface SanitizedOpState {

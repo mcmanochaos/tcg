@@ -5,7 +5,7 @@ import { OP_STARTER_DECKS } from '../starterDecks.ts';
 import type { OpCardDefinition, OpGameState } from '../types.ts';
 
 function setup(): OpGameState {
-  return createInitialOpState({
+  let state = createInitialOpState({
     seats: [
       { playerId: 'p1', name: 'Luffy', isBot: false, isHost: true, ready: true, connected: true },
       { playerId: 'p2', name: 'Kid', isBot: false, isHost: false, ready: true, connected: true },
@@ -15,6 +15,9 @@ function setup(): OpGameState {
     now: 1000,
     rng: () => 0.42,
   });
+  state = applyOpAction(state, 'p1', { type: 'keep_hand' }).state;
+  state = applyOpAction(state, 'p2', { type: 'keep_hand' }).state;
+  return state;
 }
 
 function inject(

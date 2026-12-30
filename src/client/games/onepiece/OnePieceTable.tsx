@@ -1099,9 +1099,9 @@ export function OnePieceTable({
       )}
 
       {/* Optional Opening Mulligan Banner */}
-      {state.turnNumber === 1 && !localPlayer.mulliganResolved && !state.winnerId && (
+      {!localPlayer.mulliganResolved && !state.winnerId && (
         <div className="flex flex-wrap items-center justify-center gap-3 border-b border-sky-500/35 bg-sky-950/50 px-3 py-2 text-xs text-sky-100">
-          <span>Mão inicial (5 cartas). Deseja fazer 1 mulligan opcional?</span>
+          <span>Mão inicial (5 cartas). Mulligan opcional 1× — a Vida entra depois da decisão.</span>
           <button
             type="button"
             onClick={() => dispatch({ type: 'mulligan' })}
@@ -1535,7 +1535,7 @@ export function OnePieceTable({
           </button>
           <button
             type="button"
-            disabled={!isMyTurn || Boolean(battle) || Boolean(state.winnerId)}
+            disabled={!isMyTurn || Boolean(battle) || Boolean(state.winnerId) || !localPlayer.mulliganResolved}
             onClick={() => dispatch({ type: 'advance_phase' })}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-500/20 px-4 py-2 text-xs font-bold text-rose-100 hover:bg-rose-500/35 disabled:opacity-40"
           >
@@ -1543,7 +1543,7 @@ export function OnePieceTable({
           </button>
           <button
             type="button"
-            disabled={!isMyTurn || Boolean(battle) || Boolean(state.winnerId)}
+            disabled={!isMyTurn || Boolean(battle) || Boolean(state.winnerId) || !localPlayer.mulliganResolved}
             onClick={() => dispatch({ type: 'pass_turn' })}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40"
           >
