@@ -67,6 +67,9 @@ export function App() {
   const localRef = useRef<LocalSessionHandle | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const startingMatchRef = useRef(false);
+  // Last local Lorcana setup, so the table's "Jogar de novo" restarts the
+  // same mode/deck (the bot deck is derived from the player's, as at start).
+  const lastLocalLorcanaRef = useRef<{ mode: 'goldfish' | 'bots'; deckId: string } | null>(null);
 
   // Starter-deck art preloads happen per game, when the player picks the
   // game on the home screen (see games/registry.ts preloadGame), so the
@@ -251,7 +254,13 @@ export function App() {
     deckId: string,
     restore?: SavedLocalLorcanaGame,
   ) => {
+    lastLocalLorcanaRef.current = { mode, deckId };
     void startLocal('lorcana', mode, deckId, { restore });
+  };
+
+  const rematchLocalLorcana = () => {
+    const cfg = lastLocalLorcanaRef.current;
+    if (cfg) startLocalLorcanaGame(cfg.mode, cfg.deckId);
   };
 
   // Reload/crash recovery: landing on a local Lorcana route with no live
@@ -331,6 +340,9 @@ export function App() {
               onSendChat={sendChat}
               onSendReaction={sendReaction}
               onLeave={handleLeaveToHome}
+              onRematch={
+                pathname.startsWith('/local/lorcana') ? rematchLocalLorcana : undefined
+              }
             />
           ) : snapshot.gameType === 'onepiece' ? (
             <OnePieceTable

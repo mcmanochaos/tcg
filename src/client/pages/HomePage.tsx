@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Bot,
   BookOpen,
@@ -19,6 +19,65 @@ import {
   type MagicFormatId,
 } from '../../shared/games/edh/formats.ts';
 import type { GameType } from '../../shared/platform/types.ts';
+
+const GAME_HOME_COPY: Record<
+  GameType,
+  {
+    subtitle: string;
+    badge: string;
+    badgeClass: string;
+    titleLead: string;
+    titleAccent: string;
+    accentClass: string;
+    description: string;
+    features: [string, string, string];
+    deckCardText: string;
+    documentTitle: string;
+  }
+> = {
+  edh: {
+    subtitle: 'Magic: The Gathering • EDH / Commander',
+    badge: 'Plataforma aberta multi-TCG • Foco MVP em Commander',
+    badgeClass: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    titleLead: 'Sua mesa de ',
+    titleAccent: 'EDH',
+    accentClass: 'text-amber-400',
+    description:
+      'Jogue partidas online de 2 a 4 jogadores com amigos, teste sua lista no modo Solo (Goldfish) ou enfrente bots inteligentes com decks pré-prontos de 100 cartas — com imagens WebP da Scryfall e controle assistido para qualquer carta importada.',
+    features: ['2–4 jogadores online', 'Bots com avaliação de ameaça', 'Taxa & dano de comandante (21)'],
+    deckCardText:
+      'Importe listas do Moxfield, Archidekt ou MTGA. Validamos 100 cartas, singleton e identidade de cor automaticamente.',
+    documentTitle: 'MesaTCG — Magic: The Gathering EDH (Commander)',
+  },
+  onepiece: {
+    subtitle: 'One Piece Card Game • 1×1',
+    badge: 'Líder, DON!! e vida — Blocker e Counter na ordem certa',
+    badgeClass: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+    titleLead: 'Sua mesa de ',
+    titleAccent: 'One Piece',
+    accentClass: 'text-rose-400',
+    description:
+      'Monte seu Líder + 50 cartas, gerencie os 10 DON!! e derrube a vida do Líder adversário a zero — online 1×1, no Goldfish ou contra o bot, com imagens e dados via optcgapi.com.',
+    features: ['1×1 online', 'Bot que bloqueia e usa Counter', 'Trigger de vida resolvido na mesa'],
+    deckCardText:
+      'Importe seu deck de One Piece e validamos 50 cartas, cores do Líder e máximo de 4 cópias antes de jogar.',
+    documentTitle: 'MesaTCG — One Piece Card Game 1×1',
+  },
+  lorcana: {
+    subtitle: 'Disney Lorcana • 1×1',
+    badge: 'Inkwell, quest e lore — rumo aos 20',
+    badgeClass: 'border-purple-500/30 bg-purple-500/10 text-purple-300',
+    titleLead: 'Sua mesa de ',
+    titleAccent: 'Lorcana',
+    accentClass: 'text-purple-400',
+    description:
+      'Jogue com decks de 60 cartas, coloque tinta no Inkwell, faça quest e challenge até chegar a 20 de lore — online 1×1, no Goldfish ou contra o bot, com imagens via Lorcast.',
+    features: ['1×1 online', 'Bot que canta, desafia e faz quest', 'Keywords assistidas: Rush, Ward, Bodyguard…'],
+    deckCardText:
+      'Importe seu deck de Lorcana e jogue com as cartas e imagens da base do Lorcast.',
+    documentTitle: 'MesaTCG — Disney Lorcana 1×1',
+  },
+};
 
 interface HomePageProps {
   playerName: string;
@@ -41,6 +100,12 @@ export function HomePage({
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedGame, setSelectedGame] = useState<GameType>('edh');
+  const gameCopy = GAME_HOME_COPY[selectedGame];
+
+  // Tab title follows the selected game on the home screen too.
+  useEffect(() => {
+    document.title = gameCopy.documentTitle;
+  }, [gameCopy.documentTitle]);
   const opDecks = listOpDeckMeta();
   const [selectedOpDeckId, setSelectedOpDeckId] = useState<string>(opDecks[0]?.id ?? 'op-starter-luffy');
   const lorcanaDecks = listLorcanaDeckMeta();
@@ -125,7 +190,7 @@ export function HomePage({
               <h1 className="text-lg font-bold tracking-tight text-slate-100">
                 Mesa<span className="text-amber-400">TCG</span>
               </h1>
-              <p className="text-[11px] text-slate-400">Magic: The Gathering • EDH / Commander</p>
+              <p className="text-[11px] text-slate-400">{gameCopy.subtitle}</p>
             </div>
           </div>
 
@@ -144,27 +209,27 @@ export function HomePage({
         {/* Hero */}
         <section className="grid gap-8 lg:grid-cols-[1.25fr_0.9fr] lg:items-center">
           <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300">
+            <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${gameCopy.badgeClass}`}>
               <Sparkles className="h-3.5 w-3.5" />
-              Plataforma aberta multi-TCG • Foco MVP em Commander
+              {gameCopy.badge}
             </div>
             <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
-              Sua mesa de <span className="text-amber-400">EDH</span> rápida, escura e sem travar.
+              {gameCopy.titleLead}
+              <span className={gameCopy.accentClass}>{gameCopy.titleAccent}</span> rápida, escura e
+              sem travar.
             </h2>
             <p className="max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-              Jogue partidas online de 2 a 4 jogadores com amigos, teste sua lista no modo Solo
-              (Goldfish) ou enfrente bots inteligentes com 4 decks pré-prontos de 100 cartas —
-              com imagens WebP da Scryfall e controle assistido para qualquer carta importada.
+              {gameCopy.description}
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-2 text-xs text-slate-400">
               <span className="inline-flex items-center gap-1.5">
-                <Users className="h-4 w-4 text-amber-400/80" /> 2–4 jogadores online
+                <Users className="h-4 w-4 text-amber-400/80" /> {gameCopy.features[0]}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Bot className="h-4 w-4 text-sky-400/80" /> Bots com avaliação de ameaça
+                <Bot className="h-4 w-4 text-sky-400/80" /> {gameCopy.features[1]}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Swords className="h-4 w-4 text-rose-400/80" /> Taxa & dano de comandante (21)
+                <Swords className="h-4 w-4 text-rose-400/80" /> {gameCopy.features[2]}
               </span>
             </div>
           </div>
@@ -447,8 +512,7 @@ export function HomePage({
               <BookOpen className="h-6 w-6 text-emerald-400" />
               <h3 className="mt-3 text-base font-bold text-slate-100">Gerenciador de Decks</h3>
               <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                Importe listas do Moxfield, Archidekt ou MTGA. Validamos 100 cartas, singleton e
-                identidade de cor automaticamente.
+                {gameCopy.deckCardText}
               </p>
             </div>
             <button
@@ -489,14 +553,14 @@ export function HomePage({
         <section className="rounded-2xl border border-slate-800/80 bg-slate-950/40 p-4 text-xs text-slate-400">
           <p className="font-semibold text-slate-300">Preparado para múltiplos TCGs</p>
           <p className="mt-1">
-            A infraestrutura de sala, protocolo WebSocket, chat e reconexão nasceu modular em{' '}
-            <code className="text-amber-300/90">src/shared/platform/</code> para receber One Piece,
-            Lorcana e Pokémon no futuro sem reescrever o servidor.
+            Magic EDH, One Piece e Disney Lorcana já jogam na mesma infraestrutura de sala,
+            protocolo WebSocket, chat e reconexão — cada jogo carrega só quando você escolhe ele,
+            e os próximos TCGs entram sem reescrever o servidor.
           </p>
         </section>
       </main>
 
-      <FanContentFooter />
+      <FanContentFooter game={selectedGame} />
     </div>
   );
 }

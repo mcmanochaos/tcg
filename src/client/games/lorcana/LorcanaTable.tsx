@@ -77,6 +77,8 @@ interface LorcanaTableProps {
   onSendChat: (text: string) => void;
   onSendReaction: (emoji: string) => void;
   onLeave: () => void;
+  /** Local vs-bot rematch with the same decks; absent in online rooms. */
+  onRematch?: () => void;
 }
 
 const INK_FRAME: Record<LorcanaInk, string> = {
@@ -328,6 +330,7 @@ export function LorcanaTable({
   onSendChat,
   onSendReaction,
   onLeave,
+  onRematch,
 }: LorcanaTableProps) {
   type PendingMode =
     | null
@@ -964,9 +967,9 @@ export function LorcanaTable({
       : opponents[0] ?? null;
 
   return (
-    <div className="mesa-felt flex min-h-screen flex-col">
+    <div className="mesa-felt flex h-dvh flex-col overflow-hidden">
       {/* Slim 1-line header (non-sticky on desktop) */}
-      <header className="relative z-30 flex items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/90 px-3 py-1.5 backdrop-blur">
+      <header className="relative z-30 flex shrink-0 items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/90 px-3 py-1.5 backdrop-blur">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -1081,14 +1084,30 @@ export function LorcanaTable({
 
       {/* Winner Banner */}
       {state.winnerId && (
-        <div className="border-b border-amber-500/40 bg-amber-500/15 px-4 py-2 text-center text-sm font-bold text-amber-200">
-          🏆 Fim de partida! Vencedor: {state.players[state.winnerId]?.name}
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-amber-500/40 bg-amber-500/15 px-4 py-2 text-center text-sm font-bold text-amber-200">
+          <span>🏆 Fim de partida! Vencedor: {state.players[state.winnerId]?.name}</span>
+          {onRematch && (
+            <button
+              type="button"
+              onClick={onRematch}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Jogar de novo
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onLeave}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/50 bg-slate-950/60 px-3.5 py-1.5 text-xs font-semibold text-amber-100 transition hover:bg-slate-900"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Voltar ao início
+          </button>
         </div>
       )}
 
       {/* Optional Turn-1 Mulligan Bar */}
       {!localPlayer.mulliganDone && state.turnNumber <= 2 && !state.winnerId && (
-        <div className="flex flex-wrap items-center justify-center gap-2 border-b border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs text-sky-100">
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs text-sky-100">
           <span>
             Mulligan seletivo opcional ({mulliganSelected.size} selecionada(s) para trocar):
           </span>
@@ -1107,7 +1126,7 @@ export function LorcanaTable({
 
       {/* Pending targeting banner */}
       {pendingMode && (
-        <div className="flex flex-wrap items-center justify-center gap-2 border-b border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-100">
+        <div className="flex shrink-0 flex-wrap items-center justify-center gap-2 border-b border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-100">
           {pendingMode.kind === 'challenge' && <Swords className="h-3.5 w-3.5" />}
           {pendingMode.kind === 'sing' && <Music className="h-3.5 w-3.5" />}
           {pendingMode.kind === 'move' && <MapPin className="h-3.5 w-3.5" />}
@@ -1162,7 +1181,7 @@ export function LorcanaTable({
       )}
 
       {/* Main Boards (2x2 on desktop, opponent tabs on < lg for 3-4 players) */}
-      <main className="mx-auto w-full max-w-[1400px] flex-1 p-2.5 sm:p-3">
+      <main className="mx-auto min-h-0 w-full max-w-[1400px] flex-1 overflow-y-auto p-2.5 sm:p-3">
         {hasMultipleOpponents ? (
           <>
             {/* Mobile / tablet (< lg) opponent switcher + local board always visible */}
@@ -1221,9 +1240,9 @@ export function LorcanaTable({
       </main>
 
       {/* Hand + Contextual Quick Actions */}
-      <div className="border-t border-slate-800/90 bg-slate-950/92 px-3 pt-2 pb-2 backdrop-blur">
-        {selectedInst && selectedDef && (
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-500/40 bg-slate-900/95 px-3 py-1.5 text-xs">
+      <footer className="shrink-0 border-t border-slate-800/90 bg-slate-950/92 px-3 pt-2 pb-2 backdrop-blur">
+        {selectedInst && selectedDef && !state.winnerId && (
+          <div className="mb-2 flex max-h-[26dvh] overflow-y-auto flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-500/40 bg-slate-900/95 px-3 py-1.5 text-xs">
             <div className="flex items-center gap-2">
               <strong className="text-purple-200">{selectedDef.fullName}</strong>
               <span className="text-[10px] text-slate-400">
@@ -1411,11 +1430,11 @@ export function LorcanaTable({
         )}
 
         {/* Hand fan */}
-        <div className="flex items-end overflow-x-auto px-1 pt-1 pb-2">
+        <div className="overflow-x-auto px-1 pt-1 pb-1.5">
           {localPlayer.zones.hand.length === 0 ? (
             <p className="w-full py-6 text-center text-xs text-slate-500">Sua mão está vazia.</p>
           ) : (
-            <div className="flex items-end gap-1.5">
+            <div className="mx-auto flex w-max min-w-full items-end justify-center gap-1.5">
               {localPlayer.zones.hand.map((cid) => {
                 const inst = state.cards[cid];
                 const def = inst ? state.definitions[inst.definitionId] : undefined;
@@ -1425,7 +1444,7 @@ export function LorcanaTable({
                     key={cid}
                     def={def}
                     inst={inst}
-                    size="md"
+                    size="sm"
                     selected={selectedCardId === cid}
                     mulliganMarked={mulliganSelected.has(cid)}
                     onClick={() => handleCardClick(cid)}
@@ -1439,7 +1458,9 @@ export function LorcanaTable({
           )}
         </div>
 
-        {/* Bottom centered action bar (scrollable on mobile) */}
+        {/* Bottom centered action bar (scrollable on mobile); hidden once the
+            game ends so phase/turn buttons don't just answer "já terminou" */}
+        {!state.winnerId && (
         <div className="mt-1 flex items-center justify-center gap-2 overflow-x-auto border-t border-slate-800/70 pt-2">
           {recklessMandatory.length > 0 && (
             <span className="shrink-0 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">
@@ -1478,16 +1499,17 @@ export function LorcanaTable({
             </>
           )}
         </div>
-      </div>
+        )}
+      </footer>
 
       {/* Desktop Hover Preview (position: fixed via portal) */}
       {hoverInfo &&
         !zoomCard &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="pointer-events-none fixed right-4 bottom-32 z-40 hidden xl:block">
+          <div className="pointer-events-none fixed top-14 left-4 z-40 hidden origin-top-left xl:block [@media(max-height:780px)]:scale-[0.72]">
             <div className="mesa-panel rounded-2xl p-2 shadow-2xl">
-              <LorcanaCardTile def={hoverInfo.def} inst={hoverInfo.inst} size="lg" />
+              <LorcanaCardTile def={hoverInfo.def} inst={hoverInfo.inst ? { ...hoverInfo.inst, exerted: false } : undefined} size="lg" />
             </div>
           </div>,
           document.body,
