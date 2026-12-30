@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COMMUNITY_DECKS } from '../../../shared/games/edh/communityDecks.ts';
 import { STARTER_DECKS } from '../../../shared/games/edh/starterDecks.ts';
-import { LORCANA_STARTER_DECKS } from '../../../shared/games/lorcana/starterDecks.ts';
+import { LORCANA_META_DECKS } from '../../../shared/games/lorcana/metaDecks.ts';
 import { OP_META_DECKS } from '../../../shared/games/onepiece/metaDecks.ts';
 import { GUNDAM_META_DECKS } from '../../../shared/games/gundam/metaDecks.ts';
 import {
@@ -52,14 +52,14 @@ describe('deckMeta builtin metadata', () => {
     }
   });
 
-  it('matches Lorcana starter decks', () => {
+  it('matches Lorcana meta decks', () => {
     expect(LORCANA_BUILTIN_DECK_META.map((d) => d.id)).toEqual(
-      LORCANA_STARTER_DECKS.map((d) => d.id),
+      LORCANA_META_DECKS.map((d) => d.id),
     );
     for (const [i, meta] of LORCANA_BUILTIN_DECK_META.entries()) {
-      expect(meta.name).toBe(LORCANA_STARTER_DECKS[i].name);
-      expect(meta.description).toBe(LORCANA_STARTER_DECKS[i].description);
-      expect(meta.isStarter).toBe(true);
+      expect(meta.name).toBe(LORCANA_META_DECKS[i].name);
+      expect(meta.description).toBe(LORCANA_META_DECKS[i].description);
+      expect(meta.isStarter).toBe(false);
     }
   });
 });

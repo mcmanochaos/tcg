@@ -1,0 +1,3116 @@
+{
+ "Akood et Emuti": {
+  "name": "Akood et Emuti",
+  "version": null,
+  "ink": "Amber",
+  "inkwell": false,
+  "cost": 3,
+  "type": [
+   "Action",
+   "Song"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "(A character with cost 3 or more can {E} to sing this song for free.)\nYou pay 2 {I} less for the next character you play this turn. Draw a card.",
+  "collector_number": "29",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "29",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Aladdin & Genie - Mischievous Pals": {
+  "name": "Aladdin & Genie",
+  "version": "Mischievous Pals",
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 5,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Team",
+   "Hero"
+  ],
+  "strength": 3,
+  "willpower": 3,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [
+   "Shift"
+  ],
+  "text": "Shift 3 {I} (You may pay 3 {I} to play this on top of one of your characters named Aladdin or Genie.)\nSLEIGHT OF HAND When you play this character, you may put any number of cards from your hand on the bottom of your deck in any order. If you do, draw that number of cards plus 1.",
+  "collector_number": "59",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_57c6817823c14dda8eccbca4b555d858",
+   "code": "13",
+   "name": "Attack of the Vine!"
+  },
+  "printings": [
+   {
+    "set": "13",
+    "collectorNumber": "59",
+    "rarity": "Super_rare",
+    "core": "legal"
+   },
+   {
+    "set": "13",
+    "collectorNumber": "232",
+    "rarity": "Enchanted",
+    "core": "legal"
+   }
+  ]
+ },
+ "Aladdin - Doing His Part": {
+  "name": "Aladdin",
+  "version": "Doing His Part",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Hero"
+  ],
+  "strength": 3,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "CLEAR IT OUT When you play this character, you may pay 1 {I} to banish chosen item.",
+  "collector_number": "85",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_57c6817823c14dda8eccbca4b555d858",
+   "code": "13",
+   "name": "Attack of the Vine!"
+  },
+  "printings": [
+   {
+    "set": "13",
+    "collectorNumber": "85",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Angel - Experiment 624": {
+  "name": "Angel",
+  "version": "Experiment 624",
+  "ink": "Steel",
+  "inkwell": true,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally",
+   "Alien"
+  ],
+  "strength": 3,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "UNTOUCHABLE While you have no cards in your hand, this character gains Resist +2. (Damage dealt to them is reduced by 2.)\nGOOD AIM Once during your turn, you may choose and discard a card to deal 2 damage to chosen character.",
+  "collector_number": "191",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "191",
+    "rarity": "Legendary",
+    "core": "legal"
+   },
+   {
+    "set": "11",
+    "collectorNumber": "238",
+    "rarity": "Enchanted",
+    "core": "legal"
+   }
+  ]
+ },
+ "Angel - Siren Singer": {
+  "name": "Angel",
+  "version": "Siren Singer",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally",
+   "Alien"
+  ],
+  "strength": 2,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Singer"
+  ],
+  "text": "UNDERDOG If this is your first turn and you're not the first player, you pay 1 {I} less to play this character.\nSinger 3 (This character counts as cost 3 to sing songs.)",
+  "collector_number": "25",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "25",
+    "rarity": "Uncommon",
+    "core": "legal"
+   },
+   {
+    "set": "D23",
+    "collectorNumber": "10",
+    "rarity": "Promo",
+    "core": "legal"
+   }
+  ]
+ },
+ "Angela - Night Warrior": {
+  "name": "Angela",
+  "version": "Night Warrior",
+  "ink": "Steel",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Ally",
+   "Gargoyle"
+  ],
+  "strength": 2,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "SHADOW POWER When you play this character, you may give chosen character Challenger +2 and Resist +2 until the start of your next turn. (They get +2 {S} while challenging. Damage dealt to them is reduced by 2.)\nETERNAL NIGHT Your Gargoyle characters lose the Stone by Day ability.",
+  "collector_number": "187",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "187",
+    "rarity": "Super_rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Aurora - Delightful Musician": {
+  "name": "Aurora",
+  "version": "Delightful Musician",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Hero",
+   "Princess"
+  ],
+  "strength": 2,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "MELODIC REFRAIN When you play this character, return a song card you played this turn with cost 3 or less from your discard to your hand.\nJOYOUS RECEPTION At the end of your turn, if you played a song this turn, gain 1 lore.",
+  "collector_number": "19",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "19",
+    "rarity": "Legendary",
+    "core": "legal"
+   },
+   {
+    "set": "14",
+    "collectorNumber": "223",
+    "rarity": "Enchanted",
+    "core": "legal"
+   }
+  ]
+ },
+ "Besties, Assemble!": {
+  "name": "Besties, Assemble!",
+  "version": null,
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 1,
+  "type": [
+   "Action"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "Look at the top 4 cards of your deck. You may reveal a character card and put it into your hand. Put the rest on the bottom of your deck in any order.",
+  "collector_number": "34",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_57c6817823c14dda8eccbca4b555d858",
+   "code": "13",
+   "name": "Attack of the Vine!"
+  },
+  "printings": [
+   {
+    "set": "13",
+    "collectorNumber": "34",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Bobby Zimuruski - Spray Cheese Kid": {
+  "name": "Bobby Zimuruski",
+  "version": "Spray Cheese Kid",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 1,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally"
+  ],
+  "strength": 1,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "SO CHEESY When you play this character, you may draw a card, then choose and discard a card.",
+  "collector_number": "78",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_42a2e9232c43494dab2c72945ea6879e",
+   "code": "9",
+   "name": "Fabled"
+  },
+  "printings": [
+   {
+    "set": "9",
+    "collectorNumber": "78",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Cheshire Cat - Inexplicable": {
+  "name": "Cheshire Cat",
+  "version": "Inexplicable",
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Whisper"
+  ],
+  "strength": 3,
+  "willpower": 4,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "Boost 2 {I} (Once during your turn, you may pay 2 {I} to put the top card of your deck facedown under this character.)\nIT'S LOADS OF FUN Whenever you put a card under this character, you may move up to 2 damage counters from chosen character to chosen opposing character.",
+  "collector_number": "60",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "60",
+    "rarity": "Super_rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Circle of Life": {
+  "name": "Circle of Life",
+  "version": null,
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 8,
+  "type": [
+   "Action",
+   "Song"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [
+   "Sing Together"
+  ],
+  "text": "Sing Together 8 (Any number of your or your teammates’ characters with total cost 8 or more may {E} to sing this song for free.) Play a character from your discard for free.",
+  "collector_number": "26",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_42a2e9232c43494dab2c72945ea6879e",
+   "code": "9",
+   "name": "Fabled"
+  },
+  "printings": [
+   {
+    "set": "9",
+    "collectorNumber": "225",
+    "rarity": "Enchanted",
+    "core": "legal"
+   },
+   {
+    "set": "9",
+    "collectorNumber": "26",
+    "rarity": "Legendary",
+    "core": "legal"
+   }
+  ]
+ },
+ "Daisy Duck - Ghost Finder": {
+  "name": "Daisy Duck",
+  "version": "Ghost Finder",
+  "ink": "Sapphire",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Hero",
+   "Detective"
+  ],
+  "strength": 2,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Support"
+  ],
+  "text": "Support (Whenever this character quests, you may add their {S} to another chosen character's {S} this turn.)",
+  "collector_number": "141",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "217",
+    "rarity": "Epic",
+    "core": "legal"
+   },
+   {
+    "set": "10",
+    "collectorNumber": "141",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Dale - Ready for His Shot": {
+  "name": "Dale",
+  "version": "Ready for His Shot",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Hero"
+  ],
+  "strength": 0,
+  "willpower": 4,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [],
+  "text": "SPIKE SUIT During challenges, your characters deal damage with their {W} instead of their {S}.",
+  "collector_number": "22",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_bd17976749ec48359e1957f2bed51e83",
+   "code": "12",
+   "name": "Wilds Unknown"
+  },
+  "printings": [
+   {
+    "set": "12",
+    "collectorNumber": "22",
+    "rarity": "Legendary",
+    "core": "legal"
+   }
+  ]
+ },
+ "Darkwing Duck - Drake Mallard": {
+  "name": "Darkwing Duck",
+  "version": "Drake Mallard",
+  "ink": "Sapphire",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Super",
+   "Hero",
+   "Detective"
+  ],
+  "strength": 4,
+  "willpower": 1,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Ward"
+  ],
+  "text": "Ward (Opponents can't choose this character except to challenge.)",
+  "collector_number": "145",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "145",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Demona - Imperious Spellcaster": {
+  "name": "Demona",
+  "version": "Imperious Spellcaster",
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Villain",
+   "Gargoyle",
+   "Sorcerer"
+  ],
+  "strength": 4,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "IMPETUS IMPROVISUS Choose and discard a card - Chosen Gargoyle character gains Rush and Evasive until the start of your next turn. (They can challenge the turn they're played. Only characters with Evasive can challenge them.)\r\nSTONE BY DAY If you have 3 or more cards in your hand, this character can't ready.",
+  "collector_number": "56",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "56",
+    "rarity": "Super_rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Demona - Scourge of the Wyvern Clan": {
+  "name": "Demona",
+  "version": "Scourge of the Wyvern Clan",
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 6,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Villain",
+   "Gargoyle",
+   "Sorcerer"
+  ],
+  "strength": 5,
+  "willpower": 6,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [],
+  "text": "AD SAXUM COMMUTATE When you play this character, exert all opposing characters. Then, each player with fewer than 3 cards in their hand draws until they have 3.\nSTONE BY DAY If you have 3 or more cards in your hand, this character can't ready.",
+  "collector_number": "55",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "227",
+    "rarity": "Enchanted",
+    "core": "legal"
+   },
+   {
+    "set": "10",
+    "collectorNumber": "55",
+    "rarity": "Legendary",
+    "core": "legal"
+   }
+  ]
+ },
+ "Don Karnage - Debonair Pirate": {
+  "name": "Don Karnage",
+  "version": "Debonair Pirate",
+  "ink": "Emerald",
+  "inkwell": false,
+  "cost": 6,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Villain",
+   "Prince",
+   "Pirate"
+  ],
+  "strength": 3,
+  "willpower": 6,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [
+   "Shift"
+  ],
+  "text": "Shift 4 {I} (You may pay 4 {I} to play this on top of one of your characters named Don Karnage.)\nLASTING IMPRESSION When you play this character, deal 1 damage to each opposing character. This damage can't be reduced by Resist.\nSO SUAVE While this character is exerted, each opposing damaged character gets -1 {L}.",
+  "collector_number": "88",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "88",
+    "rarity": "Super_rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Don Karnage - Khan's Courier": {
+  "name": "Don Karnage",
+  "version": "Khan's Courier",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 1,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Villain",
+   "Prince",
+   "Pirate"
+  ],
+  "strength": 2,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": null,
+  "text": null,
+  "collector_number": "70",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "70",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Eilonwy - Princess of Llyr": {
+  "name": "Eilonwy",
+  "version": "Princess of Llyr",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 1,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally",
+   "Princess"
+  ],
+  "strength": 2,
+  "willpower": 1,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Support"
+  ],
+  "text": "Support (Whenever this character quests, you may add their {S} to another chosen character's {S} this turn.)",
+  "collector_number": "7",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "7",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Elinor - Renowned Diplomat": {
+  "name": "Elinor",
+  "version": "Renowned Diplomat",
+  "ink": "Emerald",
+  "inkwell": false,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Mentor",
+   "Queen"
+  ],
+  "strength": 3,
+  "willpower": 4,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "COORDINATED EFFORTS At the end of your turn, if you have 3 or more exerted characters in play, deal 1 damage to chosen opposing character, gain 1 lore, and draw a card.",
+  "collector_number": "86",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_bd17976749ec48359e1957f2bed51e83",
+   "code": "12",
+   "name": "Wilds Unknown"
+  },
+  "printings": [
+   {
+    "set": "12",
+    "collectorNumber": "86",
+    "rarity": "Super_rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Elisa Maza - Hardworking Detective": {
+  "name": "Elisa Maza",
+  "version": "Hardworking Detective",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero",
+   "Detective"
+  ],
+  "strength": 3,
+  "willpower": 4,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "FOLLOW THE TRAIL When you play this character, if you have another Detective character in play, chosen opponent reveals their hand and discards a non-character card of your choice.",
+  "collector_number": "16",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "16",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Elsa - Exploring the Unknown": {
+  "name": "Elsa",
+  "version": "Exploring the Unknown",
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Hero",
+   "Queen",
+   "Sorcerer"
+  ],
+  "strength": 1,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "CLOSER LOOK When you play this character, you may draw a card.",
+  "collector_number": "45",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "208",
+    "rarity": "Epic",
+    "core": "legal"
+   },
+   {
+    "set": "10",
+    "collectorNumber": "45",
+    "rarity": "Common",
+    "core": "legal"
+   },
+   {
+    "set": "P3",
+    "collectorNumber": "22",
+    "rarity": "Promo",
+    "core": "legal"
+   }
+  ]
+ },
+ "Everyone Knows Juanita": {
+  "name": "Everyone Knows Juanita",
+  "version": null,
+  "ink": "Amethyst",
+  "inkwell": false,
+  "cost": 5,
+  "type": [
+   "Action",
+   "Song"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "(A character with cost 5 or more can {E} to sing this song for free.)\nDraw 2 cards. If you have 10 or more cards in your discard, draw 3 cards instead.",
+  "collector_number": "60",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "60",
+    "rarity": "Common",
+    "core": "legal"
+   },
+   {
+    "set": "RPH",
+    "collectorNumber": "1",
+    "rarity": "Promo",
+    "core": "legal"
+   }
+  ]
+ },
+ "Fangmeyer - Icy Officer": {
+  "name": "Fangmeyer",
+  "version": "Icy Officer",
+  "ink": "Amber",
+  "inkwell": false,
+  "cost": 5,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally",
+   "Detective"
+  ],
+  "strength": 4,
+  "willpower": 4,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [],
+  "text": "REQUEST REINFORCEMENTS When you play this character, you may return a Detective character card from your discard to your hand.",
+  "collector_number": "10",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "10",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Flash - Efficient Clerk": {
+  "name": "Flash",
+  "version": "Efficient Clerk",
+  "ink": "Steel",
+  "inkwell": false,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally"
+  ],
+  "strength": 3,
+  "willpower": 2,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [
+   "Resist"
+  ],
+  "text": "Resist +1 (Damage dealt to this character is reduced by 1.)\nTAKE . . . YOUR . . . TIME All characters lose Rush and can't gain Rush.",
+  "collector_number": "171",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "222",
+    "rarity": "Epic",
+    "core": "legal"
+   },
+   {
+    "set": "14",
+    "collectorNumber": "171",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Francine - Eyeing the Evidence": {
+  "name": "Francine",
+  "version": "Eyeing the Evidence",
+  "ink": "Steel",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally",
+   "Detective"
+  ],
+  "strength": 4,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Resist"
+  ],
+  "text": "Resist +1 (Damage dealt to this character is reduced by 1.)",
+  "collector_number": "176",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "176",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Gaetan Moliere - Clever Burrower": {
+  "name": "Gaetan Moliere",
+  "version": "Clever Burrower",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally"
+  ],
+  "strength": 2,
+  "willpower": 5,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Evasive"
+  ],
+  "text": "Evasive (Only characters with Evasive can challenge this character.)\nUNEARTH Whenever this character quests, you may draw 2 cards, then choose and discard 2 cards.",
+  "collector_number": "80",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_bd17976749ec48359e1957f2bed51e83",
+   "code": "12",
+   "name": "Wilds Unknown"
+  },
+  "printings": [
+   {
+    "set": "12",
+    "collectorNumber": "80",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Gaston - Superior Archer": {
+  "name": "Gaston",
+  "version": "Superior Archer",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 5,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Villain"
+  ],
+  "strength": 3,
+  "willpower": 4,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "WATCH THIS! When you play this character, you may banish chosen character with 5 {S} or more.",
+  "collector_number": "15",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_57c6817823c14dda8eccbca4b555d858",
+   "code": "13",
+   "name": "Attack of the Vine!"
+  },
+  "printings": [
+   {
+    "set": "13",
+    "collectorNumber": "15",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Goliath - Transformed Warrior": {
+  "name": "Goliath",
+  "version": "Transformed Warrior",
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Hero",
+   "Gargoyle"
+  ],
+  "strength": 5,
+  "willpower": 5,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "WHEN NIGHT FALLS Once during your turn, you may choose and discard a card. If you do, move up to 2 damage from this character to chosen opposing character.\nSTONE BY DAY If you have 3 or more cards in your hand, this character can't ready.",
+  "collector_number": "53",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "53",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Grandmother Willow - Ancient Advisor": {
+  "name": "Grandmother Willow",
+  "version": "Ancient Advisor",
+  "ink": "Amber",
+  "inkwell": false,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Mentor"
+  ],
+  "strength": 1,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "SMOOTH THE WAY Once during your turn, you pay 1 {I} less for the next character you play this turn.",
+  "collector_number": "13",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "13",
+    "rarity": "Uncommon",
+    "core": "legal"
+   },
+   {
+    "set": "11",
+    "collectorNumber": "206",
+    "rarity": "Epic",
+    "core": "legal"
+   }
+  ]
+ },
+ "Hades - Looking for a Deal": {
+  "name": "Hades",
+  "version": "Looking for a Deal",
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 5,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Villain",
+   "Deity"
+  ],
+  "strength": 3,
+  "willpower": 4,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "WHAT D'YA SAY? When you play this character, you may choose an opposing character. If you do, draw 2 cards unless that character’s player puts that card on the bottom of their deck.",
+  "collector_number": "56",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "56",
+    "rarity": "Legendary",
+    "core": "legal"
+   },
+   {
+    "set": "10",
+    "collectorNumber": "242",
+    "rarity": "Iconic",
+    "core": "legal"
+   }
+  ]
+ },
+ "Hamm - Piggy Bank": {
+  "name": "Hamm",
+  "version": "Piggy Bank",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally",
+   "Toy"
+  ],
+  "strength": 2,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "LOOSE CHANGE {E} — You pay 1 {I} less for the next character you play this turn.",
+  "collector_number": "11",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_bd17976749ec48359e1957f2bed51e83",
+   "code": "12",
+   "name": "Wilds Unknown"
+  },
+  "printings": [
+   {
+    "set": "12",
+    "collectorNumber": "11",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Higgins - Undercover Officer": {
+  "name": "Higgins",
+  "version": "Undercover Officer",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 1,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Ally",
+   "Detective"
+  ],
+  "strength": 2,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": null,
+  "collector_number": "5",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "5",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Isis Vanderchill - Ice Queen of St. Canard": {
+  "name": "Isis Vanderchill",
+  "version": "Ice Queen of St. Canard",
+  "ink": "Amethyst",
+  "inkwell": false,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Super",
+   "Villain"
+  ],
+  "strength": 4,
+  "willpower": 4,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "CHILL OUT When you play this character, exert chosen opposing character.",
+  "collector_number": "38",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "38",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Judy Hopps - Always Vigilant": {
+  "name": "Judy Hopps",
+  "version": "Always Vigilant",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Hero",
+   "Detective"
+  ],
+  "strength": 4,
+  "willpower": 4,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Shift"
+  ],
+  "text": "Shift 2 {I} (You may pay 2 {I} to play this on top of one of your characters named Judy Hopps.)\nGOT YOU NOW When you play this character, if you played another character this turn, you may banish chosen character with 5 {S} or more.",
+  "collector_number": "24",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "206",
+    "rarity": "Epic",
+    "core": "legal"
+   },
+   {
+    "set": "14",
+    "collectorNumber": "24",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Judy Hopps - Day Camp Instructor": {
+  "name": "Judy Hopps",
+  "version": "Day Camp Instructor",
+  "ink": "Sapphire",
+  "inkwell": false,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero",
+   "Detective"
+  ],
+  "strength": 2,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Support"
+  ],
+  "text": "Support (Whenever this character quests, you may add their {S} to another chosen character's {S} this turn.)\nLEND A PAW When you play this character, if you played another character this turn, you may put the top card of your deck into your inkwell facedown and exerted.",
+  "collector_number": "154",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "PD1",
+    "collectorNumber": "13",
+    "rarity": "Promo",
+    "core": "legal"
+   },
+   {
+    "set": "14",
+    "collectorNumber": "154",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Judy Hopps - Helpful Officer": {
+  "name": "Judy Hopps",
+  "version": "Helpful Officer",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 1,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero",
+   "Detective"
+  ],
+  "strength": 2,
+  "willpower": 1,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "TO THE RESCUE When you play this character, remove up to 2 damage from chosen character.",
+  "collector_number": "9",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "9",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Judy Hopps - Lead Detective": {
+  "name": "Judy Hopps",
+  "version": "Lead Detective",
+  "ink": "Sapphire",
+  "inkwell": true,
+  "cost": 6,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Floodborn",
+   "Hero",
+   "Detective"
+  ],
+  "strength": 6,
+  "willpower": 4,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [
+   "Shift"
+  ],
+  "text": "Shift 4 {I} (You may pay 4 {I} to play this on top of one of your characters named Judy Hopps.)\nLATERAL THINKING During your turn, your Detective characters gain Alert and Resist +2. (They can challenge as if they had Evasive. Damage dealt to them is reduced by 2.)",
+  "collector_number": "150",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "150",
+    "rarity": "Rare",
+    "core": "legal"
+   },
+   {
+    "set": "10",
+    "collectorNumber": "235",
+    "rarity": "Enchanted",
+    "core": "legal"
+   }
+  ]
+ },
+ "Judy Hopps - On the Case": {
+  "name": "Judy Hopps",
+  "version": "On the Case",
+  "ink": "Sapphire",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero",
+   "Detective"
+  ],
+  "strength": 4,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "HIDDEN CLUES When you play this character, if you have another Detective character in play, you may put chosen item into its player's inkwell facedown and exerted.",
+  "collector_number": "137",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "137",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Judy Hopps - Uncovering Clues": {
+  "name": "Judy Hopps",
+  "version": "Uncovering Clues",
+  "ink": "Sapphire",
+  "inkwell": true,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero",
+   "Detective"
+  ],
+  "strength": 3,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "THOROUGH INVESTIGATION When you play this character and whenever she quests, look at the top 3 cards of your deck. You may reveal a Detective character card and put it into your hand. Put the rest on the bottom of your deck in any order.",
+  "collector_number": "156",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "156",
+    "rarity": "Super_rare",
+    "core": "legal"
+   },
+   {
+    "set": "D23",
+    "collectorNumber": "14",
+    "rarity": "Promo",
+    "core": "legal"
+   }
+  ]
+ },
+ "Junior Woodchuck Guidebook": {
+  "name": "Junior Woodchuck Guidebook",
+  "version": null,
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Item"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "THE BOOK KNOWS EVERYTHING {E}, 1 {I}, Banish this item — Draw 2 cards.",
+  "collector_number": "66",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "66",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Lenny - Toy Binoculars": {
+  "name": "Lenny",
+  "version": "Toy Binoculars",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally",
+   "Toy"
+  ],
+  "strength": 0,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "TAKE A GOOD LOOK When you play this character, chosen opponent reveals their hand and discards an action card of your choice.\nCOMIN' UP FAST Once during your turn, whenever you play an action, you may ready this character.",
+  "collector_number": "79",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_bd17976749ec48359e1957f2bed51e83",
+   "code": "12",
+   "name": "Wilds Unknown"
+  },
+  "printings": [
+   {
+    "set": "P3",
+    "collectorNumber": "49",
+    "rarity": "Promo",
+    "core": "not_legal"
+   },
+   {
+    "set": "12",
+    "collectorNumber": "79",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Lionheart - Incumbent Mayor": {
+  "name": "Lionheart",
+  "version": "Incumbent Mayor",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 6,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn"
+  ],
+  "strength": 4,
+  "willpower": 7,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [
+   "Bodyguard"
+  ],
+  "text": "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nAPPROVAL RATING When you play this character, up to 2 chosen characters get +1 {L} this turn.",
+  "collector_number": "18",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "18",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Luisa Madrigal - Pushing Through": {
+  "name": "Luisa Madrigal",
+  "version": "Pushing Through",
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 1,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally",
+   "Madrigal"
+  ],
+  "strength": 0,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Challenger"
+  ],
+  "text": "Challenger +2 (While challenging, this character gets +2 {S}.)",
+  "collector_number": "62",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_bd17976749ec48359e1957f2bed51e83",
+   "code": "12",
+   "name": "Wilds Unknown"
+  },
+  "printings": [
+   {
+    "set": "12",
+    "collectorNumber": "62",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Malicious, Mean, and Scary": {
+  "name": "Malicious, Mean, and Scary",
+  "version": null,
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Action",
+   "Song"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "(A character with cost 3 or more can {E} to sing this song for free.)\nPut 1 damage counter on each opposing character.",
+  "collector_number": "97",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "231",
+    "rarity": "Enchanted",
+    "core": "legal"
+   },
+   {
+    "set": "10",
+    "collectorNumber": "97",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Max Goof - Chart Topper": {
+  "name": "Max Goof",
+  "version": "Chart Topper",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 6,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Floodborn",
+   "Hero"
+  ],
+  "strength": 4,
+  "willpower": 5,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [
+   "Shift"
+  ],
+  "text": "Shift 4 {I} (You may pay 4 {I} to play this on top of one of your characters named Max Goof.)\nNUMBER ONE HIT Whenever this character quests, you may play a song card with cost 4 or less from your discard for free, then put it on the bottom of your deck instead of into your discard.",
+  "collector_number": "77",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_42a2e9232c43494dab2c72945ea6879e",
+   "code": "9",
+   "name": "Fabled"
+  },
+  "printings": [
+   {
+    "set": "9",
+    "collectorNumber": "230",
+    "rarity": "Enchanted",
+    "core": "legal"
+   },
+   {
+    "set": "9",
+    "collectorNumber": "77",
+    "rarity": "Legendary",
+    "core": "legal"
+   }
+  ]
+ },
+ "Max Goof - Karaoke Star": {
+  "name": "Max Goof",
+  "version": "Karaoke Star",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Hero"
+  ],
+  "strength": 1,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "SWEET REMIX When you play this character, you may choose and discard a song card. If you do, draw 2 cards.\nBRAND-NEW PLAYLIST While you have 5 or more song cards in your discard, this character gets +3 {L}.",
+  "collector_number": "89",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "89",
+    "rarity": "Legendary",
+    "core": "legal"
+   },
+   {
+    "set": "14",
+    "collectorNumber": "229",
+    "rarity": "Enchanted",
+    "core": "legal"
+   }
+  ]
+ },
+ "Max Goof - Rebellious Teen": {
+  "name": "Max Goof",
+  "version": "Rebellious Teen",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero"
+  ],
+  "strength": 2,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "PERSONAL SOUNDTRACK When you play this character, you may pay 1 {I} to return a song card with cost 3 or less from your discard to your hand.",
+  "collector_number": "75",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_42a2e9232c43494dab2c72945ea6879e",
+   "code": "9",
+   "name": "Fabled"
+  },
+  "printings": [
+   {
+    "set": "9",
+    "collectorNumber": "75",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Meilin Lee - Losing Control": {
+  "name": "Meilin Lee",
+  "version": "Losing Control",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero",
+   "Red Panda"
+  ],
+  "strength": 2,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "RED PANDA POWER When you play this character, look at the top 4 cards of your deck. You may reveal a Red Panda character card or a song card and put it into your hand. Put the rest on the bottom of your deck in any order.",
+  "collector_number": "16",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_57c6817823c14dda8eccbca4b555d858",
+   "code": "13",
+   "name": "Attack of the Vine!"
+  },
+  "printings": [
+   {
+    "set": "13",
+    "collectorNumber": "16",
+    "rarity": "Rare",
+    "core": "legal"
+   },
+   {
+    "set": "13",
+    "collectorNumber": "210",
+    "rarity": "Epic",
+    "core": "legal"
+   }
+  ]
+ },
+ "Merlin's Shop and Smithy - Magical Market": {
+  "name": "Merlin's Shop and Smithy",
+  "version": "Magical Market",
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Location"
+  ],
+  "classifications": [
+   "Hyperia City"
+  ],
+  "strength": null,
+  "willpower": 6,
+  "lore": 0,
+  "move_cost": 2,
+  "keywords": [],
+  "text": "OPEN FOR BUSINESS Once during your turn, whenever a character moves here, draw a card and gain 1 lore.",
+  "collector_number": "68",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "68",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Mickey Mouse - Expedition Leader": {
+  "name": "Mickey Mouse",
+  "version": "Expedition Leader",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Hero"
+  ],
+  "strength": 2,
+  "willpower": 3,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [],
+  "text": "LONG JOURNEY This character may enter play exerted.\nSECRET PATH While this character is exerted, whenever one of your other characters quests, chosen opposing character gets -2 {S} until the start of your next turn.",
+  "collector_number": "26",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_bd17976749ec48359e1957f2bed51e83",
+   "code": "12",
+   "name": "Wilds Unknown"
+  },
+  "printings": [
+   {
+    "set": "12",
+    "collectorNumber": "26",
+    "rarity": "Super_rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Milo Thatch - Getting His Hands Dirty": {
+  "name": "Milo Thatch",
+  "version": "Getting His Hands Dirty",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 7,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Hero"
+  ],
+  "strength": 5,
+  "willpower": 5,
+  "lore": 3,
+  "move_cost": null,
+  "keywords": [
+   "Ward"
+  ],
+  "text": "Ward\nSCHOLAR'S GAMBIT When you play this character, you may choose and discard a card to return chosen character to their player's hand.\nPRACTICAL KNOWLEDGE At the end of your turn, if 2 or more cards were put into your discard this turn, draw a card.",
+  "collector_number": "82",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_bd17976749ec48359e1957f2bed51e83",
+   "code": "12",
+   "name": "Wilds Unknown"
+  },
+  "printings": [
+   {
+    "set": "12",
+    "collectorNumber": "230",
+    "rarity": "Enchanted",
+    "core": "legal"
+   },
+   {
+    "set": "12",
+    "collectorNumber": "82",
+    "rarity": "Super_rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Mowgli - Man Cub": {
+  "name": "Mowgli",
+  "version": "Man Cub",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero"
+  ],
+  "strength": 1,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "HAVE A BETTER LOOK When you play this character, chosen opponent reveals their hand and discards a non-character card of their choice.",
+  "collector_number": "19",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "10",
+    "collectorNumber": "19",
+    "rarity": "Super_rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Mushu - Stealthy Dragon": {
+  "name": "Mushu",
+  "version": "Stealthy Dragon",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally",
+   "Dragon"
+  ],
+  "strength": 3,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Evasive"
+  ],
+  "text": "Evasive (Only characters with Evasive can challenge this character.)\nTIP THE SCALES Whenever this character quests, if an opponent has more cards in their hand than you, you may draw a card.",
+  "collector_number": "97",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_57c6817823c14dda8eccbca4b555d858",
+   "code": "13",
+   "name": "Attack of the Vine!"
+  },
+  "printings": [
+   {
+    "set": "13",
+    "collectorNumber": "97",
+    "rarity": "Legendary",
+    "core": "legal"
+   },
+   {
+    "set": "D23",
+    "collectorNumber": "12",
+    "rarity": "Promo",
+    "core": "legal"
+   }
+  ]
+ },
+ "Nick Wilde - Providing Backup": {
+  "name": "Nick Wilde",
+  "version": "Providing Backup",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally",
+   "Detective"
+  ],
+  "strength": 3,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "I'VE GOT THIS While you have another Detective character in play, this character gains Support. (Whenever they quest, you may add their {S} to another chosen character's {S} this turn.)",
+  "collector_number": "25",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "RPH",
+    "collectorNumber": "5",
+    "rarity": "Promo",
+    "core": "legal"
+   },
+   {
+    "set": "14",
+    "collectorNumber": "25",
+    "rarity": "Uncommon",
+    "core": "legal"
+   },
+   {
+    "set": "14",
+    "collectorNumber": "205",
+    "rarity": "Epic",
+    "core": "legal"
+   }
+  ]
+ },
+ "Nick Wilde - Toy Drive Officer": {
+  "name": "Nick Wilde",
+  "version": "Toy Drive Officer",
+  "ink": "Amber",
+  "inkwell": false,
+  "cost": 4,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Ally",
+   "Detective"
+  ],
+  "strength": 2,
+  "willpower": 4,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Support"
+  ],
+  "text": "Support (Whenever this character quests, you may add their {S} to another chosen character's {S} this turn.)\nCOMMUNITY OUTREACH At the end of your turn, if you played 2 or more characters this turn, draw a card.",
+  "collector_number": "14",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "14",
+    "rarity": "Super_rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Paradise Falls - Exotic Destination": {
+  "name": "Paradise Falls",
+  "version": "Exotic Destination",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 4,
+  "type": [
+   "Location"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": 7,
+  "lore": 1,
+  "move_cost": 2,
+  "keywords": [],
+  "text": "QUITE A SIGHT While you have a character here, this location gets +3 {L}.",
+  "collector_number": "108",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_57c6817823c14dda8eccbca4b555d858",
+   "code": "13",
+   "name": "Attack of the Vine!"
+  },
+  "printings": [
+   {
+    "set": "13",
+    "collectorNumber": "108",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Pegasus - Gift for Hercules": {
+  "name": "Pegasus",
+  "version": "Gift for Hercules",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 1,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally"
+  ],
+  "strength": 1,
+  "willpower": 1,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Evasive"
+  ],
+  "text": "Evasive (Only characters with Evasive can challenge this character.)",
+  "collector_number": "84",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_42a2e9232c43494dab2c72945ea6879e",
+   "code": "9",
+   "name": "Fabled"
+  },
+  "printings": [
+   {
+    "set": "9",
+    "collectorNumber": "212",
+    "rarity": "Epic",
+    "core": "legal"
+   },
+   {
+    "set": "9",
+    "collectorNumber": "84",
+    "rarity": "Common",
+    "core": "legal"
+   },
+   {
+    "set": "C2",
+    "collectorNumber": "1",
+    "rarity": "Promo",
+    "core": "legal"
+   },
+   {
+    "set": "C2",
+    "collectorNumber": "5",
+    "rarity": "Promo",
+    "core": "legal"
+   },
+   {
+    "set": "4",
+    "collectorNumber": "84",
+    "rarity": "Common",
+    "core": "not_legal"
+   }
+  ]
+ },
+ "Prince Phillip - Vanquisher of Foes": {
+  "name": "Prince Phillip",
+  "version": "Vanquisher of Foes",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 9,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Floodborn",
+   "Hero",
+   "Prince"
+  ],
+  "strength": 6,
+  "willpower": 6,
+  "lore": 3,
+  "move_cost": null,
+  "keywords": [
+   "Evasive",
+   "Shift"
+  ],
+  "text": "Shift 6 {I} (You may pay 6 {I} to play this on top of one of your characters named Prince Phillip.)\nEvasive (Only characters with Evasive can challenge this character.)\nSWIFT AND SURE When you play this character, banish all opposing damaged characters.",
+  "collector_number": "73",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_42a2e9232c43494dab2c72945ea6879e",
+   "code": "9",
+   "name": "Fabled"
+  },
+  "printings": [
+   {
+    "set": "9",
+    "collectorNumber": "73",
+    "rarity": "Super_rare",
+    "core": "legal"
+   },
+   {
+    "set": "4",
+    "collectorNumber": "87",
+    "rarity": "Super_rare",
+    "core": "not_legal"
+   }
+  ]
+ },
+ "Rafiki - Mystical Fighter": {
+  "name": "Rafiki",
+  "version": "Mystical Fighter",
+  "ink": "Amethyst",
+  "inkwell": true,
+  "cost": 1,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Dreamborn",
+   "Mentor",
+   "Sorcerer"
+  ],
+  "strength": 0,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Challenger"
+  ],
+  "text": "Challenger +3 (While challenging, this character gets +3 {S}.)\nANCIENT SKILLS Whenever he challenges a Hyena character, this character takes no damage from the challenge.",
+  "collector_number": "36",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_42a2e9232c43494dab2c72945ea6879e",
+   "code": "9",
+   "name": "Fabled"
+  },
+  "printings": [
+   {
+    "set": "9",
+    "collectorNumber": "36",
+    "rarity": "Rare",
+    "core": "legal"
+   },
+   {
+    "set": "3",
+    "collectorNumber": "54",
+    "rarity": "Rare",
+    "core": "not_legal"
+   }
+  ]
+ },
+ "Retro Evolution Device": {
+  "name": "Retro Evolution Device",
+  "version": null,
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Item"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "TURN INTO DINOSAUR {E}, 1 {I}, Banish chosen character of yours — Play a character with cost up to 2 more than the banished character for free.",
+  "collector_number": "100",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "100",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Strength of a Raging Fire": {
+  "name": "Strength of a Raging Fire",
+  "version": null,
+  "ink": "Steel",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Action",
+   "Song"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "(A character with cost 3 or more can {E} to sing this song for free.)\nDeal damage to chosen character equal to the number of characters you have in play.",
+  "collector_number": "201",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_42a2e9232c43494dab2c72945ea6879e",
+   "code": "9",
+   "name": "Fabled"
+  },
+  "printings": [
+   {
+    "set": "2",
+    "collectorNumber": "201",
+    "rarity": "Rare",
+    "core": "not_legal"
+   },
+   {
+    "set": "P3",
+    "collectorNumber": "8",
+    "rarity": "Promo",
+    "core": "legal"
+   },
+   {
+    "set": "9",
+    "collectorNumber": "201",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Strike A Good Match": {
+  "name": "Strike A Good Match",
+  "version": null,
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Action",
+   "Song"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "(A character with cost 2 or more can {E} to sing this song for free.)\nDraw 2 cards, then choose and discard a card.",
+  "collector_number": "94",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "94",
+    "rarity": "Common",
+    "core": "legal"
+   },
+   {
+    "set": "3",
+    "collectorNumber": "96",
+    "rarity": "Common",
+    "core": "not_legal"
+   }
+  ]
+ },
+ "Taran - Magically Armed": {
+  "name": "Taran",
+  "version": "Magically Armed",
+  "ink": "Amethyst",
+  "inkwell": false,
+  "cost": 5,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero"
+  ],
+  "strength": 5,
+  "willpower": 5,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Rush"
+  ],
+  "text": "Rush (This character can challenge the turn they're played.) WEAKEN THE CAULDRON When you play this character, put up to 2 cards from chosen player's discard on the bottom of their deck in any order.",
+  "collector_number": "44",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "44",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "The Horseman Strikes!": {
+  "name": "The Horseman Strikes!",
+  "version": null,
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Action"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "Draw a card. You may banish chosen character with Evasive.",
+  "collector_number": "29",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_8b7f731a52bf4478a0c41f09c7f74a2a",
+   "code": "10",
+   "name": "Whispers in the Well"
+  },
+  "printings": [
+   {
+    "set": "P3",
+    "collectorNumber": "20",
+    "rarity": "Promo",
+    "core": "legal"
+   },
+   {
+    "set": "10",
+    "collectorNumber": "207",
+    "rarity": "Epic",
+    "core": "legal"
+   },
+   {
+    "set": "10",
+    "collectorNumber": "29",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "To Wither a Flower": {
+  "name": "To Wither a Flower",
+  "version": null,
+  "ink": "Emerald",
+  "inkwell": false,
+  "cost": 4,
+  "type": [
+   "Action",
+   "Song"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "(A character with cost 4 or more can {E} to sing this song for free.) \nDeal 2 damage to each opposing damaged character.",
+  "collector_number": "101",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_57c6817823c14dda8eccbca4b555d858",
+   "code": "13",
+   "name": "Attack of the Vine!"
+  },
+  "printings": [
+   {
+    "set": "13",
+    "collectorNumber": "101",
+    "rarity": "Rare",
+    "core": "legal"
+   }
+  ]
+ },
+ "Tod - All Alone": {
+  "name": "Tod",
+  "version": "All Alone",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 1,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero"
+  ],
+  "strength": 2,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": null,
+  "collector_number": "87",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "87",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Tod - Clever Fox": {
+  "name": "Tod",
+  "version": "Clever Fox",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Hero"
+  ],
+  "strength": 1,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "PROBLEM SOLVING When you play this character, draw 2 cards, then choose and discard a card.",
+  "collector_number": "81",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_57c6817823c14dda8eccbca4b555d858",
+   "code": "13",
+   "name": "Attack of the Vine!"
+  },
+  "printings": [
+   {
+    "set": "13",
+    "collectorNumber": "81",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Touch the Sky": {
+  "name": "Touch the Sky",
+  "version": null,
+  "ink": "Steel",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Action",
+   "Song"
+  ],
+  "classifications": null,
+  "strength": null,
+  "willpower": null,
+  "lore": null,
+  "move_cost": null,
+  "keywords": [],
+  "text": "(A character with cost 2 or more can {E} to sing this song for free.)\nMove a character of yours to a location for free. Then, draw cards equal to that location's {L}.",
+  "collector_number": "199",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_bd17976749ec48359e1957f2bed51e83",
+   "code": "12",
+   "name": "Wilds Unknown"
+  },
+  "printings": [
+   {
+    "set": "12",
+    "collectorNumber": "199",
+    "rarity": "Rare",
+    "core": "legal"
+   },
+   {
+    "set": "12",
+    "collectorNumber": "240",
+    "rarity": "Enchanted",
+    "core": "legal"
+   }
+  ]
+ },
+ "Ursula - Deceiver": {
+  "name": "Ursula",
+  "version": "Deceiver",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Villain",
+   "Sorcerer"
+  ],
+  "strength": 1,
+  "willpower": 3,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [],
+  "text": "YOU'LL NEVER EVEN MISS IT When you play this character, chosen opponent reveals their hand and discards a song card of your choice.",
+  "collector_number": "90",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_42a2e9232c43494dab2c72945ea6879e",
+   "code": "9",
+   "name": "Fabled"
+  },
+  "printings": [
+   {
+    "set": "D23",
+    "collectorNumber": "3",
+    "rarity": "Promo",
+    "core": "legal"
+   },
+   {
+    "set": "3",
+    "collectorNumber": "90",
+    "rarity": "Uncommon",
+    "core": "not_legal"
+   },
+   {
+    "set": "9",
+    "collectorNumber": "90",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "Ursula - Vanessa": {
+  "name": "Ursula",
+  "version": "Vanessa",
+  "ink": "Amber",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Villain",
+   "Sorcerer"
+  ],
+  "strength": 1,
+  "willpower": 4,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Singer"
+  ],
+  "text": "Singer 4 (This character counts as cost 4 to sing songs.)",
+  "collector_number": "22",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_42a2e9232c43494dab2c72945ea6879e",
+   "code": "9",
+   "name": "Fabled"
+  },
+  "printings": [
+   {
+    "set": "4",
+    "collectorNumber": "25",
+    "rarity": "Common",
+    "core": "not_legal"
+   },
+   {
+    "set": "9",
+    "collectorNumber": "22",
+    "rarity": "Common",
+    "core": "legal"
+   }
+  ]
+ },
+ "Vixey - Forest Friend": {
+  "name": "Vixey",
+  "version": "Forest Friend",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally"
+  ],
+  "strength": 1,
+  "willpower": 3,
+  "lore": 2,
+  "move_cost": null,
+  "keywords": [
+   "Evasive"
+  ],
+  "text": "SHOWIN' UP If you have a character named Tod in play, you pay 1 {I} less to play this character.\nEvasive (Only characters with Evasive can challenge this character.)",
+  "collector_number": "86",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "86",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ },
+ "White Rabbit - Late Again": {
+  "name": "White Rabbit",
+  "version": "Late Again",
+  "ink": "Emerald",
+  "inkwell": true,
+  "cost": 2,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally"
+  ],
+  "strength": 2,
+  "willpower": 2,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Evasive"
+  ],
+  "text": "UNDERDOG If this is your first turn and you're not the first player, you pay 1 {I} less to play this character.\nEvasive (Only characters with Evasive can challenge this character.)",
+  "collector_number": "89",
+  "legalities": {
+   "core": "legal",
+   "infinity": "legal"
+  },
+  "set": {
+   "id": "set_c794231df3e14fce9f63c19c59241ee3",
+   "code": "11",
+   "name": "Winterspell"
+  },
+  "printings": [
+   {
+    "set": "11",
+    "collectorNumber": "89",
+    "rarity": "Uncommon",
+    "core": "legal"
+   },
+   {
+    "set": "P3",
+    "collectorNumber": "29",
+    "rarity": "Promo",
+    "core": "legal"
+   }
+  ]
+ },
+ "Woolter & Jesse - Bellwether's Henchmen": {
+  "name": "Woolter & Jesse",
+  "version": "Bellwether's Henchmen",
+  "ink": "Steel",
+  "inkwell": false,
+  "cost": 3,
+  "type": [
+   "Character"
+  ],
+  "classifications": [
+   "Storyborn",
+   "Ally"
+  ],
+  "strength": 4,
+  "willpower": 4,
+  "lore": 1,
+  "move_cost": null,
+  "keywords": [
+   "Bodyguard",
+   "Challenger"
+  ],
+  "text": "Bodyguard (This character may enter play exerted. An opposing character who challenges one of your characters must choose one with Bodyguard if able.)\nChallenger +2 (While challenging, this character gets +2 {S}.)",
+  "collector_number": "178",
+  "legalities": {
+   "core": "legal"
+  },
+  "set": {
+   "id": "set_03ecae5ead004dd5a51cf133b9b224ef",
+   "code": "14",
+   "name": "Hyperia City"
+  },
+  "printings": [
+   {
+    "set": "14",
+    "collectorNumber": "178",
+    "rarity": "Uncommon",
+    "core": "legal"
+   }
+  ]
+ }
+}

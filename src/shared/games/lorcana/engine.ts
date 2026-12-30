@@ -1,22 +1,35 @@
 import { decideNextLorcanaBotAction, needsLorcanaBotStep } from './botAI.ts';
-import { getCardStructuredEffects, getEffectTargetKind } from './effects.ts';
+import {
+  getActivatableEffects,
+  getCardStructuredEffects,
+  getEffectTargetKind,
+} from './effects.ts';
 import {
   LORCANA_OPENING_HAND,
   LORCANA_WIN_LORE,
-  applyResist,
+  applyResistToCard,
   canActivateAbility,
   canChallengeTarget,
   canCharacterQuest,
   canCharacterSingSong,
   canMoveToLocation,
   canShiftOnto,
+  canSingTogether,
   canTargetWithEffect,
+  getChallengeDamage,
   getEffectiveStrength,
   getLegalEffectTargets,
   getLivingLorcanaOpponents,
+  getLocationLore,
+  getLorcanaPlayCost,
+  getQuestLore,
   getReadyInkCount,
   getRecklessMandatoryChallengers,
   getShiftCost,
+  hasEffectiveSupport,
+  isLookTopKeepable,
+  lorcanaEffectConditionMet,
+  validateLorcanaSavedDeck,
 } from './rules.ts';
 import type { GameActionResult, GameAdapter } from '../../platform/adapter.ts';
 import type { LobbySeat } from '../../platform/types.ts';
@@ -27,6 +40,7 @@ import type {
   LorcanaEffectTrigger,
   LorcanaGameState,
   LorcanaLogEntry,
+  LorcanaPendingChoice,
   LorcanaPlayerState,
   LorcanaSavedDeck,
   LorcanaStructuredEffect,
@@ -174,6 +188,45 @@ function resetMovedCard(card: LorcanaCardInstance): void {
   card.tempStrengthBonus = 0;
 }
 
+/**
+ * Milo Thatch counts cards put into your discard during your turn.
+ * Only the active player's own discard pile counts.
+ */
+function noteCardToDiscard(state: LorcanaGameState, card: LorcanaCardInstance): void {
+  if (state.activePlayerId !== card.ownerId) return;
+  const owner = state.players[card.ownerId];
+  if (owner) owner.cardsToDiscardThisTurn = (owner.cardsToDiscardThisTurn ?? 0) + 1;
+}
+
+function discardFromHand(
+  state: LorcanaGameState,
+  card: LorcanaCardInstance,
+  now: number,
+  reason: string,
+): void {
+  const owner = state.players[card.ownerId];
+  if (!owner || card.zone !== 'hand') return;
+  owner.zones.hand = owner.zones.hand.filter((id) => id !== card.instanceId);
+  card.zone = 'discard';
+  resetMovedCard(card);
+  owner.zones.discard.push(card.instanceId);
+  noteCardToDiscard(state, card);
+  const def = state.definitions[card.definitionId];
+  pushLog(
+    state,
+    `${owner.name} descartou ${def?.fullName ?? 'uma carta'} (${reason}).`,
+    'action',
+    now,
+    owner.playerId,
+  );
+}
+
+function setPendingChoice(state: LorcanaGameState, choice: LorcanaPendingChoice): boolean {
+  if (state.pendingChoice || state.pendingLookTop) return false;
+  state.pendingChoice = choice;
+  return true;
+}
+
 function detachCharactersFromLocation(state: LorcanaGameState, locationId: string): void {
   for (const c of Object.values(state.cards)) {
     if (c.locationId === locationId) {
@@ -191,6 +244,7 @@ function banishCard(state: LorcanaGameState, card: LorcanaCardInstance, now: num
 
   owner.zones[card.zone] = owner.zones[card.zone].filter((id) => id !== card.instanceId);
   card.zone = 'discard';
+  noteCardToDiscard(state, card);
   card.stackedUnderIds = undefined;
   resetMovedCard(card);
   owner.zones.discard.push(card.instanceId);
@@ -199,6 +253,7 @@ function banishCard(state: LorcanaGameState, card: LorcanaCardInstance, now: num
     const underCard = state.cards[underId];
     if (!underCard) continue;
     underCard.zone = 'discard';
+    noteCardToDiscard(state, underCard);
     underCard.stackedUnderIds = undefined;
     resetMovedCard(underCard);
     owner.zones.discard.push(underId);
@@ -264,6 +319,44 @@ function returnCardToHand(state: LorcanaGameState, card: LorcanaCardInstance, no
   );
 }
 
+function playCharacterFree(
+  state: LorcanaGameState,
+  actorId: string,
+  card: LorcanaCardInstance,
+  fromZone: 'discard' | 'hand',
+  now: number,
+): void {
+  const player = state.players[actorId];
+  const def = state.definitions[card.definitionId];
+  if (!player || !def) return;
+  player.zones[fromZone] = player.zones[fromZone].filter((id) => id !== card.instanceId);
+  card.zone = 'play';
+  card.exerted = false;
+  card.damageMarked = 0;
+  card.tempStrengthBonus = 0;
+  card.locationId = null;
+  card.drying = true;
+  player.zones.play.push(card.instanceId);
+  pushLog(
+    state,
+    `${player.name} jogou ${def.fullName} de graça (tinta secando).`,
+    'action',
+    now,
+    actorId,
+    true,
+  );
+  executeEffectList(
+    state,
+    actorId,
+    def,
+    getCardStructuredEffects(def, 'on_play'),
+    undefined,
+    now,
+    card.instanceId,
+  );
+  player.charactersPlayedThisTurn = (player.charactersPlayedThisTurn ?? 0) + 1;
+}
+
 function executeEffectList(
   state: LorcanaGameState,
   actorId: string,
@@ -271,45 +364,78 @@ function executeEffectList(
   effects: LorcanaStructuredEffect[],
   targetInstanceId: string | undefined,
   now: number,
+  sourceInstanceId?: string,
 ): { ok: boolean; error?: string } {
   const player = state.players[actorId];
   if (!player || effects.length === 0) return { ok: true };
 
-  // Validate explicit target up front against Ward & target restrictions
+  // Validate explicit target up front against Ward & target restrictions.
+  // Only the first targeted effect that will actually run (condition met)
+  // consumes the chosen target.
+  const runnable = effects.filter((e) =>
+    lorcanaEffectConditionMet(state, actorId, sourceInstanceId, e),
+  );
   if (targetInstanceId) {
-    const firstTargeted = effects.find((e) => getEffectTargetKind(e.action) !== 'none');
+    const firstTargeted = runnable.find((e) => getEffectTargetKind(e.action) !== 'none');
     if (firstTargeted) {
       const targetKind = getEffectTargetKind(firstTargeted.action);
       const targetCard = state.cards[targetInstanceId];
       if (!targetCard) {
         return { ok: false, error: 'Alvo não encontrado.' };
       }
-      const check = canTargetWithEffect(state, actorId, targetCard, targetKind);
+      const check = canTargetWithEffect(
+        state,
+        actorId,
+        targetCard,
+        targetKind,
+        firstTargeted.action,
+      );
       if (!check.ok) {
         return { ok: false, error: check.reason };
       }
     }
   }
 
-  for (const effect of effects) {
+  let targetConsumed = false;
+  for (const effect of runnable) {
     const act = effect.action;
     const targetKind = getEffectTargetKind(act);
 
     const resolveTarget = (): LorcanaCardInstance | undefined => {
       if (targetKind === 'none') return undefined;
-      if (targetInstanceId) {
+      if (!targetConsumed && targetInstanceId) {
         const cand = state.cards[targetInstanceId];
-        if (cand && canTargetWithEffect(state, actorId, cand, targetKind).ok) {
+        if (cand && canTargetWithEffect(state, actorId, cand, targetKind, act).ok) {
+          targetConsumed = true;
           return cand;
         }
       }
-      const legalIds = getLegalEffectTargets(state, actorId, targetKind);
+      // "May" effects with no chosen target were declined: never auto-target.
+      if (effect.optional) return undefined;
+      const legalIds = getLegalEffectTargets(state, actorId, targetKind, act);
       return legalIds.length > 0 ? state.cards[legalIds[0]] : undefined;
     };
 
     switch (act.type) {
       case 'draw': {
-        const drawn = drawCards(state, actorId, act.count, now);
+        // Everyone Knows Juanita: draw 3 instead with 10+ in discard
+        // (the song itself does not count).
+        let count = act.count;
+        if (sourceDef.fullName === 'Everyone Knows Juanita') {
+          const discardCount = player.zones.discard.filter(
+            (cid) => cid !== sourceInstanceId,
+          ).length;
+          if (discardCount >= 10) count = 3;
+        }
+        // Elsa - Exploring the Unknown: optional draw is automatic,
+        // but never deck yourself out for it.
+        if (
+          sourceDef.fullName === 'Elsa - Exploring the Unknown' &&
+          player.zones.deck.length <= 1
+        ) {
+          break;
+        }
+        const drawn = drawCards(state, actorId, count, now);
         pushLog(
           state,
           `${sourceDef.fullName}: ${player.name} comprou ${drawn} carta(s).`,
@@ -355,7 +481,16 @@ function executeEffectList(
         if (!target) break;
         const tDef = state.definitions[target.definitionId];
         if (!tDef) break;
-        const finalDmg = applyResist(act.amount, tDef);
+        const rawAmount =
+          act.dynamicAmount === 'characters_in_play'
+            ? player.zones.play.filter((cid) => {
+                const c = state.cards[cid];
+                return c && state.definitions[c.definitionId]?.type === 'Character';
+              }).length
+            : act.amount;
+        const finalDmg = act.ignoreResist
+          ? rawAmount
+          : applyResistToCard(state, target, rawAmount);
         target.damageMarked += finalDmg;
         pushLog(
           state,
@@ -461,6 +596,8 @@ function executeEffectList(
             count: cardIds.length,
             allowHand: (act.keepTo ?? 'hand') === 'hand',
             keepType: act.keepType,
+            keepTypes: act.keepTypes,
+            keepClassifications: act.keepClassifications,
             allowTop: act.keepTo === 'top',
           };
           pushLog(
@@ -473,10 +610,637 @@ function executeEffectList(
         }
         break;
       }
+      case 'damage_each_opposing': {
+        const hit: LorcanaCardInstance[] = [];
+        for (const opp of getLivingLorcanaOpponents(state, actorId)) {
+          for (const cid of [...opp.zones.play]) {
+            const c = state.cards[cid];
+            const d = c ? state.definitions[c.definitionId] : undefined;
+            if (!c || !d || d.type !== 'Character') continue;
+            if (act.damagedOnly && c.damageMarked <= 0) continue;
+            const finalDmg = act.putCounter
+              ? act.amount
+              : applyResistToCard(state, c, act.amount);
+            c.damageMarked += finalDmg;
+            hit.push(c);
+          }
+        }
+        pushLog(
+          state,
+          `${sourceDef.fullName}: ${act.amount} de dano em ${hit.length} Character(s) oponente(s).`,
+          'combat',
+          now,
+          actorId,
+          hit.length > 0,
+        );
+        for (const c of hit) {
+          const d = state.definitions[c.definitionId];
+          if (c.zone === 'play' && c.damageMarked >= (d?.willpower ?? 1)) {
+            banishCard(state, c, now);
+          }
+        }
+        break;
+      }
+      case 'banish_all_opposing_damaged': {
+        const victims: LorcanaCardInstance[] = [];
+        for (const opp of getLivingLorcanaOpponents(state, actorId)) {
+          for (const cid of [...opp.zones.play]) {
+            const c = state.cards[cid];
+            const d = c ? state.definitions[c.definitionId] : undefined;
+            if (c && d && d.type === 'Character' && c.damageMarked > 0) {
+              victims.push(c);
+            }
+          }
+        }
+        pushLog(
+          state,
+          `${sourceDef.fullName} baniu ${victims.length} Character(s) oponente(s) com dano.`,
+          'combat',
+          now,
+          actorId,
+          victims.length > 0,
+        );
+        for (const c of victims) {
+          if (c.zone === 'play') banishCard(state, c, now);
+        }
+        break;
+      }
+      case 'exert_all_opposing': {
+        let count = 0;
+        for (const opp of getLivingLorcanaOpponents(state, actorId)) {
+          for (const cid of opp.zones.play) {
+            const c = state.cards[cid];
+            const d = c ? state.definitions[c.definitionId] : undefined;
+            if (c && d && d.type === 'Character' && !c.exerted) {
+              c.exerted = true;
+              count += 1;
+            }
+          }
+        }
+        pushLog(
+          state,
+          `${sourceDef.fullName} exerceu ${count} Character(s) oponente(s).`,
+          'action',
+          now,
+          actorId,
+          true,
+        );
+        break;
+      }
+      case 'draw_until_hand_size': {
+        for (const p of Object.values(state.players)) {
+          if (p.eliminated) continue;
+          const missing = act.handSize - p.zones.hand.length;
+          if (missing > 0) {
+            const drawn = drawCards(state, p.playerId, missing, now);
+            pushLog(
+              state,
+              `${sourceDef.fullName}: ${p.name} comprou ${drawn} carta(s) (até ${act.handSize} na mão).`,
+              'action',
+              now,
+              actorId,
+            );
+          }
+        }
+        break;
+      }
+      case 'exert_character': {
+        const target = resolveTarget();
+        if (!target) break;
+        target.exerted = true;
+        pushLog(
+          state,
+          `${sourceDef.fullName} exerceu ${state.definitions[target.definitionId]?.fullName ?? 'Character'}.`,
+          'action',
+          now,
+          actorId,
+          true,
+        );
+        break;
+      }
+      case 'cost_reduction_next_character': {
+        player.costReductionNextCharacter =
+          (player.costReductionNextCharacter ?? 0) + act.amount;
+        pushLog(
+          state,
+          `${sourceDef.fullName}: próximo Character de ${player.name} custa ${act.amount} Ink a menos neste turno.`,
+          'action',
+          now,
+          actorId,
+        );
+        break;
+      }
+      case 'draw_then_discard': {
+        const drawn = drawCards(state, actorId, act.draw, now);
+        pushLog(
+          state,
+          `${sourceDef.fullName}: ${player.name} comprou ${drawn} carta(s).`,
+          'action',
+          now,
+          actorId,
+        );
+        const discardCount = Math.min(act.discard, player.zones.hand.length);
+        if (discardCount > 0) {
+          setPendingChoice(state, {
+            playerId: actorId,
+            sourceCardName: sourceDef.fullName,
+            kind: 'discard_from_hand',
+            prompt: `Escolha ${discardCount} carta(s) para descartar (${sourceDef.fullName}).`,
+            cardIds: [...player.zones.hand],
+            min: discardCount,
+            max: discardCount,
+          });
+        }
+        break;
+      }
+      case 'return_from_discard': {
+        const eligible = player.zones.discard.filter((cid) => {
+          if (cid === sourceInstanceId) return false;
+          const c = state.cards[cid];
+          const d = c ? state.definitions[c.definitionId] : undefined;
+          if (!c || !d) return false;
+          if (act.maxCost !== undefined && d.cost > act.maxCost) return false;
+          if (act.filter === 'character') return d.type === 'Character';
+          if (act.filter === 'song') return d.type === 'Song';
+          return d.type === 'Character' && d.classifications.includes('Detective');
+        });
+        if (eligible.length === 0) {
+          pushLog(
+            state,
+            `${sourceDef.fullName}: nenhuma carta elegível no descarte.`,
+            'info',
+            now,
+            actorId,
+          );
+          break;
+        }
+        if (act.payInk && getReadyInkCount(state, actorId) < act.payInk) {
+          pushLog(
+            state,
+            `${sourceDef.fullName}: Ink insuficiente para pagar ${act.payInk}.`,
+            'info',
+            now,
+            actorId,
+          );
+          break;
+        }
+        setPendingChoice(state, {
+          playerId: actorId,
+          sourceCardName: sourceDef.fullName,
+          kind: act.playFree
+            ? act.filter === 'song'
+              ? 'play_song_from_discard'
+              : 'play_from_discard'
+            : 'return_from_discard',
+          prompt: act.playFree
+            ? `Escolha a carta para jogar de graça (${sourceDef.fullName}) ou recuse.`
+            : `Escolha a carta para voltar à mão (${sourceDef.fullName}) ou recuse.`,
+          cardIds: eligible,
+          min: 0,
+          max: 1,
+          payInk: act.payInk,
+          bottomAfter: act.bottomAfter,
+        });
+        break;
+      }
+      case 'opponent_discard': {
+        const opp = getLivingLorcanaOpponents(state, actorId)[0];
+        if (!opp) break;
+        const eligible = opp.zones.hand.filter((cid) => {
+          const c = state.cards[cid];
+          const d = c ? state.definitions[c.definitionId] : undefined;
+          if (!c || !d) return false;
+          if (act.filter === 'non_character') return d.type !== 'Character';
+          if (act.filter === 'song') return d.type === 'Song';
+          return d.type === 'Action' || d.type === 'Song';
+        });
+        if (eligible.length === 0) {
+          pushLog(
+            state,
+            `${sourceDef.fullName}: ${opp.name} não tem carta elegível para descartar.`,
+            'info',
+            now,
+            actorId,
+          );
+          break;
+        }
+        if (act.chooser === 'opponent') {
+          // Mowgli: their choice — automatic lowest-cost discard.
+          const sorted = [...eligible].sort(
+            (a, b) =>
+              (state.definitions[state.cards[a].definitionId]?.cost ?? 0) -
+              (state.definitions[state.cards[b].definitionId]?.cost ?? 0),
+          );
+          const victim = state.cards[sorted[0]];
+          if (victim) discardFromHand(state, victim, now, sourceDef.fullName);
+          break;
+        }
+        setPendingChoice(state, {
+          playerId: actorId,
+          sourceCardName: sourceDef.fullName,
+          kind: 'opponent_discard',
+          prompt: `${opp.name} revelou a mão: escolha 1 carta para ele descartar (${sourceDef.fullName}).`,
+          cardIds: eligible,
+          min: 1,
+          max: 1,
+        });
+        break;
+      }
+      case 'grant_challenger_resist': {
+        const target = resolveTarget();
+        if (!target) break;
+        target.tempChallengerBonus = (target.tempChallengerBonus ?? 0) + act.amount;
+        target.tempResistBonus = (target.tempResistBonus ?? 0) + act.amount;
+        pushLog(
+          state,
+          `${sourceDef.fullName}: ${state.definitions[target.definitionId]?.fullName ?? 'Character'} ganhou Challenger +${act.amount} e Resist +${act.amount} até o próximo turno.`,
+          'action',
+          now,
+          actorId,
+        );
+        break;
+      }
+      case 'grant_rush_evasive': {
+        const target = resolveTarget();
+        if (!target) break;
+        target.tempKeywords = Array.from(
+          new Set([...(target.tempKeywords ?? []), 'rush' as const, 'evasive' as const]),
+        );
+        pushLog(
+          state,
+          `${sourceDef.fullName}: ${state.definitions[target.definitionId]?.fullName ?? 'Character'} ganhou Rush e Evasive até o próximo turno.`,
+          'action',
+          now,
+          actorId,
+        );
+        break;
+      }
+      case 'lore_boost_choice': {
+        const chars = player.zones.play.filter((cid) => {
+          const c = state.cards[cid];
+          return c && state.definitions[c.definitionId]?.type === 'Character';
+        });
+        if (chars.length === 0) break;
+        setPendingChoice(state, {
+          playerId: actorId,
+          sourceCardName: sourceDef.fullName,
+          kind: 'lore_boost_targets',
+          prompt: `Escolha até ${act.maxTargets} Character(s) para +${act.amount} Lore neste turno (${sourceDef.fullName}).`,
+          cardIds: chars,
+          min: 0,
+          max: act.maxTargets,
+        });
+        break;
+      }
+      case 'hand_to_bottom_draw': {
+        if (player.zones.hand.length === 0) break;
+        setPendingChoice(state, {
+          playerId: actorId,
+          sourceCardName: sourceDef.fullName,
+          kind: 'hand_to_bottom',
+          prompt: `Escolha cartas da mão para o fundo do deck e compre esse número +1 (${sourceDef.fullName}), ou recuse.`,
+          cardIds: [...player.zones.hand],
+          min: 0,
+          max: player.zones.hand.length,
+        });
+        break;
+      }
+      case 'discard_song_draw': {
+        const songs = player.zones.hand.filter((cid) => {
+          const c = state.cards[cid];
+          return c && state.definitions[c.definitionId]?.type === 'Song';
+        });
+        if (songs.length === 0) break;
+        setPendingChoice(state, {
+          playerId: actorId,
+          sourceCardName: sourceDef.fullName,
+          kind: 'discard_song',
+          prompt: `Descarte uma Song para comprar ${act.count} (${sourceDef.fullName}), ou recuse.`,
+          cardIds: songs,
+          min: 0,
+          max: 1,
+        });
+        break;
+      }
+      case 'discard_then_bounce': {
+        const targets = getLegalEffectTargets(state, actorId, 'any_character');
+        if (player.zones.hand.length === 0 || targets.length === 0) break;
+        setPendingChoice(state, {
+          playerId: actorId,
+          sourceCardName: sourceDef.fullName,
+          kind: 'discard_for_bounce',
+          prompt: `Descarte 1 carta para devolver um Character à mão (${sourceDef.fullName}), ou recuse.`,
+          cardIds: [...player.zones.hand],
+          min: 0,
+          max: 1,
+        });
+        break;
+      }
+      case 'move_damage_from_self': {
+        const target = resolveTarget();
+        const source = sourceInstanceId ? state.cards[sourceInstanceId] : undefined;
+        if (!target || !source || source.damageMarked <= 0) break;
+        const moved = Math.min(act.amount, source.damageMarked);
+        source.damageMarked -= moved;
+        target.damageMarked += moved;
+        const tDef = state.definitions[target.definitionId];
+        pushLog(
+          state,
+          `${sourceDef.fullName} moveu ${moved} de dano para ${tDef?.fullName ?? 'Character'}.`,
+          'combat',
+          now,
+          actorId,
+          true,
+        );
+        if (target.damageMarked >= (tDef?.willpower ?? 1)) {
+          banishCard(state, target, now);
+        }
+        break;
+      }
+      case 'banish_item': {
+        const target = resolveTarget();
+        if (!target) break;
+        if (act.payInk) {
+          if (getReadyInkCount(state, actorId) < act.payInk) {
+            pushLog(
+              state,
+              `${sourceDef.fullName}: Ink insuficiente para pagar ${act.payInk}.`,
+              'info',
+              now,
+              actorId,
+            );
+            break;
+          }
+          payInk(state, actorId, act.payInk);
+        }
+        pushLog(
+          state,
+          `${sourceDef.fullName} baniu o Item ${state.definitions[target.definitionId]?.fullName ?? ''}.`,
+          'combat',
+          now,
+          actorId,
+          true,
+        );
+        banishCard(state, target, now);
+        break;
+      }
+      case 'item_to_inkwell': {
+        const target = resolveTarget();
+        if (!target) break;
+        const owner = state.players[target.ownerId];
+        if (!owner) break;
+        owner.zones.play = owner.zones.play.filter((id) => id !== target.instanceId);
+        target.zone = 'inkwell';
+        target.exerted = true;
+        target.drying = false;
+        target.damageMarked = 0;
+        target.locationId = null;
+        owner.zones.inkwell.push(target.instanceId);
+        pushLog(
+          state,
+          `${sourceDef.fullName}: ${state.definitions[target.definitionId]?.fullName ?? 'Item'} foi pro Inkwell de ${owner.name} (exerted).`,
+          'action',
+          now,
+          actorId,
+          true,
+        );
+        break;
+      }
+      case 'boost': {
+        const source = sourceInstanceId ? state.cards[sourceInstanceId] : undefined;
+        const topId = player.zones.deck.pop();
+        if (!source || !topId) break;
+        const topCard = state.cards[topId];
+        if (!topCard) break;
+        topCard.zone = 'play';
+        topCard.locationId = null;
+        source.stackedUnderIds = [...(source.stackedUnderIds ?? []), topId];
+        pushLog(
+          state,
+          `${sourceDef.fullName}: Boost — carta do topo virada embaixo dele (${source.stackedUnderIds.length} embaixo).`,
+          'action',
+          now,
+          actorId,
+        );
+        // IT'S LOADS OF FUN: move up to 2 damage, automatic targets
+        // (documented in LORCANA_INERT_EFFECTS).
+        const damagedAlly = player.zones.play
+          .map((cid) => state.cards[cid])
+          .filter(
+            (c) =>
+              c &&
+              c.damageMarked > 0 &&
+              state.definitions[c.definitionId]?.type === 'Character',
+          )
+          .sort((a, b) => b.damageMarked - a.damageMarked)[0];
+        const oppTargets = getLegalEffectTargets(state, actorId, 'opponent_character')
+          .map((cid) => state.cards[cid])
+          .filter(Boolean)
+          .sort((a, b) => {
+            const dA = state.definitions[a.definitionId];
+            const dB = state.definitions[b.definitionId];
+            const killA = a.damageMarked + 2 >= (dA?.willpower ?? 1) ? 10 : 0;
+            const killB = b.damageMarked + 2 >= (dB?.willpower ?? 1) ? 10 : 0;
+            return killB + (dB?.lore ?? 0) - (killA + (dA?.lore ?? 0));
+          });
+        if (damagedAlly && oppTargets.length > 0) {
+          const moved = Math.min(2, damagedAlly.damageMarked);
+          damagedAlly.damageMarked -= moved;
+          oppTargets[0].damageMarked += moved;
+          const tDef = state.definitions[oppTargets[0].definitionId];
+          pushLog(
+            state,
+            `${sourceDef.fullName} moveu ${moved} de dano para ${tDef?.fullName ?? 'Character'}.`,
+            'combat',
+            now,
+            actorId,
+            true,
+          );
+          if (oppTargets[0].damageMarked >= (tDef?.willpower ?? 1)) {
+            banishCard(state, oppTargets[0], now);
+          }
+        }
+        break;
+      }
+      case 'retro_evolution': {
+        const target = resolveTarget();
+        if (!target) break;
+        const tDef = state.definitions[target.definitionId];
+        const maxCost = (tDef?.cost ?? 0) + 2;
+        const eligible = player.zones.hand.filter((cid) => {
+          const c = state.cards[cid];
+          const d = c ? state.definitions[c.definitionId] : undefined;
+          return Boolean(d && d.type === 'Character' && d.cost <= maxCost);
+        });
+        if (eligible.length === 0) break;
+        pushLog(
+          state,
+          `${sourceDef.fullName}: ${tDef?.fullName ?? 'Character'} banido para evoluir (custo até ${maxCost}).`,
+          'combat',
+          now,
+          actorId,
+          true,
+        );
+        banishCard(state, target, now);
+        setPendingChoice(state, {
+          playerId: actorId,
+          sourceCardName: sourceDef.fullName,
+          kind: 'play_from_hand',
+          prompt: `Escolha um Character de custo até ${maxCost} para jogar de graça (${sourceDef.fullName}).`,
+          cardIds: eligible,
+          min: 1,
+          max: 1,
+          maxCost,
+        });
+        break;
+      }
+      case 'touch_the_sky': {
+        const target = resolveTarget();
+        if (!target) break;
+        const locations = player.zones.play
+          .map((cid) => state.cards[cid])
+          .filter(
+            (c) => c && state.definitions[c.definitionId]?.type === 'Location',
+          )
+          .sort((a, b) => {
+            const merlinA =
+              state.definitions[a.definitionId]?.fullName ===
+                "Merlin's Shop and Smithy - Magical Market" &&
+              !a.usedOncePerTurn?.includes('merlins-shop-move')
+                ? 10
+                : 0;
+            const merlinB =
+              state.definitions[b.definitionId]?.fullName ===
+                "Merlin's Shop and Smithy - Magical Market" &&
+              !b.usedOncePerTurn?.includes('merlins-shop-move')
+                ? 10
+                : 0;
+            return merlinB + getLocationLore(state, b) - (merlinA + getLocationLore(state, a));
+          });
+        if (locations.length === 0) break;
+        const loc = locations[0];
+        const locDef = state.definitions[loc.definitionId];
+        target.locationId = loc.instanceId;
+        pushLog(
+          state,
+          `${sourceDef.fullName}: ${state.definitions[target.definitionId]?.fullName ?? 'Character'} moveu para ${locDef?.fullName ?? 'Location'} de graça.`,
+          'action',
+          now,
+          actorId,
+        );
+        triggerMerlinsShop(state, actorId, loc, now);
+        const lore = getLocationLore(state, loc);
+        if (lore > 0) {
+          const drawn = drawCards(state, actorId, lore, now);
+          pushLog(
+            state,
+            `${sourceDef.fullName}: ${player.name} comprou ${drawn} carta(s) (lore da Location).`,
+            'action',
+            now,
+            actorId,
+          );
+        }
+        break;
+      }
+      case 'hades_choice': {
+        const target = resolveTarget();
+        if (!target) break;
+        const tDef = state.definitions[target.definitionId];
+        const owner = state.players[target.ownerId];
+        // Opponent's choice is automatic (documented inert/partial):
+        // valuable characters go to the bottom instead of giving cards.
+        if (owner && ((tDef?.cost ?? 0) >= 4 || (tDef?.lore ?? 0) >= 2)) {
+          const stacked = target.stackedUnderIds ? [...target.stackedUnderIds] : [];
+          owner.zones.play = owner.zones.play.filter((id) => id !== target.instanceId);
+          target.zone = 'deck';
+          target.stackedUnderIds = undefined;
+          resetMovedCard(target);
+          owner.zones.deck.unshift(target.instanceId);
+          for (const underId of stacked) {
+            const under = state.cards[underId];
+            if (!under) continue;
+            under.zone = 'deck';
+            under.stackedUnderIds = undefined;
+            resetMovedCard(under);
+            owner.zones.deck.unshift(underId);
+          }
+          if (tDef?.type === 'Location') detachCharactersFromLocation(state, target.instanceId);
+          pushLog(
+            state,
+            `${sourceDef.fullName}: ${owner.name} colocou ${tDef?.fullName ?? 'Character'} no fundo do deck em vez de deixar comprar.`,
+            'action',
+            now,
+            actorId,
+            true,
+          );
+        } else {
+          const drawn = drawCards(state, actorId, 2, now);
+          pushLog(
+            state,
+            `${sourceDef.fullName}: ${player.name} comprou ${drawn} carta(s).`,
+            'action',
+            now,
+            actorId,
+          );
+        }
+        break;
+      }
+      case 'discard_to_bottom': {
+        const opp = getLivingLorcanaOpponents(state, actorId)[0];
+        if (!opp || opp.zones.discard.length === 0) break;
+        const sorted = [...opp.zones.discard].sort(
+          (a, b) =>
+            (state.definitions[state.cards[b].definitionId]?.cost ?? 0) -
+            (state.definitions[state.cards[a].definitionId]?.cost ?? 0),
+        );
+        const chosen = sorted.slice(0, act.count);
+        for (const cid of chosen) {
+          const c = state.cards[cid];
+          if (!c) continue;
+          opp.zones.discard = opp.zones.discard.filter((id) => id !== cid);
+          c.zone = 'deck';
+          resetMovedCard(c);
+          opp.zones.deck.unshift(cid);
+        }
+        pushLog(
+          state,
+          `${sourceDef.fullName}: ${chosen.length} carta(s) do descarte de ${opp.name} foram pro fundo do deck.`,
+          'action',
+          now,
+          actorId,
+        );
+        break;
+      }
     }
+    if (state.winnerId) break;
   }
 
   return { ok: true };
+}
+
+function triggerMerlinsShop(
+  state: LorcanaGameState,
+  actorId: string,
+  location: LorcanaCardInstance,
+  now: number,
+): void {
+  const def = state.definitions[location.definitionId];
+  if (def?.fullName !== "Merlin's Shop and Smithy - Magical Market") return;
+  if (location.usedOncePerTurn?.includes('merlins-shop-move')) return;
+  location.usedOncePerTurn = [...(location.usedOncePerTurn ?? []), 'merlins-shop-move'];
+  const player = state.players[actorId];
+  if (!player) return;
+  const drawn = drawCards(state, actorId, 1, now);
+  player.lore += 1;
+  pushLog(
+    state,
+    `${def.fullName}: ${player.name} comprou ${drawn} carta e ganhou +1 Lore (${player.lore}/${LORCANA_WIN_LORE}).`,
+    'lore',
+    now,
+    actorId,
+    true,
+  );
+  checkLorcanaVictory(state, now);
 }
 
 function resolveStructuredEffects(
@@ -486,19 +1250,50 @@ function resolveStructuredEffects(
   trigger: LorcanaEffectTrigger,
   targetInstanceId: string | undefined,
   now: number,
+  sourceInstanceId?: string,
 ): { ok: boolean; error?: string } {
   const effects = getCardStructuredEffects(sourceDef, trigger);
-  return executeEffectList(state, actorId, sourceDef, effects, targetInstanceId, now);
+  return executeEffectList(
+    state,
+    actorId,
+    sourceDef,
+    effects,
+    targetInstanceId,
+    now,
+    sourceInstanceId,
+  );
 }
 
 function performReadyStep(state: LorcanaGameState, playerId: string): void {
   const player = state.players[playerId];
   if (!player) return;
+  // Angela - Night Warrior: your Gargoyles lose Stone by Day.
+  const eternalNight = player.zones.play.some((cid) => {
+    const c = state.cards[cid];
+    return (
+      c && state.definitions[c.definitionId]?.fullName === 'Angela - Night Warrior'
+    );
+  });
   for (const cid of player.zones.play) {
     const card = state.cards[cid];
     if (!card) continue;
-    card.exerted = false;
+    const def = state.definitions[card.definitionId];
     card.drying = false;
+    card.usedOncePerTurn = undefined;
+    card.tempResistBonus = 0;
+    card.tempChallengerBonus = 0;
+    card.tempKeywords = undefined;
+    // Stone by Day: Gargoyles can't ready with 3+ cards in hand.
+    const stoneByDay =
+      !eternalNight &&
+      def?.classifications.includes('Gargoyle') &&
+      (def.fullName === 'Demona - Imperious Spellcaster' ||
+        def.fullName === 'Demona - Scourge of the Wyvern Clan' ||
+        def.fullName === 'Goliath - Transformed Warrior') &&
+      player.zones.hand.length >= 3;
+    if (!stoneByDay) {
+      card.exerted = false;
+    }
   }
   for (const cid of player.zones.inkwell) {
     const card = state.cards[cid];
@@ -506,6 +1301,12 @@ function performReadyStep(state: LorcanaGameState, playerId: string): void {
     card.exerted = false;
   }
   player.inkedThisTurn = false;
+  player.charactersPlayedThisTurn = 0;
+  player.songsPlayedThisTurn = 0;
+  player.cardsToDiscardThisTurn = 0;
+  player.costReductionNextCharacter = 0;
+  player.willowDiscountUsedThisTurn = false;
+  player.endTriggersDoneThisTurn = false;
 }
 
 function performSetStep(state: LorcanaGameState, playerId: string, now: number): void {
@@ -516,7 +1317,7 @@ function performSetStep(state: LorcanaGameState, playerId: string, now: number):
     const card = state.cards[cid];
     const def = card ? state.definitions[card.definitionId] : undefined;
     if (!card || !def || def.type !== 'Location') continue;
-    gained += def.lore ?? 0;
+    gained += getLocationLore(state, card);
   }
   if (gained > 0) {
     player.lore += gained;
@@ -560,10 +1361,136 @@ function clearTempStrengthBonuses(state: LorcanaGameState): void {
   }
 }
 
+/**
+ * End-of-turn triggers of the meta decks, by full name (Elinor, Aurora,
+ * Nick Wilde - Toy Drive Officer, Milo Thatch). Runs once when the
+ * active player leaves Main / passes the turn.
+ */
+function runEndOfTurnTriggers(
+  state: LorcanaGameState,
+  playerId: string,
+  now: number,
+): void {
+  const player = state.players[playerId];
+  if (!player || player.endTriggersDoneThisTurn || state.winnerId) return;
+  player.endTriggersDoneThisTurn = true;
+
+  for (const cid of [...player.zones.play]) {
+    const card = state.cards[cid];
+    const def = card ? state.definitions[card.definitionId] : undefined;
+    if (!card || !def) continue;
+
+    if (def.fullName === 'Elinor - Renowned Diplomat') {
+      const exertedChars = player.zones.play.filter((id) => {
+        const c = state.cards[id];
+        return Boolean(
+          c &&
+            c.exerted &&
+            state.definitions[c.definitionId]?.type === 'Character',
+        );
+      }).length;
+      if (exertedChars >= 3) {
+        // Chosen opposing character: automatic target (documented).
+        const targets = getLegalEffectTargets(state, playerId, 'opponent_character')
+          .map((id) => state.cards[id])
+          .filter(Boolean)
+          .sort((a, b) => {
+            const dA = state.definitions[a.definitionId];
+            const dB = state.definitions[b.definitionId];
+            const killA =
+              a.damageMarked + applyResistToCard(state, a, 1) >= (dA?.willpower ?? 1)
+                ? 10
+                : 0;
+            const killB =
+              b.damageMarked + applyResistToCard(state, b, 1) >= (dB?.willpower ?? 1)
+                ? 10
+                : 0;
+            return killB + (dB?.lore ?? 0) - (killA + (dA?.lore ?? 0));
+          });
+        if (targets.length > 0) {
+          const t = targets[0];
+          const tDef = state.definitions[t.definitionId];
+          t.damageMarked += applyResistToCard(state, t, 1);
+          pushLog(
+            state,
+            `${def.fullName} causou 1 de dano em ${tDef?.fullName ?? 'Character'} no fim do turno.`,
+            'combat',
+            now,
+            playerId,
+            true,
+          );
+          if (t.damageMarked >= (tDef?.willpower ?? 1)) banishCard(state, t, now);
+        }
+        player.lore += 1;
+        const drawn = drawCards(state, playerId, 1, now);
+        pushLog(
+          state,
+          `${def.fullName}: ${player.name} ganhou +1 Lore (${player.lore}/${LORCANA_WIN_LORE}) e comprou ${drawn} carta no fim do turno.`,
+          'lore',
+          now,
+          playerId,
+          true,
+        );
+        checkLorcanaVictory(state, now);
+        if (state.winnerId) return;
+      }
+    }
+
+    if (
+      def.fullName === 'Aurora - Delightful Musician' &&
+      (player.songsPlayedThisTurn ?? 0) >= 1
+    ) {
+      player.lore += 1;
+      pushLog(
+        state,
+        `${def.fullName}: ${player.name} ganhou +1 Lore no fim do turno (${player.lore}/${LORCANA_WIN_LORE}).`,
+        'lore',
+        now,
+        playerId,
+        true,
+      );
+      checkLorcanaVictory(state, now);
+      if (state.winnerId) return;
+    }
+
+    if (
+      def.fullName === 'Nick Wilde - Toy Drive Officer' &&
+      (player.charactersPlayedThisTurn ?? 0) >= 2
+    ) {
+      const drawn = drawCards(state, playerId, 1, now);
+      pushLog(
+        state,
+        `${def.fullName}: ${player.name} comprou ${drawn} carta no fim do turno (2+ Characters jogados).`,
+        'action',
+        now,
+        playerId,
+      );
+    }
+
+    if (
+      def.fullName === 'Milo Thatch - Getting His Hands Dirty' &&
+      (player.cardsToDiscardThisTurn ?? 0) >= 2
+    ) {
+      const drawn = drawCards(state, playerId, 1, now);
+      pushLog(
+        state,
+        `${def.fullName}: ${player.name} comprou ${drawn} carta no fim do turno (2+ cartas no descarte).`,
+        'action',
+        now,
+        playerId,
+      );
+    }
+  }
+}
+
 function advanceTurn(state: LorcanaGameState, now: number): void {
   state.botActionsInPhase = 0;
   state.botActionsInTurn = 0;
   clearTempStrengthBonuses(state);
+  for (const card of Object.values(state.cards)) {
+    if (card.tempLoreBonus) card.tempLoreBonus = 0;
+  }
+  state.pendingChoice = null;
   if (state.pendingLookTop) {
     const owner = state.players[state.pendingLookTop.playerId];
     if (owner) {
@@ -643,6 +1570,7 @@ export function createInitialLorcanaState(params: {
     log: [],
     lastToast: null,
     pendingLookTop: null,
+    pendingChoice: null,
     undoStack: [],
     winnerId: null,
     nextInstanceSeq: 0,
@@ -652,6 +1580,14 @@ export function createInitialLorcanaState(params: {
     const deck = params.decksByPlayerId[seat.playerId];
     if (!deck) {
       throw new Error(`Deck Lorcana ausente para "${seat.name}".`);
+    }
+    const validation = validateLorcanaSavedDeck(deck);
+    if (!validation.valid) {
+      const reasons = validation.issues
+        .filter((i) => i.level === 'error')
+        .map((i) => i.message)
+        .join(' ');
+      throw new Error(`Deck "${deck.name}" inválido para Lorcana: ${reasons}`);
     }
 
     for (const [defId, def] of Object.entries(deck.definitions)) {
@@ -668,6 +1604,12 @@ export function createInitialLorcanaState(params: {
       deckName: deck.name,
       lore: 0,
       inkedThisTurn: false,
+      charactersPlayedThisTurn: 0,
+      songsPlayedThisTurn: 0,
+      cardsToDiscardThisTurn: 0,
+      costReductionNextCharacter: 0,
+      willowDiscountUsedThisTurn: false,
+      endTriggersDoneThisTurn: false,
       // Bots keep their opening hand; only humans go through mulligan.
       mulliganDone: seat.isBot,
       eliminated: false,
@@ -778,6 +1720,18 @@ export function applyLorcanaAction(
     };
   }
 
+  if (
+    prevState.pendingChoice &&
+    action.type !== 'resolve_choice' &&
+    action.type !== 'concede'
+  ) {
+    return {
+      ok: false,
+      state: prevState,
+      error: 'Resolva a escolha pendente antes de realizar outra ação.',
+    };
+  }
+
   const undoSnapshot = cloneForUndo(prevState);
   const state: LorcanaGameState = JSON.parse(undoSnapshot) as LorcanaGameState;
   state.undoStack = [...prevState.undoStack, undoSnapshot];
@@ -809,13 +1763,13 @@ export function applyLorcanaAction(
       // Printed restrictions (e.g. Be Our Guest: character only, rest to
       // the bottom — never "keep on top"). Reject without consuming the
       // pending selection so the player can choose again.
-      if (chosenId && pending.keepType) {
+      if (chosenId) {
         const chosenDef = state.definitions[state.cards[chosenId]?.definitionId];
-        if (!chosenDef || chosenDef.type !== pending.keepType) {
+        if (!chosenDef || !isLookTopKeepable(chosenDef, pending)) {
           return {
             ok: false,
             state: prevState,
-            error: `${pending.sourceCardName} só permite ficar com uma carta do tipo ${pending.keepType}.`,
+            error: `${pending.sourceCardName} não permite ficar com essa carta.`,
           };
         }
       }
@@ -883,6 +1837,235 @@ export function applyLorcanaAction(
       }
 
       state.pendingLookTop = null;
+      return { ok: true, state };
+    }
+
+    case 'resolve_choice': {
+      const pending = state.pendingChoice;
+      if (!pending) {
+        return { ok: false, state: prevState, error: 'Não há escolha pendente.' };
+      }
+      if (pending.playerId !== actorId) {
+        return {
+          ok: false,
+          state: prevState,
+          error: 'Apenas quem está escolhendo pode resolver esta escolha.',
+        };
+      }
+      const chosenIds = Array.from(new Set(action.cardIds));
+      if (
+        chosenIds.length < pending.min ||
+        chosenIds.length > pending.max ||
+        chosenIds.some((id) => !pending.cardIds.includes(id))
+      ) {
+        return {
+          ok: false,
+          state: prevState,
+          error: `Escolha entre ${pending.min} e ${pending.max} carta(s) válida(s).`,
+        };
+      }
+      state.pendingChoice = null;
+      const chosen = chosenIds
+        .map((id) => state.cards[id])
+        .filter((c): c is LorcanaCardInstance => Boolean(c));
+
+      switch (pending.kind) {
+        case 'discard_from_hand': {
+          for (const c of chosen) discardFromHand(state, c, now, pending.sourceCardName);
+          break;
+        }
+        case 'opponent_discard': {
+          for (const c of chosen) discardFromHand(state, c, now, pending.sourceCardName);
+          break;
+        }
+        case 'return_from_discard': {
+          if (chosen.length === 0) {
+            pushLog(
+              state,
+              `${player.name} recusou ${pending.sourceCardName}.`,
+              'info',
+              now,
+              actorId,
+            );
+            break;
+          }
+          if (pending.payInk) payInk(state, actorId, pending.payInk);
+          const c = chosen[0];
+          player.zones.discard = player.zones.discard.filter((id) => id !== c.instanceId);
+          c.zone = 'hand';
+          resetMovedCard(c);
+          player.zones.hand.push(c.instanceId);
+          pushLog(
+            state,
+            `${pending.sourceCardName}: ${state.definitions[c.definitionId]?.fullName ?? 'Carta'} voltou do descarte para a mão de ${player.name}.`,
+            'action',
+            now,
+            actorId,
+          );
+          break;
+        }
+        case 'play_from_discard': {
+          if (chosen.length === 0) {
+            pushLog(
+              state,
+              `${player.name} recusou ${pending.sourceCardName}.`,
+              'info',
+              now,
+              actorId,
+            );
+            break;
+          }
+          playCharacterFree(state, actorId, chosen[0], 'discard', now);
+          break;
+        }
+        case 'play_song_from_discard': {
+          if (chosen.length === 0) {
+            pushLog(
+              state,
+              `${player.name} recusou ${pending.sourceCardName}.`,
+              'info',
+              now,
+              actorId,
+            );
+            break;
+          }
+          const song = chosen[0];
+          const songDef = state.definitions[song.definitionId];
+          player.zones.discard = player.zones.discard.filter((id) => id !== song.instanceId);
+          song.zone = 'discard';
+          player.zones.discard.push(song.instanceId);
+          player.songsPlayedThisTurn = (player.songsPlayedThisTurn ?? 0) + 1;
+          pushLog(
+            state,
+            `${player.name} jogou ${songDef?.fullName ?? 'Song'} de graça do descarte (${pending.sourceCardName}).`,
+            'action',
+            now,
+            actorId,
+            true,
+          );
+          if (songDef) {
+            executeEffectList(
+              state,
+              actorId,
+              songDef,
+              getCardStructuredEffects(songDef, 'on_play'),
+              undefined,
+              now,
+              song.instanceId,
+            );
+          }
+          // Then it goes to the bottom of the deck instead of discard.
+          if (pending.bottomAfter && song.zone === 'discard') {
+            player.zones.discard = player.zones.discard.filter(
+              (id) => id !== song.instanceId,
+            );
+            song.zone = 'deck';
+            resetMovedCard(song);
+            player.zones.deck.unshift(song.instanceId);
+          }
+          break;
+        }
+        case 'play_from_hand': {
+          if (chosen.length > 0) {
+            playCharacterFree(state, actorId, chosen[0], 'hand', now);
+          }
+          break;
+        }
+        case 'lore_boost_targets': {
+          for (const c of chosen) {
+            c.tempLoreBonus = (c.tempLoreBonus ?? 0) + 1;
+          }
+          if (chosen.length > 0) {
+            pushLog(
+              state,
+              `${pending.sourceCardName}: ${chosen.length} Character(s) ganharam +1 Lore neste turno.`,
+              'lore',
+              now,
+              actorId,
+            );
+          }
+          break;
+        }
+        case 'hand_to_bottom': {
+          if (chosen.length === 0) {
+            pushLog(
+              state,
+              `${player.name} recusou ${pending.sourceCardName}.`,
+              'info',
+              now,
+              actorId,
+            );
+            break;
+          }
+          for (const c of chosen) {
+            player.zones.hand = player.zones.hand.filter((id) => id !== c.instanceId);
+            c.zone = 'deck';
+            resetMovedCard(c);
+            player.zones.deck.unshift(c.instanceId);
+          }
+          const drawn = drawCards(state, actorId, chosen.length + 1, now);
+          pushLog(
+            state,
+            `${pending.sourceCardName}: ${chosen.length} carta(s) pro fundo e ${player.name} comprou ${drawn}.`,
+            'action',
+            now,
+            actorId,
+          );
+          break;
+        }
+        case 'discard_song': {
+          if (chosen.length === 0) {
+            pushLog(
+              state,
+              `${player.name} recusou ${pending.sourceCardName}.`,
+              'info',
+              now,
+              actorId,
+            );
+            break;
+          }
+          discardFromHand(state, chosen[0], now, pending.sourceCardName);
+          const drawn = drawCards(state, actorId, 2, now);
+          pushLog(
+            state,
+            `${pending.sourceCardName}: ${player.name} comprou ${drawn} carta(s).`,
+            'action',
+            now,
+            actorId,
+          );
+          break;
+        }
+        case 'discard_for_bounce': {
+          if (chosen.length === 0) {
+            pushLog(
+              state,
+              `${player.name} recusou ${pending.sourceCardName}.`,
+              'info',
+              now,
+              actorId,
+            );
+            break;
+          }
+          discardFromHand(state, chosen[0], now, pending.sourceCardName);
+          const targets = getLegalEffectTargets(state, actorId, 'any_character');
+          if (targets.length > 0) {
+            setPendingChoice(state, {
+              playerId: actorId,
+              sourceCardName: pending.sourceCardName,
+              kind: 'bounce_target',
+              prompt: `Escolha um Character para devolver à mão (${pending.sourceCardName}).`,
+              cardIds: targets,
+              min: 1,
+              max: 1,
+            });
+          }
+          break;
+        }
+        case 'bounce_target': {
+          if (chosen.length > 0) returnCardToHand(state, chosen[0], now);
+          break;
+        }
+      }
       return { ok: true, state };
     }
 
@@ -977,7 +2160,21 @@ export function applyLorcanaAction(
       }
 
       let sangByName: string | null = null;
-      if (action.singerInstanceId) {
+      if (action.singerInstanceIds && action.singerInstanceIds.length > 0) {
+        const singCheck = canSingTogether(state, actorId, action.singerInstanceIds, def);
+        if (!singCheck.ok) {
+          return { ok: false, state: prevState, error: singCheck.reason };
+        }
+        const names: string[] = [];
+        for (const sid of new Set(action.singerInstanceIds)) {
+          const singer = state.cards[sid];
+          if (singer) {
+            singer.exerted = true;
+            names.push(state.definitions[singer.definitionId]?.fullName ?? 'Character');
+          }
+        }
+        sangByName = names.join(' + ');
+      } else if (action.singerInstanceId) {
         const singer = state.cards[action.singerInstanceId];
         if (!singer) {
           return { ok: false, state: prevState, error: 'Character cantor não encontrado.' };
@@ -989,15 +2186,18 @@ export function applyLorcanaAction(
         singer.exerted = true;
         sangByName = state.definitions[singer.definitionId]?.fullName ?? 'Character';
       } else {
+        const playCost = getLorcanaPlayCost(state, actorId, def);
         const readyInk = getReadyInkCount(state, actorId);
-        if (readyInk < def.cost) {
+        if (readyInk < playCost.cost) {
           return {
             ok: false,
             state: prevState,
-            error: `Ink insuficiente para ${def.fullName} (custo: ${def.cost}, pronto: ${readyInk}).`,
+            error: `Ink insuficiente para ${def.fullName} (custo: ${playCost.cost}, pronto: ${readyInk}).`,
           };
         }
-        payInk(state, actorId, def.cost);
+        payInk(state, actorId, playCost.cost);
+        if (playCost.usedStoredReduction) player.costReductionNextCharacter = 0;
+        if (playCost.usedWillow) player.willowDiscountUsedThisTurn = true;
       }
 
       player.zones.hand = player.zones.hand.filter((id) => id !== card.instanceId);
@@ -1005,6 +2205,7 @@ export function applyLorcanaAction(
       if (def.type === 'Action' || def.type === 'Song') {
         card.zone = 'discard';
         player.zones.discard.push(card.instanceId);
+        noteCardToDiscard(state, card);
         pushLog(
           state,
           sangByName
@@ -1017,18 +2218,26 @@ export function applyLorcanaAction(
         );
       } else {
         card.zone = 'play';
-        // Bodyguard: "This character may enter play exerted." The choice
-        // is the controller's; enterExerted on non-Bodyguard cards is ignored.
-        card.exerted = Boolean(action.enterExerted && def.keywords.includes('bodyguard'));
+        // Bodyguard / Mickey Mouse - Expedition Leader may enter exerted.
+        card.exerted = Boolean(
+          action.enterExerted &&
+            (def.keywords.includes('bodyguard') ||
+              def.fullName === 'Mickey Mouse - Expedition Leader'),
+        );
         card.damageMarked = 0;
         card.tempStrengthBonus = 0;
+        card.tempResistBonus = 0;
+        card.tempChallengerBonus = 0;
+        card.tempLoreBonus = 0;
+        card.tempKeywords = undefined;
+        card.usedOncePerTurn = undefined;
         // Ink drying applies to every character; Rush only lifts the
         // challenge restriction (see canCharacterChallenge), not quest/sing.
         card.drying = def.type === 'Character';
         player.zones.play.push(card.instanceId);
         pushLog(
           state,
-          `${player.name} baixou ${def.fullName}${card.exerted ? ' exerted (Bodyguard)' : ''}${card.drying ? ' (tinta secando)' : ''}.`,
+          `${player.name} baixou ${def.fullName}${card.exerted ? ' exerted' : ''}${card.drying ? ' (tinta secando)' : ''}.`,
           'action',
           now,
           actorId,
@@ -1043,9 +2252,40 @@ export function applyLorcanaAction(
         'on_play',
         action.targetInstanceId,
         now,
+        card.instanceId,
       );
       if (!effRes.ok) {
         return { ok: false, state: prevState, error: effRes.error };
+      }
+
+      if (def.type === 'Character') {
+        player.charactersPlayedThisTurn = (player.charactersPlayedThisTurn ?? 0) + 1;
+      }
+      if (def.type === 'Song') {
+        player.songsPlayedThisTurn = (player.songsPlayedThisTurn ?? 0) + 1;
+      }
+      if (def.type === 'Action' || def.type === 'Song') {
+        // Lenny - Toy Binoculars: ready when you play an action, once/turn.
+        for (const cid of player.zones.play) {
+          const c = state.cards[cid];
+          const d = c ? state.definitions[c.definitionId] : undefined;
+          if (
+            c &&
+            d?.fullName === 'Lenny - Toy Binoculars' &&
+            c.exerted &&
+            !c.usedOncePerTurn?.includes('lenny-ready')
+          ) {
+            c.exerted = false;
+            c.usedOncePerTurn = [...(c.usedOncePerTurn ?? []), 'lenny-ready'];
+            pushLog(
+              state,
+              `${d.fullName} ficou pronto (Action jogada).`,
+              'action',
+              now,
+              actorId,
+            );
+          }
+        }
       }
 
       return { ok: true, state };
@@ -1072,16 +2312,19 @@ export function applyLorcanaAction(
         return { ok: false, state: prevState, error: shiftCheck.reason };
       }
       const shiftCost = getShiftCost(def)!;
+      const playCost = getLorcanaPlayCost(state, actorId, def, shiftCost, true);
       const readyInk = getReadyInkCount(state, actorId);
-      if (readyInk < shiftCost) {
+      if (readyInk < playCost.cost) {
         return {
           ok: false,
           state: prevState,
-          error: `Ink insuficiente para Shift ${shiftCost} (${readyInk} pronto).`,
+          error: `Ink insuficiente para Shift ${playCost.cost} (${readyInk} pronto).`,
         };
       }
 
-      payInk(state, actorId, shiftCost);
+      payInk(state, actorId, playCost.cost);
+      if (playCost.usedStoredReduction) player.costReductionNextCharacter = 0;
+      if (playCost.usedWillow) player.willowDiscountUsedThisTurn = true;
       player.zones.hand = player.zones.hand.filter((id) => id !== card.instanceId);
 
       // Replace base card in play, preserving exerted, drying, damageMarked, locationId, tempStrengthBonus
@@ -1100,6 +2343,11 @@ export function applyLorcanaAction(
       card.damageMarked = baseCard.damageMarked;
       card.locationId = baseCard.locationId ?? null;
       card.tempStrengthBonus = baseCard.tempStrengthBonus ?? 0;
+      card.tempResistBonus = baseCard.tempResistBonus ?? 0;
+      card.tempChallengerBonus = baseCard.tempChallengerBonus ?? 0;
+      card.tempLoreBonus = baseCard.tempLoreBonus ?? 0;
+      card.tempKeywords = baseCard.tempKeywords;
+      card.usedOncePerTurn = baseCard.usedOncePerTurn;
       card.stackedUnderIds = [...(baseCard.stackedUnderIds ?? []), baseCard.instanceId];
 
       // Mark base card as tucked under (no longer directly in play list)
@@ -1121,10 +2369,12 @@ export function applyLorcanaAction(
         'on_play',
         action.targetInstanceId,
         now,
+        card.instanceId,
       );
       if (!effRes.ok) {
         return { ok: false, state: prevState, error: effRes.error };
       }
+      player.charactersPlayedThisTurn = (player.charactersPlayedThisTurn ?? 0) + 1;
 
       if (card.zone === 'play' && card.damageMarked >= (def.willpower ?? 1)) {
         banishCard(state, card, now);
@@ -1153,6 +2403,7 @@ export function applyLorcanaAction(
       const charDef = state.definitions[charCard.definitionId]!;
       payInk(state, actorId, locDef.moveCost ?? 0);
       charCard.locationId = locCard.instanceId;
+      triggerMerlinsShop(state, actorId, locCard, now);
       pushLog(
         state,
         `${player.name} moveu ${charDef.fullName} para ${locDef.fullName} (${locDef.moveCost ?? 0} Ink).`,
@@ -1179,7 +2430,7 @@ export function applyLorcanaAction(
         return { ok: false, state: prevState, error: check.reason };
       }
       const def = state.definitions[card.definitionId]!;
-      const loreGain = def.lore ?? 0;
+      const loreGain = getQuestLore(state, card);
       card.exerted = true;
       player.lore += loreGain;
       pushLog(
@@ -1192,7 +2443,7 @@ export function applyLorcanaAction(
       );
 
       // Support keyword: optionally lend Strength to another allied Character until end of turn
-      if (def.keywords.includes('support') && action.supportTargetId) {
+      if (hasEffectiveSupport(state, card) && action.supportTargetId) {
         const ally = state.cards[action.supportTargetId];
         const allyDef = ally ? state.definitions[ally.definitionId] : undefined;
         if (
@@ -1217,6 +2468,40 @@ export function applyLorcanaAction(
         }
       }
 
+      // Mickey Mouse - Expedition Leader SECRET PATH: while exerted,
+      // another character questing gives an opposing character -2
+      // strength (automatic target, documented).
+      const mickeyExerted = player.zones.play.some((cid) => {
+        if (cid === card.instanceId) return false;
+        const c = state.cards[cid];
+        return Boolean(
+          c &&
+            c.exerted &&
+            state.definitions[c.definitionId]?.fullName ===
+              'Mickey Mouse - Expedition Leader',
+        );
+      });
+      if (mickeyExerted) {
+        const targets = getLegalEffectTargets(state, actorId, 'opponent_character')
+          .map((cid) => state.cards[cid])
+          .filter(Boolean)
+          .sort(
+            (a, b) =>
+              (state.definitions[b.definitionId]?.strength ?? 0) -
+              (state.definitions[a.definitionId]?.strength ?? 0),
+          );
+        if (targets.length > 0) {
+          targets[0].tempStrengthBonus = (targets[0].tempStrengthBonus ?? 0) - 2;
+          pushLog(
+            state,
+            `Mickey Mouse - Expedition Leader: ${state.definitions[targets[0].definitionId]?.fullName ?? 'Character'} ganhou -2 de Força neste turno.`,
+            'action',
+            now,
+            actorId,
+          );
+        }
+      }
+
       checkLorcanaVictory(state, now);
       if (!state.winnerId) {
         const effRes = resolveStructuredEffects(
@@ -1226,6 +2511,7 @@ export function applyLorcanaAction(
           'on_quest',
           action.targetInstanceId,
           now,
+          card.instanceId,
         );
         if (!effRes.ok) {
           return { ok: false, state: prevState, error: effRes.error };
@@ -1247,7 +2533,7 @@ export function applyLorcanaAction(
       if (!card || !def) {
         return { ok: false, state: prevState, error: 'Carta não encontrada.' };
       }
-      const activatable = getCardStructuredEffects(def, 'activate_exert');
+      const activatable = getActivatableEffects(def);
       const idx = action.effectIndex ?? 0;
       const effect = activatable[idx];
       if (!effect) {
@@ -1265,14 +2551,69 @@ export function applyLorcanaAction(
         if (!targetCard) {
           return { ok: false, state: prevState, error: 'Alvo não encontrado.' };
         }
-        const tCheck = canTargetWithEffect(state, actorId, targetCard, targetKind);
+        const tCheck = canTargetWithEffect(
+          state,
+          actorId,
+          targetCard,
+          targetKind,
+          effect.action,
+        );
         if (!tCheck.ok) {
           return { ok: false, state: prevState, error: tCheck.reason };
         }
       }
 
-      card.exerted = true;
+      // Retro Evolution needs an eligible character in hand before the
+      // chosen character is banished.
+      if (effect.action.type === 'retro_evolution') {
+        const target = action.targetInstanceId
+          ? state.cards[action.targetInstanceId]
+          : undefined;
+        if (!target) {
+          return {
+            ok: false,
+            state: prevState,
+            error: 'Escolha um Character seu para banir e evoluir.',
+          };
+        }
+        const maxCost = (state.definitions[target.definitionId]?.cost ?? 0) + 2;
+        const eligible = player.zones.hand.some((cid) => {
+          const c = state.cards[cid];
+          const d = c ? state.definitions[c.definitionId] : undefined;
+          return Boolean(d && d.type === 'Character' && d.cost <= maxCost);
+        });
+        if (!eligible) {
+          return {
+            ok: false,
+            state: prevState,
+            error: `Nenhum Character de custo até ${maxCost} na mão para evoluir.`,
+          };
+        }
+      }
+
+      let discardCard: LorcanaCardInstance | undefined;
+      if (effect.discardCost) {
+        discardCard = action.discardCardId
+          ? state.cards[action.discardCardId]
+          : undefined;
+        if (
+          !discardCard ||
+          discardCard.ownerId !== actorId ||
+          discardCard.zone !== 'hand'
+        ) {
+          return {
+            ok: false,
+            state: prevState,
+            error: 'Escolha uma carta da mão para descartar como custo.',
+          };
+        }
+      }
+
+      if (effect.trigger === 'activate_exert') card.exerted = true;
       payInk(state, actorId, effect.inkCost ?? 0);
+      if (effect.oncePerTurn && effect.id) {
+        card.usedOncePerTurn = [...(card.usedOncePerTurn ?? []), effect.id];
+      }
       pushLog(
         state,
         `${player.name} ativou ${def.fullName}${effect.label ? ` (${effect.label})` : ''}.`,
@@ -1280,6 +2621,9 @@ export function applyLorcanaAction(
         now,
         actorId,
       );
+      if (discardCard) {
+        discardFromHand(state, discardCard, now, def.fullName);
+      }
 
       const effRes = executeEffectList(
         state,
@@ -1288,9 +2632,13 @@ export function applyLorcanaAction(
         [effect],
         action.targetInstanceId,
         now,
+        card.instanceId,
       );
       if (!effRes.ok) {
         return { ok: false, state: prevState, error: effRes.error };
+      }
+      if (effect.banishSelf && card.zone === 'play') {
+        banishCard(state, card, now);
       }
       return { ok: true, state };
     }
@@ -1317,16 +2665,22 @@ export function applyLorcanaAction(
 
       attacker.exerted = true;
 
-      const attRaw = getEffectiveStrength(attDef, true, attacker.tempStrengthBonus ?? 0);
-      const dmgToTarget = applyResist(attRaw, tgtDef);
+      const attRaw = getChallengeDamage(state, attacker, true);
+      const dmgToTarget = applyResistToCard(state, target, attRaw);
       target.damageMarked += dmgToTarget;
 
-      // Locations do NOT deal damage back when challenged
+      // Locations do NOT deal damage back when challenged.
+      // Rafiki - Mystical Fighter takes no challenge damage from Hyenas.
       let dmgToAttacker = 0;
       if (tgtDef.type === 'Character') {
-        const tgtRaw = getEffectiveStrength(tgtDef, false, target.tempStrengthBonus ?? 0);
-        dmgToAttacker = applyResist(tgtRaw, attDef);
-        attacker.damageMarked += dmgToAttacker;
+        const rafikiVsHyena =
+          attDef.fullName === 'Rafiki - Mystical Fighter' &&
+          tgtDef.classifications.includes('Hyena');
+        if (!rafikiVsHyena) {
+          const tgtRaw = getChallengeDamage(state, target, false);
+          dmgToAttacker = applyResistToCard(state, attacker, tgtRaw);
+          attacker.damageMarked += dmgToAttacker;
+        }
       }
 
       pushLog(
@@ -1379,6 +2733,7 @@ export function applyLorcanaAction(
             error: 'Você tem um Character com Reckless que precisa desafiar antes de avançar.',
           };
         }
+        runEndOfTurnTriggers(state, actorId, now);
         state.phase = 'end';
         return { ok: true, state };
       }
@@ -1402,7 +2757,8 @@ export function applyLorcanaAction(
           error: 'Você tem um Character com Reckless que precisa desafiar antes de passar o turno.',
         };
       }
-      advanceTurn(state, now);
+      runEndOfTurnTriggers(state, actorId, now);
+      if (!state.winnerId) advanceTurn(state, now);
       return { ok: true, state };
     }
 
@@ -1424,7 +2780,8 @@ export function applyLorcanaAction(
  * - Deck order & cards are NEVER sent.
  * - Opponent hands are NEVER sent (only handCount).
  * - Face-down Inkwell cards are NEVER sent (only inkwellTotal & inkwellReady).
- * - pendingLookTop cards are ONLY visible to `pendingLookTop.playerId`.
+ * - pendingLookTop/pendingChoice cards are ONLY visible to the chooser
+ *   (pendingChoice may reveal an opponent's hand to that chooser).
  * - undoStack is never sent over the wire.
  */
 export function sanitizeLorcanaStateForPlayer(
@@ -1471,6 +2828,17 @@ export function sanitizeLorcanaStateForPlayer(
     };
   }
 
+  let pendingChoice: SanitizedLorcanaState['pendingChoice'] = null;
+  if (state.pendingChoice && state.pendingChoice.playerId === viewerId) {
+    pendingChoice = {
+      ...state.pendingChoice,
+      cardIds: [...state.pendingChoice.cardIds],
+    };
+    for (const cid of state.pendingChoice.cardIds) {
+      visibleCardIds.add(cid);
+    }
+  }
+
   let pendingLookTop: SanitizedLorcanaState['pendingLookTop'] = null;
   if (state.pendingLookTop && state.pendingLookTop.playerId === viewerId) {
     pendingLookTop = {
@@ -1508,6 +2876,7 @@ export function sanitizeLorcanaStateForPlayer(
     log: state.log.slice(-80),
     lastToast: state.lastToast ? { ...state.lastToast } : null,
     pendingLookTop,
+    pendingChoice,
     canUndo: state.undoStack.length > 0,
     winnerId: state.winnerId,
   };

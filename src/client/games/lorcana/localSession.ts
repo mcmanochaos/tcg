@@ -1,6 +1,6 @@
 import { executeSafeLorcanaBotStep } from '../../../shared/games/lorcana/botAI.ts';
 import { createInitialLorcanaState, lorcanaGameAdapter } from '../../../shared/games/lorcana/engine.ts';
-import { LORCANA_STARTER_DECKS } from '../../../shared/games/lorcana/starterDecks.ts';
+import { LORCANA_META_DECKS } from '../../../shared/games/lorcana/metaDecks.ts';
 import type {
   LorcanaAction,
   LorcanaCardDefinition,
@@ -54,7 +54,7 @@ export class LocalLorcanaRoomSession {
     if (params.restore && params.restore.mode === params.mode) {
       this.seats = params.restore.seats;
       this.chat = params.restore.chat ?? [];
-      this.state = { ...params.restore.state, undoStack: [] };
+      this.state = { ...params.restore.state, undoStack: [], pendingChoice: params.restore.state.pendingChoice ?? null };
       return;
     }
 
@@ -77,8 +77,8 @@ export class LocalLorcanaRoomSession {
 
     if (params.mode === 'bots') {
       const oppDeck =
-        LORCANA_STARTER_DECKS.find((d) => d.id !== params.playerDeck.id) ??
-        LORCANA_STARTER_DECKS[0];
+        LORCANA_META_DECKS.find((d) => d.id !== params.playerDeck.id) ??
+        LORCANA_META_DECKS[0];
       const botId = 'lor-bot-1';
       seats.push({
         playerId: botId,

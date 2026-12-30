@@ -7,6 +7,15 @@ import type {
   LorcanaSavedDeck,
 } from './types.ts';
 
+/**
+ * LEGADO: os 3 starter decks saíram da vitrine em dez/2026 — os decks
+ * principais do Lorcana são os 5 do meta Core Constructed
+ * (metaDecks.ts), como no Gundam/One Piece. Estes ficam só para
+ * compatibilidade (ids antigos em salas/links, catálogo de importação)
+ * e como fixture dos testes do motor; não são listados na home nem na
+ * página de decks. Decks salvos de usuários são independentes.
+ */
+
 function slug(text: string): string {
   return text
     .toLowerCase()

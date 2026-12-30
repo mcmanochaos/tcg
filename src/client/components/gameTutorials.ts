@@ -1,9 +1,9 @@
 import type { GameType } from '../../shared/platform/types.ts';
 
 /**
- * Rules tutorial content as data, one entry per game. Gundam and One
- * Piece ship with theirs; Lorcana gets its later by adding content
- * here — the component (GameTutorial.tsx) does not change.
+ * Rules tutorial content as data, one entry per game (Gundam, One
+ * Piece and Lorcana) — the component (GameTutorial.tsx) does not
+ * change when content is added here.
  */
 export interface GameTutorialSection {
   heading: string;
@@ -178,8 +178,88 @@ const ONEPIECE_TUTORIAL: GameTutorialContent = {
     'Resumo simplificado das regras oficiais. Em caso de dúvida, vale o texto da carta e as regras oficiais da Bandai.',
 };
 
+const LORCANA_TUTORIAL: GameTutorialContent = {
+  title: 'Como jogar Disney Lorcana',
+  intro:
+    'Você é um Illumineer: baixe personagens Disney, coloque tinta no inkwell e faça quest para juntar lore. Quem chegar a 20 de lore primeiro vence.',
+  sections: [
+    {
+      heading: 'Objetivo',
+      bullets: [
+        'Chegar a 20 de lore. Você ganha lore fazendo quest com personagens e com locations no início do seu turno.',
+        'Se o seu deck acabar quando você for comprar, você perde.',
+        'Não existe ataque direto ao jogador: você desacelera o oponente desafiando os personagens dele.',
+      ],
+    },
+    {
+      heading: 'Setup',
+      bullets: [
+        'Deck de no mínimo 60 cartas, no máximo 2 tintas (cores) e no máximo 4 cópias por nome completo — versões diferentes do mesmo personagem contam separado.',
+        'Mão inicial de 7 cartas. Mulligan seletivo: escolha quantas cartas trocar, elas voltam pro deck, embaralha e você compra o mesmo número.',
+        'Quem joga primeiro não compra carta no turno 1.',
+      ],
+    },
+    {
+      heading: 'Inkwell: a sua tinta',
+      body: 'Não há cartas de recurso separadas: 1 vez por turno, na fase principal, você pode colocar uma carta da mão virada para baixo no inkwell — só se ela for inkable (o símbolo ao redor do custo). Para jogar uma carta, vire (exert) cartas do inkwell igual ao custo dela. Exemplo: no turno 3, com 3 tintas, você joga um personagem de custo 3 ou dois de custo 1 e 2. Cartas não-inkable são fortes, mas nunca viram tinta: não exagere nelas no deck.',
+      bullets: [
+        'No início do seu turno, tudo desvira (ready): personagens, itens e o inkwell inteiro.',
+        'A tinta que você coloca neste turno já pode ser usada neste turno.',
+      ],
+    },
+    {
+      heading: 'Seu turno',
+      bullets: [
+        'Ready: desvire suas cartas. Set: suas locations geram o lore delas. Draw: compre 1 carta (menos o primeiro jogador no turno 1).',
+        'Main: coloque 1 tinta no inkwell, jogue personagens/itens/locations/actions/songs, ative habilidades, faça quest e challenge, em qualquer ordem.',
+        'Personagem que acabou de entrar está com a tinta secando (drying): não faz quest, não canta e não desafia até o seu próximo turno — salvo Rush, que só libera o challenge.',
+      ],
+    },
+    {
+      heading: 'Quest e challenge',
+      bullets: [
+        'Quest: vire um personagem pronto e ganhe o lore dele (o número em forma de losango). Ele fica exerted — e personagem exerted pode ser desafiado.',
+        'Challenge: vire um personagem seu e escolha um personagem exerted do oponente (ou uma location). Os dois causam dano igual à força um no outro ao mesmo tempo; dano acumula e quem tiver dano maior ou igual à vontade (willpower) é banido pro descarte. Location não devolve dano.',
+        'Exemplo: seu Mushu 3/2 desafia uma Judy 4/4 exerted: ela toma 3 (sobrevive com 3 de dano) e o Mushu toma 4 e é banido.',
+      ],
+    },
+    {
+      heading: 'Keywords que aparecem nos decks',
+      bullets: [
+        'Evasive: só pode ser desafiado por outro Evasive — ou por Alert, que desafia como se tivesse Evasive. Ex.: Mushu, Vixey e White Rabbit questam tranquilos.',
+        'Ward: o oponente não pode escolher esse personagem com actions ou habilidades (challenge ainda pode). Ex.: Milo Thatch e Darkwing Duck.',
+        'Bodyguard: pode entrar exerted; se o oponente for desafiar um personagem seu, tem que desafiar o Bodyguard primeiro. Ex.: Lionheart.',
+        'Resist +X: todo dano que ele recebe é reduzido em X. Ex.: Flash tem Resist +1; Judy Hopps - Lead Detective dá Resist +2 e Alert aos seus Detectives no seu turno.',
+        'Support: ao questar, some a força dele à de outro personagem seu até o fim do turno. Ex.: Daisy Duck e Eilonwy.',
+        'Shift X: pague X em vez do custo cheio para jogar por cima de um personagem seu com o mesmo nome, mantendo dano e estado. Ex.: Prince Phillip Shift 6 sobre outro Prince Phillip.',
+        'Singer X / songs: uma song pode ser cantada de graça virando um personagem com custo (ou Singer) maior ou igual ao custo dela. Sing Together soma vários personagens: Circle of Life (custo 8) pode ser cantada por Ursula - Vanessa (Singer 4) + Angel - Siren Singer (Singer 3) + qualquer personagem de custo 1.',
+        'Boost X: 1 vez por turno, pague X e coloque o topo do deck virado embaixo do personagem. Ex.: Cheshire Cat.',
+        'Rush desafia no turno em que entra; Reckless não faz quest e é obrigado a desafiar se puder; Challenger +X ganha força só desafiando.',
+      ],
+    },
+    {
+      heading: 'Locations, itens e songs',
+      bullets: [
+        'Location: fica em jogo gerando lore todo turno; pague o custo de movimento para mandar um personagem seu pra lá (algumas premiam quem está nelas). Locations podem ser desafiadas como personagens exerted.',
+        'Item: fica em jogo e geralmente tem habilidade ativável virando o item e/ou pagando tinta. Ex.: Retro Evolution Device e Junior Woodchuck Guidebook.',
+        'Song: é uma action que pode ser cantada de graça (veja Singer/Sing Together) em vez de pagar o custo.',
+      ],
+    },
+    {
+      heading: 'Na MesaTCG',
+      bullets: [
+        'Clique numa carta da mão para jogar, cantar, fazer Shift ou colocar no inkwell; clique num personagem seu para quest, challenge, mover pra location ou ativar habilidade. Alvos e escolhas (descartar, reviver do descarte, mão revelada do oponente) aparecem destacados ou em janela própria.',
+        'Os 5 decks prontos são listas reais do meta Core Constructed (torneios de novembro/dezembro de 2026): Emerald/Steel Evasive, Circle of Life, Detectives, Midrange Demona e Retro — não são decks iniciais.',
+        'Efeitos complexos sem automação segura ficam inertes e documentados; o resto resolve sozinho, inclusive o bot.',
+      ],
+    },
+  ],
+  footer:
+    'Resumo simplificado das regras oficiais. Em caso de dúvida, vale o texto da carta e as regras oficiais da Ravensburger.',
+};
+
 export const GAME_TUTORIALS: Partial<Record<GameType, GameTutorialContent>> = {
   gundam: GUNDAM_TUTORIAL,
   onepiece: ONEPIECE_TUTORIAL,
-  // lorcana: conteúdo entra depois, só dados aqui.
+  lorcana: LORCANA_TUTORIAL,
 };

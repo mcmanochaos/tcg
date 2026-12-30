@@ -12,7 +12,10 @@ export type LorcanaKeyword =
   | 'resist'
   | 'singer'
   | 'shift'
-  | 'support';
+  | 'support'
+  | 'alert'
+  | 'boost'
+  | 'sing_together';
 
 export type LorcanaZone = 'deck' | 'hand' | 'inkwell' | 'play' | 'discard';
 
@@ -54,9 +57,17 @@ export const LORCANA_KEYWORD_LABELS: Record<LorcanaKeyword, string> = {
   singer: 'Singer',
   shift: 'Shift',
   support: 'Support',
+  alert: 'Alert',
+  boost: 'Boost',
+  sing_together: 'Sing Together',
 };
 
-export type LorcanaEffectTrigger = 'on_play' | 'on_quest' | 'on_banish' | 'activate_exert';
+export type LorcanaEffectTrigger =
+  | 'on_play'
+  | 'on_quest'
+  | 'on_banish'
+  | 'activate_exert'
+  | 'activate';
 
 export type LorcanaEffectTargetKind =
   | 'none'
@@ -65,7 +76,13 @@ export type LorcanaEffectTargetKind =
   | 'opponent_character_or_location'
   | 'ally_character'
   | 'wounded_ally_character'
-  | 'character_or_item';
+  | 'character_or_item'
+  | 'any_item';
+
+export type LorcanaEffectCondition =
+  | 'another_detective'
+  | 'played_another_character'
+  | 'opponent_hand_larger';
 
 export type LorcanaEffectAction =
   | { type: 'draw'; count: number }
@@ -73,9 +90,22 @@ export type LorcanaEffectAction =
       type: 'deal_damage';
       amount: number;
       target?: 'opponent_character_or_location' | 'any_character';
+      /** "Put damage counters" / "can't be reduced by Resist" effects. */
+      ignoreResist?: boolean;
+      /** Strength of a Raging Fire: amount = your characters in play. */
+      dynamicAmount?: 'characters_in_play';
     }
-  | { type: 'heal_damage'; amount: number }
-  | { type: 'banish_character' }
+  | {
+      type: 'heal_damage';
+      amount: number;
+      target?: 'wounded_ally_character' | 'any_character';
+    }
+  | {
+      type: 'banish_character';
+      target?: 'opponent_character' | 'any_character';
+      minStrength?: number;
+      evasiveOnly?: boolean;
+    }
   | { type: 'gain_lore'; amount: number }
   | { type: 'lose_lore'; amount: number }
   | { type: 'ramp_ink' }
@@ -87,7 +117,45 @@ export type LorcanaEffectAction =
       keepTo?: 'hand' | 'top';
       /** Only a card of this type may be kept (e.g. Be Our Guest: Character). */
       keepType?: LorcanaCardType;
-    };
+      /** Keepable if its type is listed OR it has a listed classification. */
+      keepTypes?: LorcanaCardType[];
+      keepClassifications?: string[];
+    }
+  | { type: 'damage_each_opposing'; amount: number; damagedOnly?: boolean; putCounter?: boolean }
+  | { type: 'banish_all_opposing_damaged' }
+  | { type: 'exert_all_opposing' }
+  | { type: 'draw_until_hand_size'; handSize: number }
+  | { type: 'exert_character' }
+  | { type: 'cost_reduction_next_character'; amount: number }
+  | { type: 'draw_then_discard'; draw: number; discard: number }
+  | {
+      type: 'return_from_discard';
+      filter: 'character' | 'song' | 'detective';
+      maxCost?: number;
+      payInk?: number;
+      playFree?: boolean;
+      /** Max Goof - Chart Topper: song goes to deck bottom after resolving. */
+      bottomAfter?: boolean;
+    }
+  | {
+      type: 'opponent_discard';
+      filter: 'non_character' | 'action' | 'song';
+      chooser: 'self' | 'opponent';
+    }
+  | { type: 'grant_challenger_resist'; amount: number }
+  | { type: 'grant_rush_evasive'; classification?: string }
+  | { type: 'lore_boost_choice'; amount: number; maxTargets: number }
+  | { type: 'hand_to_bottom_draw' }
+  | { type: 'discard_song_draw'; count: number }
+  | { type: 'discard_then_bounce' }
+  | { type: 'move_damage_from_self'; amount: number }
+  | { type: 'banish_item'; payInk?: number }
+  | { type: 'item_to_inkwell' }
+  | { type: 'boost' }
+  | { type: 'retro_evolution' }
+  | { type: 'touch_the_sky' }
+  | { type: 'hades_choice' }
+  | { type: 'discard_to_bottom'; count: number };
 
 export interface LorcanaStructuredEffect {
   id?: string;
@@ -95,6 +163,14 @@ export interface LorcanaStructuredEffect {
   label?: string;
   inkCost?: number;
   action: LorcanaEffectAction;
+  /** "May" effects: no chosen target means declined (never auto-target). */
+  optional?: boolean;
+  condition?: LorcanaEffectCondition;
+  /** Activate abilities paid by discarding a card from hand. */
+  discardCost?: boolean;
+  oncePerTurn?: boolean;
+  /** Junior Woodchuck Guidebook: banish the source as part of activation. */
+  banishSelf?: boolean;
 }
 
 export interface LorcanaPendingLookTop {
@@ -105,8 +181,42 @@ export interface LorcanaPendingLookTop {
   allowHand: boolean;
   /** Only a card of this type may be kept; the rest go to the deck bottom. */
   keepType?: LorcanaCardType;
+  keepTypes?: LorcanaCardType[];
+  keepClassifications?: string[];
   /** Keeping the chosen card on top is only legal when explicitly allowed. */
   allowTop?: boolean;
+}
+
+export type LorcanaPendingChoiceKind =
+  | 'discard_from_hand'
+  | 'opponent_discard'
+  | 'return_from_discard'
+  | 'play_from_discard'
+  | 'play_song_from_discard'
+  | 'play_from_hand'
+  | 'lore_boost_targets'
+  | 'hand_to_bottom'
+  | 'discard_song'
+  | 'discard_for_bounce'
+  | 'bounce_target';
+
+/**
+ * A choice the engine is waiting on (discard picks, Circle of Life's
+ * character from the discard, Retro Evolution's free character, ...).
+ * Only `playerId` sees it (sanitization); cardIds may include an
+ * opponent's revealed hand (Elisa Maza / Ursula - Deceiver / Lenny).
+ */
+export interface LorcanaPendingChoice {
+  playerId: string;
+  sourceCardName: string;
+  kind: LorcanaPendingChoiceKind;
+  prompt: string;
+  cardIds: string[];
+  min: number;
+  max: number;
+  payInk?: number;
+  bottomAfter?: boolean;
+  maxCost?: number;
 }
 
 export type LorcanaOnPlayEffect =
@@ -136,7 +246,11 @@ export interface LorcanaCardDefinition {
   lore?: number;
   moveCost?: number;
   keywords: LorcanaKeyword[];
-  keywordValues?: Partial<Record<'challenger' | 'resist' | 'singer' | 'shift', number>>;
+  keywordValues?: Partial<
+    Record<'challenger' | 'resist' | 'singer' | 'shift' | 'boost' | 'sing_together', number>
+  >;
+  /** Shift base names when they differ from the card name (Aladdin & Genie). */
+  shiftBaseNames?: string[];
   text: string;
   imageUrl?: string;
   imageUris?: LorcanaDigitalImageUris;
@@ -157,6 +271,11 @@ export interface LorcanaCardInstance {
   damageMarked: number;
   locationId?: string | null;
   tempStrengthBonus?: number;
+  tempResistBonus?: number;
+  tempChallengerBonus?: number;
+  tempLoreBonus?: number;
+  tempKeywords?: LorcanaKeyword[];
+  usedOncePerTurn?: string[];
   stackedUnderIds?: string[];
 }
 
@@ -168,6 +287,12 @@ export interface LorcanaPlayerState {
   deckName: string;
   lore: number;
   inkedThisTurn: boolean;
+  charactersPlayedThisTurn?: number;
+  songsPlayedThisTurn?: number;
+  cardsToDiscardThisTurn?: number;
+  costReductionNextCharacter?: number;
+  willowDiscountUsedThisTurn?: boolean;
+  endTriggersDoneThisTurn?: boolean;
   mulliganDone: boolean;
   eliminated: boolean;
   eliminationReason?: string;
@@ -202,6 +327,7 @@ export interface LorcanaGameState {
   log: LorcanaLogEntry[];
   lastToast: LorcanaToastNotice | null;
   pendingLookTop: LorcanaPendingLookTop | null;
+  pendingChoice?: LorcanaPendingChoice | null;
   undoStack: string[];
   winnerId: string | null;
   nextInstanceSeq: number;
@@ -232,6 +358,7 @@ export interface SanitizedLorcanaState {
   log: LorcanaLogEntry[];
   lastToast: LorcanaToastNotice | null;
   pendingLookTop: LorcanaPendingLookTop | null;
+  pendingChoice: LorcanaPendingChoice | null;
   canUndo: boolean;
   winnerId: string | null;
 }
@@ -244,6 +371,8 @@ export type LorcanaAction =
       cardInstanceId: string;
       targetInstanceId?: string;
       singerInstanceId?: string;
+      /** Sing Together: characters exerting together to sing for free. */
+      singerInstanceIds?: string[];
       /** Bodyguard: controller may have the character enter play exerted. */
       enterExerted?: boolean;
     }
@@ -268,7 +397,9 @@ export type LorcanaAction =
       cardInstanceId: string;
       effectIndex?: number;
       targetInstanceId?: string;
+      discardCardId?: string;
     }
+  | { type: 'resolve_choice'; cardIds: string[] }
   | { type: 'resolve_look_top'; chosenCardId: string | null; destination: 'hand' | 'top' }
   | { type: 'advance_phase' }
   | { type: 'pass_turn'; force?: boolean }
@@ -281,6 +412,9 @@ export interface LorcanaSavedDeck {
   archetype?: string;
   description?: string;
   isStarter?: boolean;
+  isBuiltin?: boolean;
+  source?: string;
+  sourceLabel?: string;
   entries: Array<{ definitionId: string; quantity: number }>;
   definitions: Record<string, LorcanaCardDefinition>;
   updatedAt: number;
@@ -294,6 +428,9 @@ export interface LorcanaDeckValidationIssue {
     | 'too_many_copies'
     | 'missing_definition'
     | 'illegal_card'
+    | 'banned_card'
+    | 'unknown_card'
+    | 'invalid_quantity'
     | 'unverified_legality';
   message: string;
   cardName?: string;

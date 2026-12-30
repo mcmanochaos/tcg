@@ -10,7 +10,7 @@ import {
   parseLorcastCard,
   type RawLorcastCard,
 } from '../../shared/games/lorcana/cardCatalog.ts';
-import { LORCANA_STARTER_DECKS } from '../../shared/games/lorcana/starterDecks.ts';
+import { LORCANA_META_DECKS } from '../../shared/games/lorcana/metaDecks.ts';
 import type { LorcanaCardDefinition, LorcanaSavedDeck } from '../../shared/games/lorcana/types.ts';
 
 const CACHE_STORAGE_KEY = 'mesatcg:lorcana-card-cache:v1';
@@ -263,7 +263,7 @@ export function hydrateLorcanaDeckFromCache(deck: LorcanaSavedDeck): LorcanaSave
 
 export function hydrateLorcanaStarterDecksFromCache(): void {
   loadCacheFromStorage();
-  for (const deck of LORCANA_STARTER_DECKS) {
+  for (const deck of LORCANA_META_DECKS) {
     for (const [id, def] of Object.entries(deck.definitions)) {
       const cached = getCachedLorcanaCard(def.fullName);
       if (cached && (!hasLorcanaAvifImages(def) || !def.legalities?.core)) {
@@ -311,7 +311,7 @@ export function preloadLorcanaStarterDecks(): Promise<void> {
 
   hydrateLorcanaStarterDecksFromCache();
   const missingMap = new Map<string, LorcanaFetchQuery>();
-  for (const deck of LORCANA_STARTER_DECKS) {
+  for (const deck of LORCANA_META_DECKS) {
     for (const def of Object.values(deck.definitions)) {
       if (!hasLorcanaAvifImages(def)) {
         missingMap.set(normalizeLorcanaLookupKey(def.fullName), {
@@ -332,7 +332,7 @@ export function preloadLorcanaStarterDecks(): Promise<void> {
 
   preloadPromise = fetchLorcanaCards(Array.from(missingMap.values()))
     .then(({ cards }) => {
-      for (const deck of LORCANA_STARTER_DECKS) {
+      for (const deck of LORCANA_META_DECKS) {
         for (const [id, def] of Object.entries(deck.definitions)) {
           const key = normalizeLorcanaLookupKey(def.fullName);
           const fetched = cards[key] ?? getCachedLorcanaCard(def.fullName);

@@ -81,9 +81,11 @@ export const OP_BUILTIN_DECK_META: OpDeckMeta[] = [
 ];
 
 export const LORCANA_BUILTIN_DECK_META: LorcanaDeckMeta[] = [
-  {"id": "lorcana-starter-amber-amethyst", "name": "Reino Encantado (Âmbar / Ametista)", "description": "Deck equilibrado de 60 cartas focado em Lore rápido, protetores Bodyguard, compra de cartas e cura.", "isStarter": true},
-  {"id": "lorcana-starter-ruby-emerald", "name": "Chama & Astúcia (Rubi / Esmeralda)", "description": "Deck agressivo de 60 cartas com Rush, Challenger +2, Evasive, Resist +1 e dano direto.", "isStarter": true},
-  {"id": "lorcana-starter-sapphire-steel", "name": "Fortaleza de Aço (Safira / Aço)", "description": "Deck de 60 cartas focado em Ramp de Inkwell, dano direto, Resist +2, Bodyguard e Shift.", "isStarter": true},
+  {"id": "lorcana-meta-emerald-steel-evasive", "name": "Emerald/Steel Evasive (Esmeralda / Aço)", "description": "Meta Core Constructed: enxame de personagens baratos com Evasive questando todo turno, com Elinor premiando o time largo. Lista 7º lugar do DLC Tampa (18–20/12/2026, Donald Ye).", "isStarter": false},
+  {"id": "lorcana-meta-amber-emerald-circle", "name": "Amber/Emerald Circle of Life (Âmbar / Esmeralda)", "description": "Meta Core Constructed: songs limpam a mesa e Circle of Life (Sing Together) revive um personagem do descarte de graça. Lista 4º lugar do DLC Tampa (18–20/12/2026, Matthew Peddle).", "isStarter": false},
+  {"id": "lorcana-meta-amber-sapphire-detectives", "name": "Amber/Sapphire Detectives (Âmbar / Safira)", "description": "Meta Core Constructed: sinergia Detective — jogar 2 personagens por turno gera ramp e compra, e Judy Hopps - Lead Detective dá Alert e Resist +2 ao time. Lista 3º lugar do DLC Tampa (18–20/12/2026, Scott Page).", "isStarter": false},
+  {"id": "lorcana-meta-amber-amethyst-demona", "name": "Amber/Amethyst Midrange Demona (Âmbar / Ametista)", "description": "Meta Core Constructed: curve-out com o personagem mais forte a cada turno; Demona exerce o time oponente ao entrar e a location Merlin’s Shop converte controle em lore. Lista campeã do DLC Tampa (18–20/12/2026, Jared Shorter).", "isStarter": false},
+  {"id": "lorcana-meta-amethyst-emerald-retro", "name": "Amethyst/Emerald Retro (Ametista / Esmeralda)", "description": "Meta Core Constructed: Retro Evolution Device banisha um personagem seu para jogar de graça outro de custo até 2 maior; songs danificam a mesa para Prince Phillip limpar. Lista campeã do Comic Con Chattanooga CCQ (07/11/2026, Fungus).", "isStarter": false},
 ];
 
 export const GUNDAM_BUILTIN_DECK_META: GundamDeckMeta[] = [

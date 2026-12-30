@@ -1,3 +1,4 @@
+import { LORCANA_META_DECKS } from './metaDecks.ts';
 import { LORCANA_CARD_CATALOG } from './starterDecks.ts';
 import type {
   LorcanaCardDefinition,
@@ -78,7 +79,10 @@ export function normalizeLorcanaLooseKey(fullName: string): string {
 
 export const LORCANA_BUILTIN_CATALOG: Record<string, LorcanaCardDefinition> = (() => {
   const index: Record<string, LorcanaCardDefinition> = {};
-  for (const def of Object.values(LORCANA_CARD_CATALOG)) {
+  // Starters legados entram no catálogo (importação/compatibilidade);
+  // os decks do meta têm prioridade nas definições compartilhadas.
+  const metaDefs = LORCANA_META_DECKS.flatMap((deck) => Object.values(deck.definitions));
+  for (const def of [...Object.values(LORCANA_CARD_CATALOG), ...metaDefs]) {
     index[def.id] = def;
     index[normalizeLorcanaLookupKey(def.fullName)] = def;
   }
@@ -112,10 +116,14 @@ function parseKeywords(
   text: string,
 ): {
   keywords: LorcanaKeyword[];
-  keywordValues?: Partial<Record<'challenger' | 'resist' | 'singer' | 'shift', number>>;
+  keywordValues?: Partial<
+    Record<'challenger' | 'resist' | 'singer' | 'shift' | 'boost' | 'sing_together', number>
+  >;
 } {
   const found = new Set<LorcanaKeyword>();
-  const values: Partial<Record<'challenger' | 'resist' | 'singer' | 'shift', number>> = {};
+  const values: Partial<
+    Record<'challenger' | 'resist' | 'singer' | 'shift' | 'boost' | 'sing_together', number>
+  > = {};
 
   const tokens = Array.isArray(rawKeywords)
     ? rawKeywords.filter((k): k is string => typeof k === 'string')
@@ -129,6 +137,7 @@ function parseKeywords(
     'ward',
     'reckless',
     'support',
+    'alert',
   ];
   for (const kw of simpleKeywords) {
     // Only the API keyword list counts: card text mentioning a keyword is
@@ -172,10 +181,39 @@ function parseKeywords(
     }
   }
 
+  const boostMatch = combined.match(/\bboost\s*(\d+)/i);
+  if (tokens.some((t) => t.toLowerCase().startsWith('boost'))) {
+    found.add('boost');
+    if (boostMatch) {
+      values.boost = Number.parseInt(boostMatch[1], 10);
+    }
+  }
+
+  const singTogetherMatch = combined.match(/\bsing together\s*(\d+)/i);
+  if (tokens.some((t) => t.toLowerCase().startsWith('sing together'))) {
+    found.add('sing_together');
+    if (singTogetherMatch) {
+      values.sing_together = Number.parseInt(singTogetherMatch[1], 10);
+    }
+  }
+
   return {
     keywords: Array.from(found),
     keywordValues: Object.keys(values).length > 0 ? values : undefined,
   };
+}
+
+function parseShiftBaseNames(text: string, cardName: string): string[] | undefined {
+  const match = text.match(/characters named ([^.]+)\.\)/i);
+  if (!match) return undefined;
+  const names = match[1]
+    .split(/\s+or\s+/i)
+    .map((n) => n.trim())
+    .filter(Boolean);
+  if (names.length === 0 || (names.length === 1 && names[0] === cardName)) {
+    return undefined;
+  }
+  return names;
 }
 
 function cleanUrl(value: string | null | undefined): string | undefined {
@@ -235,6 +273,7 @@ export function parseLorcastCard(raw: RawLorcastCard): LorcanaCardDefinition | n
     moveCost: typeof raw.move_cost === 'number' && Number.isFinite(raw.move_cost) ? raw.move_cost : undefined,
     keywords,
     keywordValues,
+    shiftBaseNames: parseShiftBaseNames(text, rawName),
     text,
     imageUrl,
     imageUris,

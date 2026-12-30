@@ -27,22 +27,33 @@ import { soundEngine } from '../../lib/sound.ts';
 import { getLorcanaCardImageUrl } from '../../../shared/games/lorcana/cardCatalog.ts';
 import {
   describeStructuredEffect,
+  getActivatableEffects,
   getCardStructuredEffects,
   getEffectTargetKind,
 } from '../../../shared/games/lorcana/effects.ts';
+import { GameTutorialButton } from '../../components/GameTutorial.tsx';
 import {
   LORCANA_WIN_LORE,
   canActivateAbility,
   canCharacterChallenge,
   canCharacterQuest,
+  canSingTogether,
+  getEligibleSingTogetherSingers,
   getEligibleSingers,
   getLegalChallengeTargets,
   getLegalEffectTargets,
+  getLorcanaPlayCost,
+  getQuestLore,
   getRecklessMandatoryChallengers,
   getShiftCost,
+  getSingTogetherValue,
+  getSingerValue,
   getSupportTargets,
   getValidLocationsForCharacter,
   getValidShiftTargets,
+  hasEffectiveSupport,
+  isLookTopKeepable,
+  lorcanaEffectConditionMet,
 } from '../../../shared/games/lorcana/rules.ts';
 import {
   LORCANA_INK_LABELS,
@@ -52,6 +63,7 @@ import {
   type LorcanaAction,
   type LorcanaCardDefinition,
   type LorcanaCardInstance,
+  type LorcanaEffectAction,
   type LorcanaEffectTargetKind,
   type LorcanaGameState,
   type LorcanaInk,
@@ -336,12 +348,15 @@ export function LorcanaTable({
     | null
     | { kind: 'challenge'; attackerId: string }
     | { kind: 'sing'; songCardId: string }
+    | { kind: 'sing_together'; songCardId: string; singerIds: string[] }
+    | { kind: 'discard_cost'; cardId: string; effectIndex: number }
     | { kind: 'shift'; shiftCardId: string }
     | { kind: 'move'; charCardId: string }
     | { kind: 'support'; questerId: string }
     | {
         kind: 'effect_target';
         targetKind: LorcanaEffectTargetKind;
+        action?: LorcanaEffectAction;
         label: string;
         onConfirm: (targetId?: string) => void;
       };
@@ -349,6 +364,7 @@ export function LorcanaTable({
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [pendingMode, setPendingMode] = useState<PendingMode>(null);
   const [lookTopChosenId, setLookTopChosenId] = useState<string | null>(null);
+  const [choiceSelected, setChoiceSelected] = useState<Set<string>>(new Set());
   const [mulliganSelected, setMulliganSelected] = useState<Set<string>>(new Set());
   const [zoomCard, setZoomCard] = useState<{ def: LorcanaCardDefinition; inst?: LorcanaCardInstance } | null>(null);
   const [hoverInfo, setHoverInfo] = useState<{ def: LorcanaCardDefinition; inst?: LorcanaCardInstance } | null>(null);
@@ -435,11 +451,11 @@ export function LorcanaTable({
 
   useEffect(() => {
     if (state.pendingLookTop && state.pendingLookTop.playerId === playerId) {
-      const { cardIds, keepType } = state.pendingLookTop;
+      const { cardIds } = state.pendingLookTop;
       const firstEligible = cardIds.find((cid) => {
-        if (!keepType) return true;
         const inst = state.cards[cid];
-        return inst && state.definitions[inst.definitionId]?.type === keepType;
+        const def = inst ? state.definitions[inst.definitionId] : undefined;
+        return def && isLookTopKeepable(def, state.pendingLookTop!);
       });
       setLookTopChosenId(firstEligible ?? null);
     } else {
@@ -452,7 +468,12 @@ export function LorcanaTable({
   const isMyTurn = state.activePlayerId === playerId;
   const mulliganPending = Boolean(localPlayer && !localPlayer.mulliganDone);
   const canActMain =
-    isMyTurn && state.phase === 'main' && !state.winnerId && !state.pendingLookTop && !mulliganPending;
+    isMyTurn &&
+    state.phase === 'main' &&
+    !state.winnerId &&
+    !state.pendingLookTop &&
+    !state.pendingChoice &&
+    !mulliganPending;
 
   useEffect(() => {
     if (selectedCardId && !state.cards[selectedCardId]) setSelectedCardId(null);
@@ -461,6 +482,10 @@ export function LorcanaTable({
   useEffect(() => {
     if (!canActMain) setPendingMode(null);
   }, [canActMain]);
+
+  useEffect(() => {
+    setChoiceSelected(new Set());
+  }, [state.pendingChoice]);
 
   const engineView = state as unknown as LorcanaGameState;
 
@@ -489,7 +514,19 @@ export function LorcanaTable({
       return q ? new Set(getSupportTargets(engineView, playerId, q)) : new Set<string>();
     }
     if (pendingMode.kind === 'effect_target') {
-      return new Set(getLegalEffectTargets(engineView, playerId, pendingMode.targetKind));
+      return new Set(
+        getLegalEffectTargets(engineView, playerId, pendingMode.targetKind, pendingMode.action),
+      );
+    }
+    if (pendingMode.kind === 'sing_together') {
+      const song = state.cards[pendingMode.songCardId];
+      const sDef = song ? state.definitions[song.definitionId] : undefined;
+      return sDef
+        ? new Set(getEligibleSingTogetherSingers(engineView, playerId, sDef))
+        : new Set<string>();
+    }
+    if (pendingMode.kind === 'discard_cost') {
+      return new Set(state.players[playerId]?.zones.hand ?? []);
     }
     return new Set<string>();
   }, [pendingMode, state.cards, state.definitions, engineView, playerId]);
@@ -518,20 +555,29 @@ export function LorcanaTable({
 
   const runWithOptionalEffectTarget = (
     def: LorcanaCardDefinition,
-    trigger: 'on_play' | 'on_quest' | 'activate_exert',
+    trigger: 'on_play' | 'on_quest' | 'activate_exert' | 'activate',
     execute: (targetId?: string) => void,
     effectIndex?: number,
+    sourceCardId?: string,
   ) => {
-    const effects = getCardStructuredEffects(def, trigger);
+    const effects =
+      trigger === 'activate' || trigger === 'activate_exert'
+        ? getActivatableEffects(def)
+        : getCardStructuredEffects(def, trigger);
     const list = effectIndex !== undefined ? (effects[effectIndex] ? [effects[effectIndex]] : []) : effects;
-    const targeted = list.find((e) => getEffectTargetKind(e.action) !== 'none');
+    const targeted = list.find(
+      (e) =>
+        getEffectTargetKind(e.action) !== 'none' &&
+        (!sourceCardId || lorcanaEffectConditionMet(engineView, playerId, sourceCardId, e)),
+    );
     if (targeted) {
       const targetKind = getEffectTargetKind(targeted.action);
-      const legal = getLegalEffectTargets(engineView, playerId, targetKind);
+      const legal = getLegalEffectTargets(engineView, playerId, targetKind, targeted.action);
       if (legal.length > 0) {
         setPendingMode({
           kind: 'effect_target',
           targetKind,
+          action: targeted.action,
           label: `${def.fullName}: escolha o alvo (${describeStructuredEffect(targeted)})`,
           onConfirm: (targetId) => {
             execute(targetId);
@@ -570,14 +616,20 @@ export function LorcanaTable({
           const songCard = state.cards[pendingMode.songCardId];
           const songDef = songCard ? state.definitions[songCard.definitionId] : undefined;
           if (songCard && songDef) {
-            runWithOptionalEffectTarget(songDef, 'on_play', (targetId) => {
-              dispatch({
-                type: 'play_card',
-                cardInstanceId: songCard.instanceId,
-                singerInstanceId: cardId,
-                targetInstanceId: targetId,
-              });
-            });
+            runWithOptionalEffectTarget(
+              songDef,
+              'on_play',
+              (targetId) => {
+                dispatch({
+                  type: 'play_card',
+                  cardInstanceId: songCard.instanceId,
+                  singerInstanceId: cardId,
+                  targetInstanceId: targetId,
+                });
+              },
+              undefined,
+              songCard.instanceId,
+            );
           } else {
             setPendingMode(null);
           }
@@ -587,14 +639,20 @@ export function LorcanaTable({
           const shiftCard = state.cards[pendingMode.shiftCardId];
           const shiftDef = shiftCard ? state.definitions[shiftCard.definitionId] : undefined;
           if (shiftCard && shiftDef) {
-            runWithOptionalEffectTarget(shiftDef, 'on_play', (targetId) => {
-              dispatch({
-                type: 'shift_card',
-                cardInstanceId: shiftCard.instanceId,
-                shiftTargetId: cardId,
-                targetInstanceId: targetId,
-              });
-            });
+            runWithOptionalEffectTarget(
+              shiftDef,
+              'on_play',
+              (targetId) => {
+                dispatch({
+                  type: 'shift_card',
+                  cardInstanceId: shiftCard.instanceId,
+                  shiftTargetId: cardId,
+                  targetInstanceId: targetId,
+                });
+              },
+              undefined,
+              shiftCard.instanceId,
+            );
           } else {
             setPendingMode(null);
           }
@@ -622,6 +680,37 @@ export function LorcanaTable({
         }
         if (pendingMode.kind === 'effect_target') {
           pendingMode.onConfirm(cardId);
+          return;
+        }
+        if (pendingMode.kind === 'sing_together') {
+          const singerIds = pendingMode.singerIds.includes(cardId)
+            ? pendingMode.singerIds.filter((id) => id !== cardId)
+            : [...pendingMode.singerIds, cardId];
+          setPendingMode({ ...pendingMode, singerIds });
+          return;
+        }
+        if (pendingMode.kind === 'discard_cost') {
+          const source = state.cards[pendingMode.cardId];
+          const sourceDef = source ? state.definitions[source.definitionId] : undefined;
+          if (source && sourceDef) {
+            runWithOptionalEffectTarget(
+              sourceDef,
+              'activate',
+              (targetId) => {
+                dispatch({
+                  type: 'activate_ability',
+                  cardInstanceId: source.instanceId,
+                  effectIndex: pendingMode.effectIndex,
+                  targetInstanceId: targetId,
+                  discardCardId: cardId,
+                });
+              },
+              pendingMode.effectIndex,
+              source.instanceId,
+            );
+          } else {
+            setPendingMode(null);
+          }
           return;
         }
       }
@@ -871,13 +960,17 @@ export function LorcanaTable({
       !localPlayer.inkedThisTurn &&
       selectedDef.inkable,
   );
+  const selectedPlayCost =
+    selectedDef && selectedInst
+      ? getLorcanaPlayCost(engineView, playerId, selectedDef).cost
+      : (selectedDef?.cost ?? 0);
   const canPlaySelected = Boolean(
     canActMain &&
       selectedInst &&
       selectedDef &&
       selectedInst.ownerId === playerId &&
       selectedInst.zone === 'hand' &&
-      localPlayer.inkwellReady >= selectedDef.cost,
+      localPlayer.inkwellReady >= selectedPlayCost,
   );
   const canQuestSelected = Boolean(
     canActMain &&
@@ -902,6 +995,20 @@ export function LorcanaTable({
     }
     return getEligibleSingers(engineView, playerId, selectedDef);
   }, [canActMain, selectedInst, selectedDef, playerId, engineView]);
+  const canSingTogetherSelected = Boolean(
+    canActMain &&
+      selectedInst &&
+      selectedDef &&
+      selectedInst.ownerId === playerId &&
+      selectedInst.zone === 'hand' &&
+      selectedDef.type === 'Song' &&
+      getSingTogetherValue(selectedDef) !== null &&
+      getEligibleSingTogetherSingers(engineView, playerId, selectedDef).reduce(
+        (sum, cid) =>
+          sum + getSingerValue(state.definitions[state.cards[cid]!.definitionId]!),
+        0,
+      ) >= (getSingTogetherValue(selectedDef) ?? selectedDef.cost),
+  );
   const selectedShiftCost = selectedDef ? getShiftCost(selectedDef) : null;
   const validShiftTargets = useMemo(() => {
     if (
@@ -911,7 +1018,8 @@ export function LorcanaTable({
       selectedInst.ownerId !== playerId ||
       selectedInst.zone !== 'hand' ||
       selectedShiftCost === null ||
-      localPlayer.inkwellReady < selectedShiftCost
+      localPlayer.inkwellReady <
+        getLorcanaPlayCost(engineView, playerId, selectedDef, selectedShiftCost, true).cost
     ) {
       return [];
     }
@@ -935,7 +1043,7 @@ export function LorcanaTable({
       !canQuestSelected ||
       !selectedInst ||
       !selectedDef ||
-      !selectedDef.keywords.includes('support')
+      !hasEffectiveSupport(engineView, selectedInst)
     ) {
       return [];
     }
@@ -951,7 +1059,7 @@ export function LorcanaTable({
     ) {
       return [];
     }
-    return getCardStructuredEffects(selectedDef, 'activate_exert').map((effect, index) => ({
+    return getActivatableEffects(selectedDef).map((effect, index) => ({
       effect,
       index,
       check: canActivateAbility(engineView, playerId, selectedInst, effect),
@@ -1005,6 +1113,7 @@ export function LorcanaTable({
         </div>
 
         <div className="flex items-center gap-1" ref={menuRef}>
+          <GameTutorialButton game="lorcana" />
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
@@ -1145,7 +1254,58 @@ export function LorcanaTable({
             {pendingMode.kind === 'support' &&
               'Support: clique em um Character aliado destacado para somar Força até o fim do turno.'}
             {pendingMode.kind === 'effect_target' && pendingMode.label}
+            {pendingMode.kind === 'discard_cost' &&
+              'Escolha 1 carta da sua mão para descartar como custo da habilidade.'}
+            {pendingMode.kind === 'sing_together' &&
+              (() => {
+                const song = state.cards[pendingMode.songCardId];
+                const sDef = song ? state.definitions[song.definitionId] : undefined;
+                const needed = sDef ? (getSingTogetherValue(sDef) ?? sDef.cost) : 0;
+                const total = pendingMode.singerIds.reduce((sum, cid) => {
+                  const d = state.definitions[state.cards[cid]?.definitionId];
+                  return sum + (d ? getSingerValue(d) : 0);
+                }, 0);
+                return `Sing Together: clique nos Characters que vão cantar juntos (${total}/${needed}).`;
+              })()}
           </span>
+          {pendingMode.kind === 'sing_together' && (
+            <button
+              type="button"
+              disabled={
+                !(() => {
+                  const song = state.cards[pendingMode.songCardId];
+                  const sDef = song ? state.definitions[song.definitionId] : undefined;
+                  return (
+                    sDef &&
+                    canSingTogether(engineView, playerId, pendingMode.singerIds, sDef).ok
+                  );
+                })()
+              }
+              onClick={() => {
+                const song = state.cards[pendingMode.songCardId];
+                const sDef = song ? state.definitions[song.definitionId] : undefined;
+                if (!song || !sDef) return;
+                const singerIds = pendingMode.singerIds;
+                runWithOptionalEffectTarget(
+                  sDef,
+                  'on_play',
+                  (targetId) => {
+                    dispatch({
+                      type: 'play_card',
+                      cardInstanceId: song.instanceId,
+                      singerInstanceIds: singerIds,
+                      targetInstanceId: targetId,
+                    });
+                  },
+                  undefined,
+                  song.instanceId,
+                );
+              }}
+              className="rounded bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-slate-950 disabled:opacity-40"
+            >
+              Cantar juntos
+            </button>
+          )}
           {pendingMode.kind === 'effect_target' && (
             <button
               type="button"
@@ -1286,37 +1446,51 @@ export function LorcanaTable({
                 <button
                   type="button"
                   onClick={() =>
-                    runWithOptionalEffectTarget(selectedDef, 'on_play', (targetId) => {
-                      dispatch({
-                        type: 'play_card',
-                        cardInstanceId: selectedInst.instanceId,
-                        targetInstanceId: targetId,
-                      });
-                    })
+                    runWithOptionalEffectTarget(
+                      selectedDef,
+                      'on_play',
+                      (targetId) => {
+                        dispatch({
+                          type: 'play_card',
+                          cardInstanceId: selectedInst.instanceId,
+                          targetInstanceId: targetId,
+                        });
+                      },
+                      undefined,
+                      selectedInst.instanceId,
+                    )
                   }
                   className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-400"
                 >
-                  <Play className="h-3 w-3" /> Jogar ({selectedDef.cost})
+                  <Play className="h-3 w-3" /> Jogar ({selectedPlayCost})
                 </button>
               )}
 
-              {canPlaySelected && selectedDef.keywords.includes('bodyguard') && (
+              {canPlaySelected &&
+                (selectedDef.keywords.includes('bodyguard') ||
+                  selectedDef.fullName === 'Mickey Mouse - Expedition Leader') && (
                 <button
                   type="button"
                   title="Bodyguard: pode entrar em jogo exerted para proteger seus Characters"
                   onClick={() =>
-                    runWithOptionalEffectTarget(selectedDef, 'on_play', (targetId) => {
-                      dispatch({
-                        type: 'play_card',
-                        cardInstanceId: selectedInst.instanceId,
-                        targetInstanceId: targetId,
-                        enterExerted: true,
-                      });
-                    })
+                    runWithOptionalEffectTarget(
+                      selectedDef,
+                      'on_play',
+                      (targetId) => {
+                        dispatch({
+                          type: 'play_card',
+                          cardInstanceId: selectedInst.instanceId,
+                          targetInstanceId: targetId,
+                          enterExerted: true,
+                        });
+                      },
+                      undefined,
+                      selectedInst.instanceId,
+                    )
                   }
                   className="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/25"
                 >
-                  <Shield className="h-3 w-3" /> Jogar exerted (Bodyguard)
+                  <Shield className="h-3 w-3" /> Jogar exerted
                 </button>
               )}
 
@@ -1332,6 +1506,22 @@ export function LorcanaTable({
                 </button>
               )}
 
+              {canSingTogetherSelected && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPendingMode({
+                      kind: 'sing_together',
+                      songCardId: selectedInst.instanceId,
+                      singerIds: [],
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg bg-violet-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-violet-400"
+                >
+                  <Music className="h-3 w-3" /> Sing Together
+                </button>
+              )}
+
               {validShiftTargets.length > 0 && selectedShiftCost !== null && (
                 <button
                   type="button"
@@ -1340,7 +1530,8 @@ export function LorcanaTable({
                   }
                   className="inline-flex items-center gap-1 rounded-lg bg-fuchsia-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-fuchsia-400"
                 >
-                  <Sparkles className="h-3 w-3" /> Shift ({selectedShiftCost})
+                  <Sparkles className="h-3 w-3" /> Shift (
+                  {getLorcanaPlayCost(engineView, playerId, selectedDef, selectedShiftCost, true).cost})
                 </button>
               )}
 
@@ -1360,17 +1551,23 @@ export function LorcanaTable({
                 <button
                   type="button"
                   onClick={() =>
-                    runWithOptionalEffectTarget(selectedDef, 'on_quest', (targetId) => {
-                      dispatch({
-                        type: 'quest',
-                        cardInstanceId: selectedInst.instanceId,
-                        targetInstanceId: targetId,
-                      });
-                    })
+                    runWithOptionalEffectTarget(
+                      selectedDef,
+                      'on_quest',
+                      (targetId) => {
+                        dispatch({
+                          type: 'quest',
+                          cardInstanceId: selectedInst.instanceId,
+                          targetInstanceId: targetId,
+                        });
+                      },
+                      undefined,
+                      selectedInst.instanceId,
+                    )
                   }
                   className="inline-flex items-center gap-1 rounded-lg bg-purple-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-purple-400"
                 >
-                  <Sparkles className="h-3 w-3" /> Quest (+{selectedDef.lore ?? 0})
+                  <Sparkles className="h-3 w-3" /> Quest (+{getQuestLore(engineView, selectedInst)})
                 </button>
               )}
 
@@ -1392,10 +1589,18 @@ export function LorcanaTable({
                   type="button"
                   disabled={!check.ok}
                   title={check.reason ?? describeStructuredEffect(effect)}
-                  onClick={() =>
+                  onClick={() => {
+                    if (effect.discardCost) {
+                      setPendingMode({
+                        kind: 'discard_cost',
+                        cardId: selectedInst.instanceId,
+                        effectIndex: index,
+                      });
+                      return;
+                    }
                     runWithOptionalEffectTarget(
                       selectedDef,
-                      'activate_exert',
+                      'activate',
                       (targetId) => {
                         dispatch({
                           type: 'activate_ability',
@@ -1405,8 +1610,9 @@ export function LorcanaTable({
                         });
                       },
                       index,
-                    )
-                  }
+                      selectedInst.instanceId,
+                    );
+                  }}
                   className="inline-flex items-center gap-1 rounded-lg bg-cyan-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-cyan-500 disabled:opacity-45"
                 >
                   <Zap className="h-3 w-3" /> Ativar: {describeStructuredEffect(effect)}
@@ -1574,9 +1780,11 @@ export function LorcanaTable({
                 {state.pendingLookTop.sourceCardName} — Olhe o topo ({state.pendingLookTop.cardIds.length})
               </h2>
               <p className="text-xs text-slate-400">
-                {state.pendingLookTop.keepType
-                  ? `Visão privada: você pode colocar 1 carta do tipo ${state.pendingLookTop.keepType} na mão; as demais vão para o fundo do deck.`
-                  : 'Visão privada: escolha 1 carta para colocar na mão; as demais irão para o fundo do deck.'}
+                {state.pendingLookTop.keepClassifications?.length
+                  ? `Visão privada: você pode revelar 1 carta ${state.pendingLookTop.keepClassifications.join('/')} e colocá-la na mão; as demais vão para o fundo do deck.`
+                  : state.pendingLookTop.keepTypes?.length || state.pendingLookTop.keepType
+                    ? `Visão privada: você pode colocar 1 carta do tipo ${(state.pendingLookTop.keepTypes ?? [state.pendingLookTop.keepType]).join('/')} na mão; as demais vão para o fundo do deck.`
+                    : 'Visão privada: escolha 1 carta para colocar na mão; as demais irão para o fundo do deck.'}
               </p>
             </div>
 
@@ -1585,8 +1793,7 @@ export function LorcanaTable({
                 const inst = state.cards[cid];
                 const def = inst ? state.definitions[inst.definitionId] : undefined;
                 if (!inst || !def) return null;
-                const eligible =
-                  !state.pendingLookTop!.keepType || def.type === state.pendingLookTop!.keepType;
+                const eligible = isLookTopKeepable(def, state.pendingLookTop!);
                 return (
                   <div
                     key={cid}
@@ -1594,7 +1801,7 @@ export function LorcanaTable({
                     title={
                       eligible
                         ? def.fullName
-                        : `${def.fullName} — não é ${state.pendingLookTop!.keepType}, vai para o fundo`
+                        : `${def.fullName} — não pode ser revelada, vai para o fundo`
                     }
                   >
                     <LorcanaCardTile
@@ -1643,6 +1850,84 @@ export function LorcanaTable({
                   Colocar na mão
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pending choice modal (discard picks, Circle of Life, revealed hand...) */}
+      {state.pendingChoice && state.pendingChoice.playerId === playerId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
+          <div className="mesa-panel flex max-h-[90vh] w-full max-w-2xl flex-col gap-4 rounded-2xl p-5">
+            <div>
+              <h2 className="text-base font-bold text-white">
+                {state.pendingChoice.sourceCardName}
+              </h2>
+              <p className="text-xs text-slate-400">{state.pendingChoice.prompt}</p>
+              <p className="text-[11px] text-slate-500">
+                Selecionadas: {choiceSelected.size}
+                {state.pendingChoice.min === state.pendingChoice.max
+                  ? ` de ${state.pendingChoice.min}`
+                  : ` (mínimo ${state.pendingChoice.min}, máximo ${state.pendingChoice.max})`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-2.5 overflow-y-auto py-1">
+              {state.pendingChoice.cardIds.map((cid) => {
+                const inst = state.cards[cid];
+                const def = inst ? state.definitions[inst.definitionId] : undefined;
+                if (!inst || !def) return null;
+                const isSelected = choiceSelected.has(cid);
+                return (
+                  <LorcanaCardTile
+                    key={cid}
+                    def={def}
+                    inst={inst}
+                    size="md"
+                    selected={isSelected}
+                    onClick={() => {
+                      setChoiceSelected((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(cid)) {
+                          next.delete(cid);
+                        } else if (next.size < state.pendingChoice!.max) {
+                          next.add(cid);
+                        } else if (state.pendingChoice!.max === 1) {
+                          next.clear();
+                          next.add(cid);
+                        }
+                        return next;
+                      });
+                    }}
+                    onInspect={() => setZoomCard({ def, inst })}
+                  />
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800 pt-3">
+              {state.pendingChoice.min === 0 && (
+                <button
+                  type="button"
+                  onClick={() => dispatch({ type: 'resolve_choice', cardIds: [] })}
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                >
+                  Não usar / nenhum
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={
+                  choiceSelected.size < state.pendingChoice.min ||
+                  choiceSelected.size > state.pendingChoice.max
+                }
+                onClick={() =>
+                  dispatch({ type: 'resolve_choice', cardIds: [...choiceSelected] })
+                }
+                className="rounded-lg bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40"
+              >
+                Confirmar
+              </button>
             </div>
           </div>
         </div>

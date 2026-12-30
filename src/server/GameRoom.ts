@@ -16,10 +16,9 @@ import type {
 } from '../shared/games/onepiece/types.ts';
 import { executeSafeLorcanaBotStep } from '../shared/games/lorcana/botAI.ts';
 import { createInitialLorcanaState, lorcanaGameAdapter } from '../shared/games/lorcana/engine.ts';
-import {
-  getLorcanaStarterDeckById,
-  LORCANA_STARTER_DECKS,
-} from '../shared/games/lorcana/starterDecks.ts';
+import { getLorcanaMetaDeckById, LORCANA_META_DECKS } from '../shared/games/lorcana/metaDecks.ts';
+import { validateLorcanaSavedDeck } from '../shared/games/lorcana/rules.ts';
+import { getLorcanaStarterDeckById } from '../shared/games/lorcana/starterDecks.ts';
 import { executeSafeGundamBotStep } from '../shared/games/gundam/botAI.ts';
 import { createInitialGundamState, gundamGameAdapter } from '../shared/games/gundam/engine.ts';
 import { getGundamMetaDeckById, GUNDAM_META_DECKS } from '../shared/games/gundam/metaDecks.ts';
@@ -565,7 +564,7 @@ export class GameRoom extends DurableObject<Env> {
           meta.gameType === 'onepiece'
             ? OP_META_DECKS[meta.seats.length % OP_META_DECKS.length]
             : meta.gameType === 'lorcana'
-              ? LORCANA_STARTER_DECKS[meta.seats.length % LORCANA_STARTER_DECKS.length]
+              ? LORCANA_META_DECKS[meta.seats.length % LORCANA_META_DECKS.length]
               : meta.gameType === 'gundam'
                 ? GUNDAM_META_DECKS[meta.seats.length % GUNDAM_META_DECKS.length]
                 : STARTER_DECKS[meta.seats.length % STARTER_DECKS.length];
@@ -646,6 +645,15 @@ export class GameRoom extends DurableObject<Env> {
             this.sendJson(ws, { type: 'error', code: 'invalid_deck', message: 'Deck de Lorcana inválido.' });
             return;
           }
+          const validation = validateLorcanaSavedDeck(deck);
+          if (!validation.valid) {
+            this.sendJson(ws, {
+              type: 'error',
+              code: 'invalid_deck',
+              message: validation.issues.filter((i) => i.level === 'error').map((i) => i.message).join(' '),
+            });
+            return;
+          }
           this.decks[actorId] = deck;
           seat.deckId = deck.id;
           seat.deckName = deck.name;
@@ -704,8 +712,11 @@ export class GameRoom extends DurableObject<Env> {
                 : undefined) ??
               OP_META_DECKS[meta.seats.length % OP_META_DECKS.length]
             : meta.gameType === 'lorcana'
-              ? (parsed.deckId ? getLorcanaStarterDeckById(parsed.deckId) : undefined) ??
-                LORCANA_STARTER_DECKS[meta.seats.length % LORCANA_STARTER_DECKS.length]
+              ? (parsed.deckId
+                  ? getLorcanaMetaDeckById(parsed.deckId) ??
+                    getLorcanaStarterDeckById(parsed.deckId)
+                  : undefined) ??
+                LORCANA_META_DECKS[meta.seats.length % LORCANA_META_DECKS.length]
               : meta.gameType === 'gundam'
                 ? (parsed.deckId ? getGundamMetaDeckById(parsed.deckId) : undefined) ??
                   GUNDAM_META_DECKS[meta.seats.length % GUNDAM_META_DECKS.length]
@@ -820,7 +831,7 @@ export class GameRoom extends DurableObject<Env> {
           for (let i = 0; i < meta.seats.length; i++) {
             const s = meta.seats[i];
             if (!this.decks[s.playerId]) {
-              this.decks[s.playerId] = LORCANA_STARTER_DECKS[i % LORCANA_STARTER_DECKS.length];
+              this.decks[s.playerId] = LORCANA_META_DECKS[i % LORCANA_META_DECKS.length];
               s.deckId = this.decks[s.playerId].id;
               s.deckName = this.decks[s.playerId].name;
             }

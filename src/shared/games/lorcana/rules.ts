@@ -1,11 +1,15 @@
 import type {
   LorcanaCardDefinition,
   LorcanaCardInstance,
+  LorcanaCardType,
   LorcanaDeckValidationIssue,
   LorcanaDeckValidationResult,
+  LorcanaEffectAction,
   LorcanaEffectTargetKind,
   LorcanaGameState,
   LorcanaInk,
+  LorcanaKeyword,
+  LorcanaSavedDeck,
   LorcanaStructuredEffect,
 } from './types.ts';
 
@@ -16,7 +20,27 @@ export const LORCANA_MAX_COPIES = 4;
 export const LORCANA_OPENING_HAND = 7;
 
 export function normalizeFullName(fullName: string): string {
-  return fullName.trim().toLowerCase().replace(/\s+/g, ' ');
+  return fullName
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2019']/g, "'")
+    .replace(/\s+[\u2013\u2014-]\s+/g, ' - ')
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Banlist vigente do Core Constructed: My Adventure Book (Attack of the
+ * Vine! 106/207), banida desde 03/11/2026 pela Ravensburger. A Lorcast
+ * ainda a marca como "legal", por isso a lista é explícita aqui.
+ * Fonte: https://disneylorcana.com/en/news/2026/11/update-to-core-constructed-format-and-format-coconut/
+ */
+export const LORCANA_BANNED_CARDS: Record<string, string> = {
+  'my adventure book': 'My Adventure Book',
+};
+
+/** Definição em modo texto/offline (carta não encontrada na Lorcast). */
+export function isLorcanaFallbackDefinition(def: LorcanaCardDefinition): boolean {
+  return def.id.startsWith('lor-fallback-');
 }
 
 export function validateLorcanaDeck(
@@ -40,8 +64,37 @@ export function validateLorcanaDeck(
       });
       continue;
     }
-    const qty = Math.max(0, Math.floor(entry.quantity));
+    if (
+      !Number.isFinite(entry.quantity) ||
+      entry.quantity <= 0 ||
+      !Number.isInteger(entry.quantity)
+    ) {
+      issues.push({
+        level: 'error',
+        code: 'invalid_quantity',
+        cardName: entry.definition.fullName,
+        message: `"${entry.definition.fullName}" tem quantidade inválida (${entry.quantity}).`,
+      });
+      continue;
+    }
+    const qty = entry.quantity;
     totalCards += qty;
+    if (isLorcanaFallbackDefinition(entry.definition)) {
+      issues.push({
+        level: 'error',
+        code: 'unknown_card',
+        cardName: entry.definition.fullName,
+        message: `"${entry.definition.fullName}" não foi encontrada na base de cartas (modo texto/offline). Reimporte com conexão para validar.`,
+      });
+    }
+    if (LORCANA_BANNED_CARDS[normalizeFullName(entry.definition.fullName)]) {
+      issues.push({
+        level: 'error',
+        code: 'banned_card',
+        cardName: entry.definition.fullName,
+        message: `"${entry.definition.fullName}" está banida no Core Constructed desde 03/11/2026.`,
+      });
+    }
     if (entry.definition.inkable) inkableCount += qty;
     else uninkableCount += qty;
     inksSet.add(entry.definition.ink);
@@ -119,6 +172,27 @@ export function validateLorcanaDeck(
   };
 }
 
+export function validateLorcanaSavedDeck(
+  deck: LorcanaSavedDeck,
+): LorcanaDeckValidationResult {
+  const entries = deck.entries.map((e) => ({
+    definition: deck.definitions[e.definitionId] as LorcanaCardDefinition,
+    quantity: e.quantity,
+  }));
+  const result = validateLorcanaDeck(entries);
+  for (const e of deck.entries) {
+    if (!deck.definitions[e.definitionId]) {
+      result.issues.unshift({
+        level: 'error',
+        code: 'missing_definition',
+        message: `Carta ${e.definitionId} sem definição no deck.`,
+      });
+      result.valid = false;
+    }
+  }
+  return result;
+}
+
 /**
  * Ink counts must also work on the SANITIZED state the client renders:
  * sanitization strips zones.inkwell/deck (face-down cards are never sent)
@@ -181,6 +255,191 @@ export function applyResist(rawDamage: number, def: LorcanaCardDefinition): numb
   return rawDamage;
 }
 
+type LorcanaBoardView = Pick<LorcanaGameState, 'players' | 'cards' | 'definitions'> & {
+  activePlayerId?: string;
+};
+
+export function hasPrintedOrGrantedKeyword(
+  def: LorcanaCardDefinition,
+  card: LorcanaCardInstance,
+  keyword: LorcanaKeyword,
+): boolean {
+  return def.keywords.includes(keyword) || Boolean(card.tempKeywords?.includes(keyword));
+}
+
+function controllerHasInPlay(
+  state: LorcanaBoardView,
+  ownerId: string,
+  predicate: (def: LorcanaCardDefinition, card: LorcanaCardInstance) => boolean,
+): boolean {
+  const owner = state.players[ownerId];
+  if (!owner) return false;
+  return owner.zones.play.some((cid) => {
+    const c = state.cards[cid];
+    const d = c ? state.definitions[c.definitionId] : undefined;
+    return Boolean(c && d && predicate(d, c));
+  });
+}
+
+/** Judy Hopps - Lead Detective: during your turn, Detectives gain Alert + Resist +2. */
+export function hasJudyLeadDetectiveBonus(
+  state: LorcanaBoardView,
+  card: LorcanaCardInstance,
+): boolean {
+  const def = state.definitions[card.definitionId];
+  if (!def || def.type !== 'Character' || !def.classifications.includes('Detective')) {
+    return false;
+  }
+  if (state.activePlayerId !== undefined && state.activePlayerId !== card.ownerId) {
+    return false;
+  }
+  return controllerHasInPlay(
+    state,
+    card.ownerId,
+    (d) => d.fullName === 'Judy Hopps - Lead Detective',
+  );
+}
+
+export function getEffectiveResist(
+  state: LorcanaBoardView,
+  card: LorcanaCardInstance,
+): number {
+  const def = state.definitions[card.definitionId];
+  if (!def) return 0;
+  let resist = def.keywords.includes('resist') ? (def.keywordValues?.resist ?? 0) : 0;
+  resist += card.tempResistBonus ?? 0;
+  if (hasJudyLeadDetectiveBonus(state, card)) resist += 2;
+  // Angel - Experiment 624: Resist +2 while you have no cards in hand.
+  if (def.fullName === 'Angel - Experiment 624') {
+    const owner = state.players[card.ownerId];
+    const handCount =
+      owner && Array.isArray(owner.zones.hand)
+        ? owner.zones.hand.length
+        : ((owner as { handCount?: number } | undefined)?.handCount ?? 1);
+    if (handCount === 0) resist += 2;
+  }
+  return resist;
+}
+
+export function applyResistToCard(
+  state: LorcanaBoardView,
+  card: LorcanaCardInstance,
+  rawDamage: number,
+): number {
+  if (rawDamage <= 0) return 0;
+  return Math.max(0, rawDamage - getEffectiveResist(state, card));
+}
+
+/**
+ * Damage a character deals in a challenge. Dale - Ready for His Shot:
+ * your characters deal damage with willpower instead of strength
+ * (temporary strength bonuses still add on top).
+ */
+export function getChallengeDamage(
+  state: LorcanaBoardView,
+  card: LorcanaCardInstance,
+  isChallenging: boolean,
+): number {
+  const def = state.definitions[card.definitionId];
+  if (!def) return 0;
+  const daleInPlay = controllerHasInPlay(
+    state,
+    card.ownerId,
+    (d) => d.fullName === 'Dale - Ready for His Shot',
+  );
+  if (daleInPlay) {
+    return (def.willpower ?? 0) + (card.tempStrengthBonus ?? 0);
+  }
+  const challengerBonus =
+    isChallenging && def.keywords.includes('challenger')
+      ? (def.keywordValues?.challenger ?? 0) + (card.tempChallengerBonus ?? 0)
+      : isChallenging
+        ? (card.tempChallengerBonus ?? 0)
+        : 0;
+  return (def.strength ?? 0) + challengerBonus + (card.tempStrengthBonus ?? 0);
+}
+
+/** Lore gained when this character quests (printed + temporary + passives). */
+export function getQuestLore(
+  state: LorcanaBoardView,
+  card: LorcanaCardInstance,
+): number {
+  const def = state.definitions[card.definitionId];
+  if (!def) return 0;
+  let lore = (def.lore ?? 0) + (card.tempLoreBonus ?? 0);
+  // Max Goof - Karaoke Star: +3 lore with 5+ song cards in your discard.
+  if (def.fullName === 'Max Goof - Karaoke Star') {
+    const owner = state.players[card.ownerId];
+    const songs = (owner?.zones.discard ?? []).filter((cid) => {
+      const c = state.cards[cid];
+      return c && state.definitions[c.definitionId]?.type === 'Song';
+    }).length;
+    if (songs >= 5) lore += 3;
+  }
+  // Don Karnage - Debonair Pirate: while exerted, opposing damaged
+  // characters get -1 lore.
+  if (card.damageMarked > 0) {
+    const donExerted = Object.values(state.players).some(
+      (p) =>
+        p.playerId !== card.ownerId &&
+        p.zones.play.some((cid) => {
+          const c = state.cards[cid];
+          return Boolean(
+            c &&
+              c.exerted &&
+              state.definitions[c.definitionId]?.fullName ===
+                'Don Karnage - Debonair Pirate',
+          );
+        }),
+    );
+    if (donExerted) lore -= 1;
+  }
+  return Math.max(0, lore);
+}
+
+/** Lore a location generates in the Set step (Paradise Falls bonus). */
+export function getLocationLore(
+  state: LorcanaBoardView,
+  card: LorcanaCardInstance,
+): number {
+  const def = state.definitions[card.definitionId];
+  if (!def) return 0;
+  let lore = def.lore ?? 0;
+  if (def.fullName === 'Paradise Falls - Exotic Destination') {
+    const owner = state.players[card.ownerId];
+    const hasCharacterHere = (owner?.zones.play ?? []).some((cid) => {
+      const c = state.cards[cid];
+      return Boolean(
+        c &&
+          c.locationId === card.instanceId &&
+          state.definitions[c.definitionId]?.type === 'Character',
+      );
+    });
+    if (hasCharacterHere) lore += 3;
+  }
+  return lore;
+}
+
+export function hasEffectiveSupport(
+  state: LorcanaBoardView,
+  card: LorcanaCardInstance,
+): boolean {
+  const def = state.definitions[card.definitionId];
+  if (!def) return false;
+  if (hasPrintedOrGrantedKeyword(def, card, 'support')) return true;
+  // Nick Wilde - Providing Backup: Support while another Detective is in play.
+  if (def.fullName === 'Nick Wilde - Providing Backup') {
+    const owner = state.players[card.ownerId];
+    return (owner?.zones.play ?? []).some((cid) => {
+      if (cid === card.instanceId) return false;
+      const c = state.cards[cid];
+      const d = c ? state.definitions[c.definitionId] : undefined;
+      return Boolean(d && d.type === 'Character' && d.classifications.includes('Detective'));
+    });
+  }
+  return false;
+}
+
 export function getLivingLorcanaOpponents(
   state: Pick<LorcanaGameState, 'turnOrder' | 'players'>,
   playerId: string,
@@ -230,7 +489,7 @@ export function hasEffectiveEvasive(
 ): boolean {
   const def = state.definitions[card.definitionId];
   if (!def) return false;
-  if (def.keywords.includes('evasive')) return true;
+  if (hasPrintedOrGrantedKeyword(def, card, 'evasive')) return true;
   if (def.fullName === "Pascal - Rapunzel's Companion") {
     const owner = state.players[card.ownerId];
     if (!owner) return false;
@@ -242,6 +501,33 @@ export function hasEffectiveEvasive(
     });
   }
   return false;
+}
+
+/**
+ * Alert: can challenge characters with Evasive as if this character had
+ * Evasive. Printed Alert, granted Alert, or Judy Hopps - Lead Detective
+ * giving it to Detectives during their controller's turn.
+ */
+export function hasEffectiveAlert(
+  state: Pick<LorcanaGameState, 'players' | 'cards' | 'definitions'> & {
+    activePlayerId?: string;
+  },
+  card: LorcanaCardInstance,
+): boolean {
+  const def = state.definitions[card.definitionId];
+  if (!def) return false;
+  if (hasPrintedOrGrantedKeyword(def, card, 'alert')) return true;
+  return hasJudyLeadDetectiveBonus(state, card);
+}
+
+/** Whether this attacker may challenge an Evasive character. */
+export function canChallengeEvasive(
+  state: Pick<LorcanaGameState, 'players' | 'cards' | 'definitions'> & {
+    activePlayerId?: string;
+  },
+  attacker: LorcanaCardInstance,
+): boolean {
+  return hasEffectiveEvasive(state, attacker) || hasEffectiveAlert(state, attacker);
 }
 
 export function hasEffectiveWard(
@@ -263,7 +549,10 @@ export function hasEffectiveWard(
 }
 
 export function canCharacterChallenge(
-  state: Pick<LorcanaGameState, 'definitions'>,
+  state: Pick<LorcanaGameState, 'definitions'> & {
+    players?: Record<string, { zones: { play: string[] } }>;
+    cards?: Record<string, LorcanaCardInstance>;
+  },
   playerId: string,
   card: LorcanaCardInstance,
 ): { ok: boolean; reason?: string } {
@@ -277,8 +566,17 @@ export function canCharacterChallenge(
   if (card.exerted) {
     return { ok: false, reason: `${def.fullName} já está virado (exerted).` };
   }
-  if (card.drying && !def.keywords.includes('rush')) {
-    return { ok: false, reason: `${def.fullName} ainda está com a tinta secando (drying).` };
+  if (card.drying) {
+    // Flash - Efficient Clerk: all characters lose Rush and can't gain it.
+    const flashInPlay = Object.values(state.players ?? {}).some((p) =>
+      p.zones.play.some((cid) => {
+        const c = state.cards?.[cid];
+        return c && state.definitions[c.definitionId]?.fullName === 'Flash - Efficient Clerk';
+      }),
+    );
+    if (flashInPlay || !hasPrintedOrGrantedKeyword(def, card, 'rush')) {
+      return { ok: false, reason: `${def.fullName} ainda está com a tinta secando (drying).` };
+    }
   }
   return { ok: true };
 }
@@ -290,7 +588,7 @@ export function getLegalChallengeTargets(
 ): string[] {
   const attackerDef = state.definitions[attackerCard.definitionId];
   if (!attackerDef || attackerDef.type !== 'Character') return [];
-  const attackerHasEvasive = hasEffectiveEvasive(state, attackerCard);
+  const attackerHasEvasive = canChallengeEvasive(state, attackerCard);
 
   const legalIds: string[] = [];
 
@@ -360,10 +658,10 @@ export function canChallengeTarget(
         reason: `${targetDef.fullName} precisa estar virado (exerted) para ser desafiado.`,
       };
     }
-    if (hasEffectiveEvasive(state, targetCard) && !hasEffectiveEvasive(state, attackerCard)) {
+    if (hasEffectiveEvasive(state, targetCard) && !canChallengeEvasive(state, attackerCard)) {
       return {
         ok: false,
-        reason: `${targetDef.fullName} tem Evasive e só pode ser desafiado por outro Evasive.`,
+        reason: `${targetDef.fullName} tem Evasive e só pode ser desafiado por outro Evasive ou Alert.`,
       };
     }
   }
@@ -375,7 +673,7 @@ export function canChallengeTarget(
       const d = c ? state.definitions[c.definitionId] : undefined;
       if (!c || !d || d.type !== 'Character' || !c.exerted) return false;
       if (!d.keywords.includes('bodyguard')) return false;
-      if (hasEffectiveEvasive(state, c) && !hasEffectiveEvasive(state, attackerCard)) return false;
+      if (hasEffectiveEvasive(state, c) && !canChallengeEvasive(state, attackerCard)) return false;
       return true;
     });
 
@@ -449,6 +747,63 @@ export function getEligibleSingers(
   });
 }
 
+export function getSingTogetherValue(def: LorcanaCardDefinition): number | null {
+  if (!def.keywords.includes('sing_together')) return null;
+  const val = def.keywordValues?.sing_together;
+  return typeof val === 'number' && Number.isFinite(val) ? val : def.cost;
+}
+
+/** Characters that may join a Sing Together (ready, not drying, yours). */
+export function getEligibleSingTogetherSingers(
+  state: Pick<LorcanaGameState, 'players' | 'cards' | 'definitions'>,
+  playerId: string,
+  songDef: LorcanaCardDefinition,
+): string[] {
+  if (getSingTogetherValue(songDef) === null) return [];
+  const player = state.players[playerId];
+  if (!player) return [];
+  return player.zones.play.filter((cid) => {
+    const card = state.cards[cid];
+    if (!card || card.exerted || card.drying) return false;
+    return state.definitions[card.definitionId]?.type === 'Character';
+  });
+}
+
+export function canSingTogether(
+  state: Pick<LorcanaGameState, 'players' | 'cards' | 'definitions'>,
+  playerId: string,
+  singerIds: string[],
+  songDef: LorcanaCardDefinition,
+): { ok: boolean; reason?: string } {
+  const needed = getSingTogetherValue(songDef);
+  if (needed === null) {
+    return { ok: false, reason: `${songDef.fullName} não tem Sing Together.` };
+  }
+  const unique = Array.from(new Set(singerIds));
+  if (unique.length === 0) {
+    return { ok: false, reason: 'Escolha personagens para cantar juntos (Sing Together).' };
+  }
+  const eligible = new Set(getEligibleSingTogetherSingers(state, playerId, songDef));
+  let total = 0;
+  for (const cid of unique) {
+    if (!eligible.has(cid)) {
+      return {
+        ok: false,
+        reason: 'Todos os cantores precisam ser seus Characters prontos (sem drying).',
+      };
+    }
+    const def = state.definitions[state.cards[cid].definitionId];
+    total += def ? getSingerValue(def) : 0;
+  }
+  if (total < needed) {
+    return {
+      ok: false,
+      reason: `Sing Together ${needed}: os cantores somam ${total}, falta ${needed - total}.`,
+    };
+  }
+  return { ok: true };
+}
+
 export function getShiftCost(def: LorcanaCardDefinition): number | null {
   if (!def.keywords.includes('shift')) return null;
   const val = def.keywordValues?.shift;
@@ -472,10 +827,13 @@ export function canShiftOnto(
   if (targetCard.ownerId !== playerId || targetCard.zone !== 'play') {
     return { ok: false, reason: 'O Character base precisa estar em jogo sob seu controle.' };
   }
-  if (targetDef.name.trim().toLowerCase() !== shiftCardDef.name.trim().toLowerCase()) {
+  const baseNames = (shiftCardDef.shiftBaseNames ?? [shiftCardDef.name]).map((n) =>
+    n.trim().toLowerCase(),
+  );
+  if (!baseNames.includes(targetDef.name.trim().toLowerCase())) {
     return {
       ok: false,
-      reason: `Shift exige um Character com o mesmo nome "${shiftCardDef.name}".`,
+      reason: `Shift exige um Character chamado ${baseNames.join(' ou ')}.`,
     };
   }
   return { ok: true };
@@ -547,6 +905,7 @@ export function canTargetWithEffect(
   actorId: string,
   targetCard: LorcanaCardInstance,
   targetKind: LorcanaEffectTargetKind,
+  action?: LorcanaEffectAction,
 ): { ok: boolean; reason?: string } {
   if (targetKind === 'none') return { ok: true };
   if (targetCard.zone !== 'play') {
@@ -562,6 +921,30 @@ export function canTargetWithEffect(
     return {
       ok: false,
       reason: `${def.fullName} tem Ward e não pode ser escolhido como alvo por oponentes.`,
+    };
+  }
+
+  // Structured filters printed on the effect (Gaston 5+ strength,
+  // The Horseman Strikes! Evasive only, Demona's Gargoyle, ...).
+  if (action?.type === 'banish_character') {
+    if (action.minStrength !== undefined && (def.strength ?? 0) < action.minStrength) {
+      return {
+        ok: false,
+        reason: `${def.fullName} tem menos de ${action.minStrength} de Força.`,
+      };
+    }
+    if (action.evasiveOnly && !hasEffectiveEvasive(state, targetCard)) {
+      return { ok: false, reason: `${def.fullName} não tem Evasive.` };
+    }
+  }
+  if (
+    action?.type === 'grant_rush_evasive' &&
+    action.classification &&
+    !def.classifications.includes(action.classification)
+  ) {
+    return {
+      ok: false,
+      reason: `Escolha um Character ${action.classification}.`,
     };
   }
 
@@ -590,6 +973,10 @@ export function canTargetWithEffect(
       return def.type === 'Character' || def.type === 'Item'
         ? { ok: true }
         : { ok: false, reason: 'Escolha um Character ou Item em jogo.' };
+    case 'any_item':
+      return def.type === 'Item'
+        ? { ok: true }
+        : { ok: false, reason: 'Escolha um Item em jogo.' };
   }
 }
 
@@ -597,6 +984,7 @@ export function getLegalEffectTargets(
   state: Pick<LorcanaGameState, 'turnOrder' | 'players' | 'cards' | 'definitions'>,
   actorId: string,
   targetKind: LorcanaEffectTargetKind,
+  action?: LorcanaEffectAction,
 ): string[] {
   if (targetKind === 'none') return [];
   const targets: string[] = [];
@@ -605,12 +993,69 @@ export function getLegalEffectTargets(
     if (!p || p.eliminated) continue;
     for (const cid of p.zones.play) {
       const card = state.cards[cid];
-      if (card && canTargetWithEffect(state, actorId, card, targetKind).ok) {
+      if (card && canTargetWithEffect(state, actorId, card, targetKind, action).ok) {
         targets.push(cid);
       }
     }
   }
   return targets;
+}
+
+/** Printed conditions on structured effects (Detectives, Mushu, Judy). */
+export function lorcanaEffectConditionMet(
+  state: LorcanaBoardView & { turnOrder?: string[] },
+  actorId: string,
+  sourceCardId: string | undefined,
+  effect: LorcanaStructuredEffect,
+): boolean {
+  if (!effect.condition) return true;
+  const actor = state.players[actorId];
+  if (!actor) return false;
+  switch (effect.condition) {
+    case 'another_detective':
+      return actor.zones.play.some((cid) => {
+        if (cid === sourceCardId) return false;
+        const c = state.cards[cid];
+        const d = c ? state.definitions[c.definitionId] : undefined;
+        return Boolean(
+          d && d.type === 'Character' && d.classifications.includes('Detective'),
+        );
+      });
+    case 'played_another_character':
+      return (actor.charactersPlayedThisTurn ?? 0) >= 1;
+    case 'opponent_hand_larger': {
+      const myHand = Array.isArray(actor.zones.hand)
+        ? actor.zones.hand.length
+        : ((actor as { handCount?: number }).handCount ?? 0);
+      return Object.values(state.players).some((p) => {
+        if (p.playerId === actorId || p.eliminated) return false;
+        const oppHand = Array.isArray(p.zones.hand)
+          ? p.zones.hand.length
+          : ((p as { handCount?: number }).handCount ?? 0);
+        return oppHand > myHand;
+      });
+    }
+  }
+}
+
+/** Whether a looked-at card may be kept (type/classification filters). */
+export function isLookTopKeepable(
+  def: LorcanaCardDefinition,
+  keep: {
+    keepType?: LorcanaCardType;
+    keepTypes?: LorcanaCardType[];
+    keepClassifications?: string[];
+  },
+): boolean {
+  if (!keep.keepType && !keep.keepTypes && !keep.keepClassifications) return true;
+  if (keep.keepType && def.type === keep.keepType) return true;
+  if (keep.keepTypes?.includes(def.type)) return true;
+  if (
+    keep.keepClassifications?.some((c) => def.classifications.includes(c))
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export function getSupportTargets(
@@ -649,7 +1094,7 @@ export function canActivateAbility(
   card: LorcanaCardInstance,
   effect: LorcanaStructuredEffect,
 ): { ok: boolean; reason?: string } {
-  if (effect.trigger !== 'activate_exert') {
+  if (effect.trigger !== 'activate_exert' && effect.trigger !== 'activate') {
     return { ok: false, reason: 'Esta habilidade não é ativável.' };
   }
   const def = state.definitions[card.definitionId];
@@ -657,11 +1102,28 @@ export function canActivateAbility(
   if (card.ownerId !== playerId || card.zone !== 'play') {
     return { ok: false, reason: 'A carta precisa estar em jogo sob seu controle.' };
   }
-  if (card.exerted) {
+  if (effect.trigger === 'activate_exert' && card.exerted) {
     return { ok: false, reason: `${def.fullName} já está virada (exerted).` };
   }
   if (def.type === 'Character' && card.drying) {
     return { ok: false, reason: `${def.fullName} ainda está com a tinta secando (drying).` };
+  }
+  if (
+    effect.oncePerTurn &&
+    effect.id &&
+    card.usedOncePerTurn?.includes(effect.id)
+  ) {
+    return { ok: false, reason: `${def.fullName} já usou esta habilidade neste turno.` };
+  }
+  if (effect.discardCost) {
+    const owner = state.players[playerId];
+    const handCount =
+      owner && Array.isArray(owner.zones.hand)
+        ? owner.zones.hand.length
+        : ((owner as { handCount?: number } | undefined)?.handCount ?? 0);
+    if (handCount === 0) {
+      return { ok: false, reason: 'Você precisa descartar uma carta para ativar.' };
+    }
   }
   const cost = effect.inkCost ?? 0;
   const readyInk = getReadyInkCount(state, playerId);
@@ -672,4 +1134,65 @@ export function canActivateAbility(
     };
   }
   return { ok: true };
+}
+
+/**
+ * Effective ink cost to play a character: stored reductions (Akood et
+ * Emuti, Hamm), Grandmother Willow's once-per-turn -1, Vixey's Tod
+ * discount and Underdog (Angel - Siren Singer / White Rabbit) on your
+ * first turn when you are not the first player.
+ */
+export function getLorcanaPlayCost(
+  state: LorcanaBoardView & { turnNumber?: number; turnOrder?: string[] },
+  playerId: string,
+  def: LorcanaCardDefinition,
+  baseCost: number = def.cost,
+  isShift = false,
+): { cost: number; usedStoredReduction: boolean; usedWillow: boolean } {
+  if (def.type !== 'Character') {
+    return { cost: baseCost, usedStoredReduction: false, usedWillow: false };
+  }
+  const player = state.players[playerId];
+  let reduction = 0;
+  let usedStoredReduction = false;
+  let usedWillow = false;
+  const stored = player?.costReductionNextCharacter ?? 0;
+  if (stored > 0) {
+    reduction += stored;
+    usedStoredReduction = true;
+  }
+  if (
+    player &&
+    !player.willowDiscountUsedThisTurn &&
+    controllerHasInPlay(
+      state,
+      playerId,
+      (d) => d.fullName === 'Grandmother Willow - Ancient Advisor',
+    )
+  ) {
+    reduction += 1;
+    usedWillow = true;
+  }
+  if (!isShift) {
+    if (
+      def.fullName === 'Vixey - Forest Friend' &&
+      controllerHasInPlay(state, playerId, (d) => d.name === 'Tod')
+    ) {
+      reduction += 1;
+    }
+    if (
+      (def.fullName === 'Angel - Siren Singer' ||
+        def.fullName === 'White Rabbit - Late Again') &&
+      state.turnOrder &&
+      state.turnOrder[0] !== playerId &&
+      (state.turnNumber ?? 99) <= state.turnOrder.length
+    ) {
+      reduction += 1;
+    }
+  }
+  return {
+    cost: Math.max(0, baseCost - reduction),
+    usedStoredReduction,
+    usedWillow,
+  };
 }

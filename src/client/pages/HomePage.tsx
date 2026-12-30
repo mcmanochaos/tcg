@@ -80,16 +80,16 @@ const GAME_HOME_COPY: Record<
   },
   lorcana: {
     subtitle: 'Disney Lorcana • 1×1',
-    badge: 'Inkwell, quest e lore — rumo aos 20',
+    badge: 'Inkwell, quest e lore — decks reais do meta Core',
     badgeClass: 'border-purple-500/30 bg-purple-500/10 text-purple-300',
     titleLead: 'Sua mesa de ',
     titleAccent: 'Lorcana',
     accentClass: 'text-purple-400',
     description:
-      'Jogue com decks de 60 cartas, coloque tinta no Inkwell, faça quest e challenge até chegar a 20 de lore — online 1×1, no Goldfish ou contra o bot, com imagens via Lorcast.',
-    features: ['1×1 online', 'Bot que canta, desafia e faz quest', 'Keywords assistidas: Rush, Ward, Bodyguard…'],
+      'Jogue com os 5 decks do meta Core Constructed (listas de torneio de novembro/dezembro de 2026) ou importe o seu: coloque tinta no Inkwell, faça quest e challenge até chegar a 20 de lore — online 1×1, no Goldfish ou contra o bot, com imagens via Lorcast.',
+    features: ['1×1 online', 'Bot que canta, desafia e faz quest', 'Keywords assistidas: Evasive, Ward, Shift…'],
     deckCardText:
-      'Importe seu deck de Lorcana e jogue com as cartas e imagens da base do Lorcast.',
+      'Importe seu deck de Lorcana e validamos 60+ cartas, até 2 tintas, máximo de 4 cópias e a banlist vigente antes de jogar.',
     documentTitle: 'MesaTCG — Disney Lorcana 1×1',
   },
 };
@@ -131,7 +131,7 @@ export function HomePage({
   );
   const lorcanaDecks = listLorcanaDeckMeta();
   const [selectedLorcanaDeckId, setSelectedLorcanaDeckId] = useState<string>(
-    lorcanaDecks[0]?.id ?? 'lorcana-starter-amber-amethyst',
+    lorcanaDecks[0]?.id ?? 'lorcana-meta-emerald-steel-evasive',
   );
   const decks = listEdhDeckMeta();
   const [selectedFormatId, setSelectedFormatId] = useState<MagicFormatId>(DEFAULT_FORMAT_ID);
@@ -378,7 +378,7 @@ export function HomePage({
                     htmlFor="home-lorcana-deck-select"
                     className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400"
                   >
-                    Deck Disney Lorcana (60 cartas · 20 Lore)
+                    Deck Disney Lorcana — meta Core (60 cartas · 20 Lore)
                   </label>
                   <select
                     id="home-lorcana-deck-select"
@@ -415,6 +415,7 @@ export function HomePage({
                     Goldfish
                   </button>
                 </div>
+                <GameTutorialButton game="lorcana" label="Como jogar Lorcana" className="w-full rounded-xl border border-purple-500/50 bg-purple-500/15 px-3 py-2.5 text-sm font-semibold text-purple-200 transition hover:bg-purple-500/25" />
               </>
             ) : selectedGame === 'onepiece' ? (
               <>

@@ -10,11 +10,11 @@ import type {
   RoomEventHandler,
   SavedLocalLorcanaGame,
 } from '../../lib/roomClient.ts';
-import { LORCANA_STARTER_DECKS } from '../../../shared/games/lorcana/starterDecks.ts';
+import { LORCANA_META_DECKS } from '../../../shared/games/lorcana/metaDecks.ts';
 import type { LorcanaCardDefinition } from '../../../shared/games/lorcana/types.ts';
 import { LocalLorcanaRoomSession } from './localSession.ts';
 
-/** Warm the starter-deck art cache once the player picks Lorcana. */
+/** Warm the meta-deck art cache once the player picks Lorcana. */
 export function preload(): void {
   hydrateLorcanaStarterDecksFromCache();
   void preloadLorcanaStarterDecks();
@@ -28,8 +28,10 @@ export async function startLocalGame(params: {
   restore?: SavedLocalLorcanaGame;
 }): Promise<LocalSessionHandle> {
   const { mode, deckId, playerName, onEvent, restore } = params;
-  const rawDeck = getLorcanaDeckById(deckId) ?? LORCANA_STARTER_DECKS[0];
+  const rawDeck = getLorcanaDeckById(deckId) ?? LORCANA_META_DECKS[0];
   const deck = hydrateLorcanaDeckFromCache(rawDeck);
+  // Throws on an invalid deck (e.g. saved before validation was enforced);
+  // the App turns that into a toast with the reason.
   const session = new LocalLorcanaRoomSession({
     mode,
     playerName: restore?.playerName || playerName || 'Você',
@@ -43,7 +45,7 @@ export async function startLocalGame(params: {
   // Hydrate AVIF images asynchronously in background without delaying launch
   const decksToEnrich =
     mode === 'bots'
-      ? [deck, LORCANA_STARTER_DECKS.find((d) => d.id !== deck.id) ?? LORCANA_STARTER_DECKS[0]]
+      ? [deck, LORCANA_META_DECKS.find((d) => d.id !== deck.id) ?? LORCANA_META_DECKS[0]]
       : [deck];
   void Promise.all(decksToEnrich.map((d) => enrichLorcanaDeckWithImages(d))).then((enriched) => {
     const merged: Record<string, LorcanaCardDefinition> = {};
