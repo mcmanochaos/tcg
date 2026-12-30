@@ -199,6 +199,50 @@ export function canCharacterQuest(
   return { ok: true };
 }
 
+/**
+ * Conditional keywords printed as abilities (audited vs LorcanaJSON):
+ * - Pascal - Rapunzel's Companion gains Evasive while its controller has
+ *   another character in play.
+ * - Aurora - Dreaming Guardian gives Ward to its controller's OTHER characters.
+ */
+export function hasEffectiveEvasive(
+  state: Pick<LorcanaGameState, 'players' | 'cards' | 'definitions'>,
+  card: LorcanaCardInstance,
+): boolean {
+  const def = state.definitions[card.definitionId];
+  if (!def) return false;
+  if (def.keywords.includes('evasive')) return true;
+  if (def.fullName === "Pascal - Rapunzel's Companion") {
+    const owner = state.players[card.ownerId];
+    if (!owner) return false;
+    return owner.zones.play.some((cid) => {
+      if (cid === card.instanceId) return false;
+      const other = state.cards[cid];
+      const otherDef = other ? state.definitions[other.definitionId] : undefined;
+      return Boolean(other && otherDef && otherDef.type === 'Character');
+    });
+  }
+  return false;
+}
+
+export function hasEffectiveWard(
+  state: Pick<LorcanaGameState, 'players' | 'cards' | 'definitions'>,
+  card: LorcanaCardInstance,
+): boolean {
+  const def = state.definitions[card.definitionId];
+  if (!def) return false;
+  if (def.keywords.includes('ward')) return true;
+  if (def.type !== 'Character') return false;
+  const owner = state.players[card.ownerId];
+  if (!owner) return false;
+  return owner.zones.play.some((cid) => {
+    if (cid === card.instanceId) return false;
+    const other = state.cards[cid];
+    const otherDef = other ? state.definitions[other.definitionId] : undefined;
+    return otherDef?.fullName === 'Aurora - Dreaming Guardian';
+  });
+}
+
 export function canCharacterChallenge(
   state: Pick<LorcanaGameState, 'definitions'>,
   playerId: string,
@@ -214,7 +258,7 @@ export function canCharacterChallenge(
   if (card.exerted) {
     return { ok: false, reason: `${def.fullName} já está virado (exerted).` };
   }
-  if (card.drying) {
+  if (card.drying && !def.keywords.includes('rush')) {
     return { ok: false, reason: `${def.fullName} ainda está com a tinta secando (drying).` };
   }
   return { ok: true };
@@ -227,7 +271,7 @@ export function getLegalChallengeTargets(
 ): string[] {
   const attackerDef = state.definitions[attackerCard.definitionId];
   if (!attackerDef || attackerDef.type !== 'Character') return [];
-  const attackerHasEvasive = attackerDef.keywords.includes('evasive');
+  const attackerHasEvasive = hasEffectiveEvasive(state, attackerCard);
 
   const legalIds: string[] = [];
 
@@ -246,7 +290,7 @@ export function getLegalChallengeTargets(
       }
 
       if (tDef.type === 'Character' && target.exerted) {
-        if (tDef.keywords.includes('evasive') && !attackerHasEvasive) {
+        if (hasEffectiveEvasive(state, target) && !attackerHasEvasive) {
           continue;
         }
         exertedChars.push(target);
@@ -260,9 +304,8 @@ export function getLegalChallengeTargets(
     const allowedChars = bodyguards.length > 0 ? bodyguards : exertedChars;
 
     for (const c of allowedChars) legalIds.push(c.instanceId);
-    if (bodyguards.length === 0) {
-      for (const loc of locations) legalIds.push(loc.instanceId);
-    }
+    // Bodyguard only restricts challenging characters; locations stay legal.
+    for (const loc of locations) legalIds.push(loc.instanceId);
   }
 
   return legalIds;
@@ -298,7 +341,7 @@ export function canChallengeTarget(
         reason: `${targetDef.fullName} precisa estar virado (exerted) para ser desafiado.`,
       };
     }
-    if (targetDef.keywords.includes('evasive') && !attackerDef.keywords.includes('evasive')) {
+    if (hasEffectiveEvasive(state, targetCard) && !hasEffectiveEvasive(state, attackerCard)) {
       return {
         ok: false,
         reason: `${targetDef.fullName} tem Evasive e só pode ser desafiado por outro Evasive.`,
@@ -313,11 +356,15 @@ export function canChallengeTarget(
       const d = c ? state.definitions[c.definitionId] : undefined;
       if (!c || !d || d.type !== 'Character' || !c.exerted) return false;
       if (!d.keywords.includes('bodyguard')) return false;
-      if (d.keywords.includes('evasive') && !attackerDef.keywords.includes('evasive')) return false;
+      if (hasEffectiveEvasive(state, c) && !hasEffectiveEvasive(state, attackerCard)) return false;
       return true;
     });
 
-    if (hasReachableBodyguard && !targetDef.keywords.includes('bodyguard')) {
+    if (
+      hasReachableBodyguard &&
+      targetDef.type === 'Character' &&
+      !targetDef.keywords.includes('bodyguard')
+    ) {
       return {
         ok: false,
         reason: `O oponente tem um Character Bodyguard virado — desafie o Bodyguard primeiro.`,
@@ -477,7 +524,7 @@ export function getValidLocationsForCharacter(
 }
 
 export function canTargetWithEffect(
-  state: Pick<LorcanaGameState, 'definitions'>,
+  state: Pick<LorcanaGameState, 'players' | 'cards' | 'definitions'>,
   actorId: string,
   targetCard: LorcanaCardInstance,
   targetKind: LorcanaEffectTargetKind,
@@ -492,7 +539,7 @@ export function canTargetWithEffect(
   }
 
   // Ward: opponents cannot choose this card with Actions or abilities
-  if (targetCard.ownerId !== actorId && def.keywords.includes('ward')) {
+  if (targetCard.ownerId !== actorId && hasEffectiveWard(state, targetCard)) {
     return {
       ok: false,
       reason: `${def.fullName} tem Ward e não pode ser escolhido como alvo por oponentes.`,

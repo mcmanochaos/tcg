@@ -131,15 +131,17 @@ function parseKeywords(
     'support',
   ];
   for (const kw of simpleKeywords) {
+    // Only the API keyword list counts: card text mentioning a keyword is
+    // usually conditional/granted (Pascal gains Evasive, Aurora grants Ward)
+    // and must not become an unconditional keyword.
     const tokenHit = tokens.some((t) => t.trim().toLowerCase() === kw);
-    const textHit = new RegExp(`\\b${kw}\\b`, 'i').test(text);
-    if (tokenHit || textHit) {
+    if (tokenHit) {
       found.add(kw);
     }
   }
 
   const challengerMatch = combined.match(/\bchallenger\s*\+?(\d+)/i);
-  if (challengerMatch || tokens.some((t) => t.toLowerCase().startsWith('challenger'))) {
+  if (tokens.some((t) => t.toLowerCase().startsWith('challenger'))) {
     found.add('challenger');
     if (challengerMatch) {
       values.challenger = Number.parseInt(challengerMatch[1], 10);
@@ -147,7 +149,7 @@ function parseKeywords(
   }
 
   const resistMatch = combined.match(/\bresist\s*\+?(\d+)/i);
-  if (resistMatch || tokens.some((t) => t.toLowerCase().startsWith('resist'))) {
+  if (tokens.some((t) => t.toLowerCase().startsWith('resist'))) {
     found.add('resist');
     if (resistMatch) {
       values.resist = Number.parseInt(resistMatch[1], 10);
@@ -155,7 +157,7 @@ function parseKeywords(
   }
 
   const singerMatch = combined.match(/\bsinger\s*(\d+)/i);
-  if (singerMatch || tokens.some((t) => t.toLowerCase().startsWith('singer'))) {
+  if (tokens.some((t) => t.toLowerCase().startsWith('singer'))) {
     found.add('singer');
     if (singerMatch) {
       values.singer = Number.parseInt(singerMatch[1], 10);
@@ -163,7 +165,7 @@ function parseKeywords(
   }
 
   const shiftMatch = combined.match(/\bshift\s*(\d+)/i);
-  if (shiftMatch || tokens.some((t) => t.toLowerCase().startsWith('shift'))) {
+  if (tokens.some((t) => t.toLowerCase().startsWith('shift'))) {
     found.add('shift');
     if (shiftMatch) {
       values.shift = Number.parseInt(shiftMatch[1], 10);
@@ -294,8 +296,11 @@ export function mergeLorcanaCardData(
     id: existing.id,
     onPlayEffect: existing.onPlayEffect ?? fetched.onPlayEffect,
     effects: existing.effects ?? fetched.effects,
-    keywords: existing.keywords.length > 0 ? existing.keywords : fetched.keywords,
-    keywordValues: existing.keywordValues ?? fetched.keywordValues,
+    // API data is authoritative for keywords: hand-written starter keywords
+    // must not survive hydration (that kept wrong keywords next to the
+    // correct card image).
+    keywords: fetched.keywords,
+    keywordValues: fetched.keywordValues ?? existing.keywordValues,
     imageUris: mergedImageUris,
     imageUrl: fetched.imageUrl ?? mergedImageUris?.normal ?? mergedImageUris?.small ?? existing.imageUrl,
     legalities: fetched.legalities ?? existing.legalities,

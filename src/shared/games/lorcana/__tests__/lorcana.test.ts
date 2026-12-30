@@ -157,9 +157,9 @@ describe('Disney Lorcana — Quest, victory & Challenge rules', () => {
 
   it('enforces exerted targets, persistent damage, Evasive, Bodyguard, Challenger & Resist', () => {
     let state = setup2P();
-    const aladdin = LORCANA_CARD_CATALOG['lor-aladdin-street-rat']; // 2/2 Challenger +2
-    const beast = LORCANA_CARD_CATALOG['lor-beast-wolfsbane']; // 4/4 Rush Resist +1
-    const pascal = LORCANA_CARD_CATALOG['lor-pascal-rapunzel-companion']; // 1/1 Evasive
+    const aladdin = LORCANA_CARD_CATALOG['lor-captain-hook-forceful-duelist']; // 1/2 Challenger +2
+    const beast = LORCANA_CARD_CATALOG['lor-cinderella-stouthearted']; // 5/5 Resist +2
+    const pascal = LORCANA_CARD_CATALOG['lor-pongo-ol-rascal']; // 2/3 Evasive
     const simba = LORCANA_CARD_CATALOG['lor-simba-protective-cub']; // 2/3 Bodyguard
     const mickey = LORCANA_CARD_CATALOG['lor-mickey-mouse-true-friend']; // 3/3
 
@@ -196,7 +196,7 @@ describe('Disney Lorcana — Quest, victory & Challenge rules', () => {
       }).ok,
     ).toBe(false);
 
-    // Challenge Bodyguard: Aladdin (2 + Challenger 2 = 4) vs Simba (2/3) -> both banished!
+    // Challenge Bodyguard: Hook (1 + Challenger 2 = 3) vs Simba (2/3) -> both banished!
     const ch = applyLorcanaAction(state, 'p1', {
       type: 'challenge',
       attackerId: 'att-aladdin',
@@ -207,7 +207,7 @@ describe('Disney Lorcana — Quest, victory & Challenge rules', () => {
     expect(state.cards['def-simba'].zone).toBe('discard');
     expect(state.cards['att-aladdin'].zone).toBe('discard');
 
-    // Resist +1 reduces 3 dmg from Mickey to 2 dmg on Beast (persists across turns)
+    // Resist +2 reduces 3 dmg from Mickey to 1 dmg on Cinderella (persists)
     injectCard(state, 'p1', 'att-beast', beast, 'play');
     state = applyLorcanaAction(state, 'p1', {
       type: 'challenge',
@@ -216,12 +216,12 @@ describe('Disney Lorcana — Quest, victory & Challenge rules', () => {
     }).state;
     expect(state.cards['def-mickey-ex'].zone).toBe('discard');
     expect(state.cards['att-beast'].zone).toBe('play');
-    expect(state.cards['att-beast'].damageMarked).toBe(2);
+    expect(state.cards['att-beast'].damageMarked).toBe(1);
 
     // Damage persists after passing turn
     state = applyLorcanaAction(state, 'p1', { type: 'pass_turn' }).state;
     state = applyLorcanaAction(state, 'p2', { type: 'pass_turn' }).state;
-    expect(state.cards['att-beast'].damageMarked).toBe(2);
+    expect(state.cards['att-beast'].damageMarked).toBe(1);
   });
 });
 

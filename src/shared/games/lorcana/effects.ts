@@ -14,20 +14,20 @@ import type {
  * legacy `def.onPlayEffect`) execute automatically. Unmapped cards remain
  * fully playable in manual/assisted mode — never parse card text with regex.
  */
+// Audited against LorcanaJSON 2026-12-29: invented effects were removed and
+// stay inert/manual (Elsa exert, Magic Broom shuffle, Lantern discount,
+// Mulan lore, Kuzco banish-back, Beast exert-damaged, Shield ready,
+// Fishbone Quill hand-to-inkwell, Gramma Tala self-inkwell,
+// Tinker Bell draw+discard / 1-damage-to-each).
 export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
   // ---------- Starter Deck 1: Amber / Amethyst ----------
+  // Real: Singer 5; exert to remove up to 3 damage from chosen Princess.
   'cinderella - gentle and kind': [
-    {
-      id: 'cinderella-heal-play',
-      trigger: 'on_play',
-      label: 'Curar 2 de dano',
-      action: { type: 'heal_damage', amount: 2 },
-    },
     {
       id: 'cinderella-heal-activate',
       trigger: 'activate_exert',
-      label: 'Curar 2 de dano',
-      action: { type: 'heal_damage', amount: 2 },
+      label: 'Curar até 3 de dano',
+      action: { type: 'heal_damage', amount: 3 },
     },
   ],
   'goofy - musketeer': [
@@ -40,16 +40,11 @@ export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
   ],
   'rapunzel - gifted with healing': [
     {
+      // Real also draws 1 per damage removed; conditional draw is not automated.
       id: 'rapunzel-heal',
       trigger: 'on_play',
-      label: 'Curar 2 de dano',
-      action: { type: 'heal_damage', amount: 2 },
-    },
-    {
-      id: 'rapunzel-draw',
-      trigger: 'on_play',
-      label: 'Comprar 1 carta',
-      action: { type: 'draw', count: 1 },
+      label: 'Curar até 3 de dano',
+      action: { type: 'heal_damage', amount: 3 },
     },
   ],
   'maleficent - sorceress': [
@@ -58,14 +53,6 @@ export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
       trigger: 'on_play',
       label: 'Comprar 1 carta',
       action: { type: 'draw', count: 1 },
-    },
-  ],
-  'elsa - snow queen': [
-    {
-      id: 'elsa-ping',
-      trigger: 'activate_exert',
-      label: '1 dano',
-      action: { type: 'deal_damage', amount: 1, target: 'opponent_character_or_location' },
     },
   ],
   'friends on the other side': [
@@ -88,24 +75,8 @@ export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
     {
       id: 'queen-quest-boost',
       trigger: 'on_quest',
-      label: '+2 Força a um aliado',
-      action: { type: 'power_boost', amount: 2 },
-    },
-  ],
-  'magic broom - bucket brigade': [
-    {
-      id: 'broom-banish-draw',
-      trigger: 'on_banish',
-      label: 'Comprar 1 carta',
-      action: { type: 'draw', count: 1 },
-    },
-  ],
-  lantern: [
-    {
-      id: 'lantern-ramp',
-      trigger: 'activate_exert',
-      label: 'Colocar topo no Inkwell',
-      action: { type: 'ramp_ink' },
+      label: '+4 Força a um Character',
+      action: { type: 'power_boost', amount: 4 },
     },
   ],
 
@@ -118,14 +89,6 @@ export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
       action: { type: 'lose_lore', amount: 1 },
     },
   ],
-  'mulan - imperial soldier': [
-    {
-      id: 'mulan-quest-lore',
-      trigger: 'on_quest',
-      label: '+1 Lore extra',
-      action: { type: 'gain_lore', amount: 1 },
-    },
-  ],
   'dragon fire': [
     {
       id: 'dragon-fire-banish',
@@ -134,37 +97,12 @@ export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
       action: { type: 'banish_character' },
     },
   ],
-  'kuzco - temperamental emperor': [
-    {
-      id: 'kuzco-banish-lore',
-      trigger: 'on_banish',
-      label: 'Oponente perde 1 Lore',
-      action: { type: 'lose_lore', amount: 1 },
-    },
-  ],
   'genie - on the job': [
     {
       id: 'genie-bounce',
       trigger: 'on_play',
       label: 'Devolver à mão',
       action: { type: 'return_to_hand' },
-    },
-  ],
-  'beast - wolfsbane': [
-    {
-      id: 'beast-damage',
-      trigger: 'on_play',
-      label: 'Causar 2 de dano',
-      action: { type: 'deal_damage', amount: 2, target: 'opponent_character_or_location' },
-    },
-  ],
-  'shield of virtue': [
-    {
-      id: 'shield-boost',
-      trigger: 'activate_exert',
-      label: '+2 Força',
-      inkCost: 1,
-      action: { type: 'power_boost', amount: 2 },
     },
   ],
   'mother knows best': [
@@ -185,14 +123,6 @@ export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
       action: { type: 'ramp_ink' },
     },
   ],
-  'fishbone quill': [
-    {
-      id: 'fishbone-quill-ramp',
-      trigger: 'activate_exert',
-      label: 'Colocar topo no Inkwell',
-      action: { type: 'ramp_ink' },
-    },
-  ],
   'let it go': [
     {
       id: 'let-it-go-banish',
@@ -206,7 +136,7 @@ export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
       id: 'cannons-damage',
       trigger: 'on_play',
       label: 'Causar 2 de dano',
-      action: { type: 'deal_damage', amount: 2, target: 'opponent_character_or_location' },
+      action: { type: 'deal_damage', amount: 2, target: 'any_character' },
     },
   ],
   smash: [
@@ -214,7 +144,7 @@ export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
       id: 'smash-damage',
       trigger: 'on_play',
       label: 'Causar 3 de dano',
-      action: { type: 'deal_damage', amount: 3, target: 'opponent_character_or_location' },
+      action: { type: 'deal_damage', amount: 3, target: 'any_character' },
     },
   ],
   'develop your brain': [
@@ -233,30 +163,6 @@ export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
       trigger: 'on_play',
       label: 'Topo no Inkwell',
       action: { type: 'ramp_ink' },
-    },
-  ],
-  'gramma tala - storyteller': [
-    {
-      id: 'gramma-tala-ramp',
-      trigger: 'on_banish',
-      label: 'Topo no Inkwell',
-      action: { type: 'ramp_ink' },
-    },
-  ],
-  'tinker bell - tiny tactician': [
-    {
-      id: 'tink-tactician-draw',
-      trigger: 'activate_exert',
-      label: 'Comprar 1 carta',
-      action: { type: 'draw', count: 1 },
-    },
-  ],
-  'tinker bell - giant fairy': [
-    {
-      id: 'tink-giant-damage',
-      trigger: 'on_play',
-      label: 'Causar 2 de dano',
-      action: { type: 'deal_damage', amount: 2, target: 'opponent_character_or_location' },
     },
   ],
 };

@@ -978,7 +978,9 @@ export function applyLorcanaAction(
         card.exerted = false;
         card.damageMarked = 0;
         card.tempStrengthBonus = 0;
-        card.drying = def.type === 'Character' && !def.keywords.includes('rush');
+        // Ink drying applies to every character; Rush only lifts the
+        // challenge restriction (see canCharacterChallenge), not quest/sing.
+        card.drying = def.type === 'Character';
         player.zones.play.push(card.instanceId);
         pushLog(
           state,

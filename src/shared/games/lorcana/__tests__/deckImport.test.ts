@@ -202,7 +202,7 @@ describe('parseLorcastCard', () => {
       inkwell: true,
       cost: 5,
       type: ['Character'],
-      keywords: ['Rush', 'Resist'],
+      keywords: ['Rush', 'Resist', 'Challenger', 'Singer'],
       text: 'Rush. Resist +1. Challenger +2. Singer 5.',
     };
     const char = parseLorcastCard(rawChar);

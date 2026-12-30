@@ -208,10 +208,10 @@ describe('Disney Lorcana Phase 3 — Sing, Shift & Locations', () => {
 
   it('moves Characters to Locations, awards passive Lore in Set step, and detaches on banish', () => {
     let state = setup2P();
-    const castle = LORCANA_CARD_CATALOG['lor-the-queen-castle-mirror-chamber']; // moveCost 2, lore 2
+    const castle = LORCANA_CARD_CATALOG['lor-the-queen-s-castle-mirror-chamber']; // moveCost 1, lore 2
     const mickey = LORCANA_CARD_CATALOG['lor-mickey-mouse-true-friend'];
 
-    addReadyInk(state, 'p1', 2);
+    addReadyInk(state, 'p1', 1);
     injectCard(state, 'p1', 'loc-castle', castle, 'play');
     injectCard(state, 'p1', 'char-mickey', mickey, 'play');
 
@@ -253,7 +253,7 @@ describe('Disney Lorcana Phase 3 — Sing, Shift & Locations', () => {
 describe('Disney Lorcana Phase 3 — Ward, Support & Reckless', () => {
   it('enforces Ward against opponent Actions/abilities while allowing Challenge', () => {
     let state = setup2P();
-    const queen = LORCANA_CARD_CATALOG['lor-the-queen-commanding-presence']; // Ward
+    const queen = LORCANA_CARD_CATALOG['lor-kuzco-temperamental-emperor']; // Ward
     const dragonFire = LORCANA_CARD_CATALOG['lor-dragon-fire']; // banish_character
     const motherKnows = LORCANA_CARD_CATALOG['lor-mother-knows-best']; // return_to_hand
 
@@ -292,7 +292,12 @@ describe('Disney Lorcana Phase 3 — Ward, Support & Reckless', () => {
 
   it('applies Support bonus on Quest and clears tempStrengthBonus next turn', () => {
     let state = setup2P();
-    const mickey = LORCANA_CARD_CATALOG['lor-mickey-mouse-true-friend']; // 3/3 Support
+    // No starter has Support after the card-data audit; use a synthetic one.
+    const mickey: LorcanaCardDefinition = {
+      ...LORCANA_CARD_CATALOG['lor-mickey-mouse-true-friend'],
+      id: 'lor-test-support',
+      keywords: ['support'],
+    }; // 3/3 Support
     const minnie = LORCANA_CARD_CATALOG['lor-minnie-mouse-always-classy']; // 1/3
     const goofy = LORCANA_CARD_CATALOG['lor-goofy-musketeer']; // 3/6
 
@@ -352,17 +357,18 @@ describe('Disney Lorcana Phase 3 — Ward, Support & Reckless', () => {
 describe('Disney Lorcana Phase 3 — Structured Effects & Golden Rule', () => {
   it('handles deal_damage with Resist, banish_character triggering on_banish, ramp_ink & private look_top', () => {
     let state = setup2P();
-    const beast = LORCANA_CARD_CATALOG['lor-beast-wolfsbane']; // Resist +1, on_play deal_damage 2
+    const beast = LORCANA_CARD_CATALOG['lor-cinderella-stouthearted']; // Resist +2
+    const smash = LORCANA_CARD_CATALOG['lor-smash']; // on_play deal_damage 3
     const dragonFire = LORCANA_CARD_CATALOG['lor-dragon-fire']; // on_play banish_character
-    const broom = LORCANA_CARD_CATALOG['lor-magic-broom-bucket-brigade']; // on_banish draw 1
-    const lantern = LORCANA_CARD_CATALOG['lor-lantern']; // activate_exert ramp_ink
+    const broom = LORCANA_CARD_CATALOG['lor-magic-broom-bucket-brigade']; // no auto effect
+    const lantern = LORCANA_CARD_CATALOG['lor-one-jump-ahead']; // on_play ramp_ink
     const beOurGuest = LORCANA_CARD_CATALOG['lor-be-our-guest']; // on_play look_top 4
 
     addReadyInk(state, 'p1', 12);
     injectCard(state, 'p2', 'opp-beast', beast, 'play');
-    injectCard(state, 'p1', 'my-beast', beast, 'hand');
+    injectCard(state, 'p1', 'my-beast', smash, 'hand');
 
-    // Beast deals 2 damage reduced by Resist +1 => 1 damage marked
+    // Smash deals 3 damage reduced by Resist +2 => 1 damage marked
     state = applyLorcanaAction(state, 'p1', {
       type: 'play_card',
       cardInstanceId: 'my-beast',
@@ -370,7 +376,7 @@ describe('Disney Lorcana Phase 3 — Structured Effects & Golden Rule', () => {
     }).state;
     expect(state.cards['opp-beast'].damageMarked).toBe(1);
 
-    // Banishing Magic Broom triggers p2's on_banish draw 1
+    // Banishing Magic Broom does NOT draw (its real effect is shuffle-discard)
     injectCard(state, 'p2', 'opp-broom', broom, 'play');
     const p2HandBefore = state.players.p2.zones.hand.length;
     injectCard(state, 'p1', 'df', dragonFire, 'hand');
@@ -380,16 +386,15 @@ describe('Disney Lorcana Phase 3 — Structured Effects & Golden Rule', () => {
       targetInstanceId: 'opp-broom',
     }).state;
     expect(state.cards['opp-broom'].zone).toBe('discard');
-    expect(state.players.p2.zones.hand.length).toBe(p2HandBefore + 1);
+    expect(state.players.p2.zones.hand.length).toBe(p2HandBefore);
 
-    // Lantern ramp_ink moves top deck card into Inkwell exerted
-    injectCard(state, 'p1', 'my-lantern', lantern, 'play');
+    // One Jump Ahead ramp_ink moves top deck card into Inkwell exerted
+    injectCard(state, 'p1', 'my-lantern', lantern, 'hand');
     const inkBefore = state.players.p1.zones.inkwell.length;
     const deckBefore = state.players.p1.zones.deck.length;
     state = applyLorcanaAction(state, 'p1', {
-      type: 'activate_ability',
+      type: 'play_card',
       cardInstanceId: 'my-lantern',
-      effectIndex: 0,
     }).state;
     expect(state.players.p1.zones.inkwell.length).toBe(inkBefore + 1);
     expect(state.players.p1.zones.deck.length).toBe(deckBefore - 1);
@@ -471,7 +476,7 @@ describe('Disney Lorcana Phase 3 — Upgraded Bot AI', () => {
     const friends = LORCANA_CARD_CATALOG['lor-friends-on-the-other-side']; // Song cost 3
     const cinderella = LORCANA_CARD_CATALOG['lor-cinderella-gentle-and-kind']; // Singer 5
     const dragonFire = LORCANA_CARD_CATALOG['lor-dragon-fire'];
-    const wardQueen = LORCANA_CARD_CATALOG['lor-the-queen-commanding-presence']; // Ward
+    const wardQueen = LORCANA_CARD_CATALOG['lor-kuzco-temperamental-emperor']; // Ward
     const mickey = LORCANA_CARD_CATALOG['lor-mickey-mouse-true-friend'];
 
     state.players.p1.zones.hand = []; // isolate decision
@@ -497,7 +502,7 @@ describe('Disney Lorcana Phase 3 — Upgraded Bot AI', () => {
     expect(step.state.cards['opp-open'].zone).toBe('discard');
   });
 
-  it('supports Sapphire/Steel starter ramp (Gramma Tala on_banish), Giant Fairy Shift, and bot match', () => {
+  it('supports Sapphire/Steel starter, Giant Fairy Shift, and bot match', () => {
     let state = createInitialLorcanaState({
       seats: [
         { playerId: 'b1', name: 'Bot Sapphire', isBot: true, isHost: true, ready: true, connected: true },
@@ -512,7 +517,7 @@ describe('Disney Lorcana Phase 3 — Upgraded Bot AI', () => {
       now: 1000,
     });
 
-    // Gramma Tala banished triggers ramp_ink into Inkwell exerted
+    // Gramma Tala banished: self-inkwell effect is not automated (inert)
     const gramma = LORCANA_CARD_CATALOG['lor-gramma-tala-storyteller'];
     const dragonFire = LORCANA_CARD_CATALOG['lor-dragon-fire'];
     injectCard(state, 'b1', 'gt-1', gramma, 'play');
@@ -526,9 +531,10 @@ describe('Disney Lorcana Phase 3 — Upgraded Bot AI', () => {
       targetInstanceId: 'gt-1',
     }).state;
     expect(state.cards['gt-1'].zone).toBe('discard');
-    expect(state.players.b1.zones.inkwell.length).toBe(inkBefore + 1);
+    expect(state.players.b1.zones.inkwell.length).toBe(inkBefore);
 
-    // Tinker Bell - Giant Fairy shifts onto Tiny Tactician for 4 Ink and deals 2 dmg
+    // Tinker Bell - Giant Fairy shifts onto Tiny Tactician for 4 Ink (1 dmg to
+    // each opposing character is not automated)
     const tinyTink = LORCANA_CARD_CATALOG['lor-tinker-bell-tiny-tactician'];
     const giantTink = LORCANA_CARD_CATALOG['lor-tinker-bell-giant-fairy'];
     const goofy = LORCANA_CARD_CATALOG['lor-goofy-musketeer'];
@@ -544,7 +550,7 @@ describe('Disney Lorcana Phase 3 — Upgraded Bot AI', () => {
       targetInstanceId: 'opp-goofy',
     });
     expect(shiftRes.ok).toBe(true);
-    expect(shiftRes.state.cards['opp-goofy'].damageMarked).toBe(2);
+    expect(shiftRes.state.cards['opp-goofy'].damageMarked).toBe(0);
 
     // Safe multi-turn bot simulation between Sapphire/Steel and Amber/Amethyst
     let sim = shiftRes.state;
