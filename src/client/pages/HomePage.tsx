@@ -10,7 +10,8 @@ import {
   Users,
 } from 'lucide-react';
 import { FanContentFooter } from '../components/FanContentFooter.tsx';
-import { listAllDecks, listAllLorcanaDecks, listAllOpDecks } from '../lib/deckStorage.ts';
+import { preloadGame } from '../games/registry.ts';
+import { listEdhDeckMeta, listLorcanaDeckMeta, listOpDeckMeta } from '../lib/deckMeta.ts';
 import {
   DEFAULT_FORMAT_ID,
   MAGIC_FORMAT_LIST,
@@ -40,13 +41,13 @@ export function HomePage({
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedGame, setSelectedGame] = useState<GameType>('edh');
-  const opDecks = listAllOpDecks();
+  const opDecks = listOpDeckMeta();
   const [selectedOpDeckId, setSelectedOpDeckId] = useState<string>(opDecks[0]?.id ?? 'op-starter-luffy');
-  const lorcanaDecks = listAllLorcanaDecks();
+  const lorcanaDecks = listLorcanaDeckMeta();
   const [selectedLorcanaDeckId, setSelectedLorcanaDeckId] = useState<string>(
     lorcanaDecks[0]?.id ?? 'lorcana-starter-amber-amethyst',
   );
-  const decks = listAllDecks();
+  const decks = listEdhDeckMeta();
   const [selectedFormatId, setSelectedFormatId] = useState<MagicFormatId>(DEFAULT_FORMAT_ID);
   const [selectedDeckId, setSelectedDeckId] = useState<string>(decks[0]?.id ?? 'starter-krenko');
   const selectedFormat = getFormatConfig(selectedFormatId);
@@ -191,7 +192,7 @@ export function HomePage({
               <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/80 p-1">
                 <button
                   type="button"
-                  onClick={() => setSelectedGame('edh')}
+                  onClick={() => { setSelectedGame('edh'); preloadGame('edh'); }}
                   className={`rounded-lg px-2 py-2 text-[11px] font-bold transition ${
                     selectedGame === 'edh'
                       ? 'bg-amber-500 text-slate-950 shadow'
@@ -202,7 +203,7 @@ export function HomePage({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSelectedGame('onepiece')}
+                  onClick={() => { setSelectedGame('onepiece'); preloadGame('onepiece'); }}
                   className={`rounded-lg px-2 py-2 text-[11px] font-bold transition ${
                     selectedGame === 'onepiece'
                       ? 'bg-rose-500 text-white shadow'
@@ -213,7 +214,7 @@ export function HomePage({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSelectedGame('lorcana')}
+                  onClick={() => { setSelectedGame('lorcana'); preloadGame('lorcana'); }}
                   className={`rounded-lg px-2 py-2 text-[11px] font-bold transition ${
                     selectedGame === 'lorcana'
                       ? 'bg-purple-500 text-white shadow'
@@ -285,14 +286,11 @@ export function HomePage({
                     onChange={(e) => setSelectedOpDeckId(e.target.value)}
                     className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 py-2.5 text-sm text-slate-100 focus:border-rose-400 focus:outline-none"
                   >
-                    {opDecks.map((deck) => {
-                      const leader = deck.definitions[deck.leaderCode];
-                      return (
-                        <option key={deck.id} value={deck.id}>
-                          {deck.name} ({leader?.colors.join('/') ?? 'OP'} · Vida {leader?.life ?? 5})
-                        </option>
-                      );
-                    })}
+                    {opDecks.map((deck) => (
+                      <option key={deck.id} value={deck.id}>
+                        {deck.name} ({deck.leaderColors?.join('/') ?? 'OP'} · Vida {deck.leaderLife ?? 5})
+                      </option>
+                    ))}
                   </select>
                   <p className="mt-1 text-[11px] text-slate-400">
                     {opDecks.find((d) => d.id === selectedOpDeckId)?.description}

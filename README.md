@@ -11,6 +11,10 @@ Mesa virtual gratuita em português para **Magic: The Gathering EDH (Commander)*
 - **Mesa interativa:** zoom de cartas, barra de mão, tabuleiro por jogador, modais de ação, chat e reações com emoji.
 - **Base extensível:** o contrato `GameAdapter` em `src/shared/platform/adapter.ts` permite plugar outros TCGs no futuro usando a mesma estrutura de salas e WebSocket.
 
+## Lazy-load por jogo
+
+A home carrega só metadados leves dos decks (`src/client/lib/deckMeta.ts`). Motor, bot, dados de decks builtin e sessão local de cada jogo ficam atrás de import dinâmico no registro `src/client/games/registry.ts` e só baixam quando o jogador escolhe aquele jogo (aba na home, partida local, lobby da sala ou mesa). Para adicionar um jogo novo (Gundam, Yu-Gi-Oh!, Pokémon...): crie `src/client/games/<jogo>/module.ts` exportando `startLocalGame` (e `preload` opcional), declare os metadados dos decks em `deckMeta.ts` e registre uma entrada em `GAME_MODULES` — home e App não mudam. O teste `deckMeta.test.ts` trava os metadados contra os decks builtin reais.
+
 ## Stack
 
 - **Frontend:** React 19, TypeScript 5.9, Vite 7, Tailwind CSS 4 (`@tailwindcss/vite`) e `lucide-react`.

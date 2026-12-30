@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Bot,
@@ -11,19 +11,15 @@ import {
   User,
 } from 'lucide-react';
 import { FanContentFooter } from '../components/FanContentFooter.tsx';
-import { listAllDecks, listAllLorcanaDecks, listAllOpDecks } from '../lib/deckStorage.ts';
 import {
-  enrichLorcanaDeckWithImages,
-  hydrateLorcanaDeckFromCache,
-} from '../lib/lorcanaClient.ts';
+  EDH_BUILTIN_DECK_META,
+  LORCANA_BUILTIN_DECK_META,
+  OP_BUILTIN_DECK_META,
+} from '../lib/deckMeta.ts';
 import type { AnyGameAction, AnySanitizedGameState } from '../lib/roomClient.ts';
-import { enrichDeckWithScryfallImages } from '../lib/scryfallClient.ts';
 import { MAGIC_FORMAT_LIST, getFormatConfig, type MagicFormatId } from '../../shared/games/edh/formats.ts';
-import { STARTER_DECKS } from '../../shared/games/edh/starterDecks.ts';
 import type { SavedDeck } from '../../shared/games/edh/types.ts';
-import { OP_STARTER_DECKS } from '../../shared/games/onepiece/starterDecks.ts';
 import type { OpSavedDeck } from '../../shared/games/onepiece/types.ts';
-import { LORCANA_STARTER_DECKS } from '../../shared/games/lorcana/starterDecks.ts';
 import type { LorcanaSavedDeck } from '../../shared/games/lorcana/types.ts';
 import type { ChatMessage, ClientMessage, RoomSnapshot } from '../../shared/platform/types.ts';
 
@@ -50,20 +46,46 @@ export function LobbyPage({
   const [chatText, setChatText] = useState('');
   const isOnePiece = snapshot?.gameType === 'onepiece';
   const isLorcana = snapshot?.gameType === 'lorcana';
-  const [botDeckId, setBotDeckId] = useState<string>(STARTER_DECKS[1]?.id ?? STARTER_DECKS[0].id);
-  const [opBotDeckId, setOpBotDeckId] = useState<string>(OP_STARTER_DECKS[1]?.id ?? OP_STARTER_DECKS[0].id);
-  const [lorcanaBotDeckId, setLorcanaBotDeckId] = useState<string>(
-    LORCANA_STARTER_DECKS[1]?.id ?? LORCANA_STARTER_DECKS[0].id,
+  const edhStarters = EDH_BUILTIN_DECK_META.filter((d) => d.isStarter);
+  const [botDeckId, setBotDeckId] = useState<string>(edhStarters[1]?.id ?? edhStarters[0].id);
+  const [opBotDeckId, setOpBotDeckId] = useState<string>(
+    OP_BUILTIN_DECK_META[1]?.id ?? OP_BUILTIN_DECK_META[0].id,
   );
-  const decks = listAllDecks();
-  const opDecks = listAllOpDecks();
-  const lorcanaDecks = listAllLorcanaDecks();
+  const [lorcanaBotDeckId, setLorcanaBotDeckId] = useState<string>(
+    LORCANA_BUILTIN_DECK_META[1]?.id ?? LORCANA_BUILTIN_DECK_META[0].id,
+  );
+  // Full deck data loads lazily, only for this room's game.
+  const [decks, setDecks] = useState<SavedDeck[]>([]);
+  const [opDecks, setOpDecks] = useState<OpSavedDeck[]>([]);
+  const [lorcanaDecks, setLorcanaDecks] = useState<LorcanaSavedDeck[]>([]);
+  const gameType = snapshot?.gameType;
+  useEffect(() => {
+    let cancelled = false;
+    if (gameType === 'onepiece') {
+      void import('../lib/opDeckStorage.ts').then((m) => {
+        if (!cancelled) setOpDecks(m.listAllOpDecks());
+      });
+    } else if (gameType === 'lorcana') {
+      void import('../lib/lorcanaDeckStorage.ts').then((m) => {
+        if (!cancelled) setLorcanaDecks(m.listAllLorcanaDecks());
+      });
+    } else if (gameType === 'edh') {
+      void import('../lib/edhDeckStorage.ts').then((m) => {
+        if (!cancelled) setDecks(m.listAllDecks());
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [gameType]);
 
   const me = snapshot?.seats.find((s) => s.playerId === playerId);
   const isHost = Boolean(me?.isHost);
   const roomFormat = getFormatConfig(snapshot?.formatId);
 
   const handleSelectLorcanaDeck = async (deck: LorcanaSavedDeck) => {
+    const { enrichLorcanaDeckWithImages, hydrateLorcanaDeckFromCache } =
+      await import('../lib/lorcanaClient.ts');
     const cached = hydrateLorcanaDeckFromCache(deck);
     const enriched = await Promise.race([
       enrichLorcanaDeckWithImages(cached),
@@ -109,6 +131,7 @@ export function LobbyPage({
   };
 
   const handleSelectDeck = async (deck: SavedDeck) => {
+    const { enrichDeckWithScryfallImages } = await import('../lib/scryfallClient.ts');
     const hydrated = await enrichDeckWithScryfallImages(deck);
     const cmd = hydrated.definitions[hydrated.commanderId];
     onSend({
@@ -187,7 +210,7 @@ export function LobbyPage({
                         onChange={(e) => setOpBotDeckId(e.target.value)}
                         className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
                       >
-                        {OP_STARTER_DECKS.map((d) => (
+                        {OP_BUILTIN_DECK_META.map((d) => (
                           <option key={d.id} value={d.id}>
                             {d.name}
                           </option>
@@ -209,7 +232,7 @@ export function LobbyPage({
                         onChange={(e) => setLorcanaBotDeckId(e.target.value)}
                         className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
                       >
-                        {LORCANA_STARTER_DECKS.map((d) => (
+                        {LORCANA_BUILTIN_DECK_META.map((d) => (
                           <option key={d.id} value={d.id}>
                             {d.name}
                           </option>
@@ -231,7 +254,7 @@ export function LobbyPage({
                         onChange={(e) => setBotDeckId(e.target.value)}
                         className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
                       >
-                        {STARTER_DECKS.map((d) => (
+                        {edhStarters.map((d) => (
                           <option key={d.id} value={d.id}>
                             {d.name}
                           </option>

@@ -1,0 +1,133 @@
+import type { MagicFormatId } from '../../shared/games/edh/formats.ts';
+
+/**
+ * Light deck metadata for the home screen.
+ *
+ * The home only needs id/name/description (plus format or leader info) to
+ * render the deck pickers, so builtin decks are declared here as metadata
+ * instead of importing the full starter/community deck data (card
+ * definitions) into the initial bundle. The full data loads lazily with
+ * each game's module (see src/client/games/registry.ts).
+ *
+ * When a builtin deck is added/renamed, update the matching entry here;
+ * src/client/lib/__tests__/deckMeta.test.ts fails if this drifts from the
+ * real starter/community decks.
+ */
+export interface EdhDeckMeta {
+  id: string;
+  name: string;
+  description?: string;
+  formatId?: MagicFormatId;
+  isStarter?: boolean;
+}
+
+export interface OpDeckMeta {
+  id: string;
+  name: string;
+  description?: string;
+  leaderColors?: string[];
+  leaderLife?: number;
+  isStarter?: boolean;
+}
+
+export interface LorcanaDeckMeta {
+  id: string;
+  name: string;
+  description?: string;
+  isStarter?: boolean;
+}
+
+export const EDH_BUILTIN_DECK_META: EdhDeckMeta[] = [
+  {"id": "starter-krenko", "name": "Fúria de Krenko", "description": "Deck Mono-Vermelho agressivo focado em hordas de Goblins, Tesouros e pressão rápida.", "formatId": "commander", "isStarter": true},
+  {"id": "starter-goreclaw", "name": "Titãs de Goreclaw", "description": "Deck Mono-Verde de aceleração de mana e criaturas gigantes com Atropelar e Indestrutível.", "formatId": "commander", "isStarter": true},
+  {"id": "starter-teysa", "name": "Legião de Teysa", "description": "Deck Orzhov (W/B) com fichas voadoras, remoções eficientes e dreno de vida.", "formatId": "commander", "isStarter": true},
+  {"id": "starter-talrand", "name": "Tempestade de Talrand", "description": "Deck Mono-Azul focado em compra de cartas, bounce e exército de Draconetes com Voar.", "formatId": "commander", "isStarter": true},
+  {"id": "comunidade-edh-y-shtola", "name": "Y'shtola, Night's Blessed", "description": "Comandante nº 1 do EDHREC: Esper que compra cartas e drena a mesa.", "formatId": "commander", "isStarter": false},
+  {"id": "comunidade-edh-edgar-markov", "name": "Edgar Markov", "description": "Vampiros Mardu agressivos com eminência — nº 2 do EDHREC.", "formatId": "commander", "isStarter": false},
+  {"id": "comunidade-edh-the-ur-dragon", "name": "The Ur-Dragon", "description": "Dragões de cinco cores com desconto de eminência — nº 3 do EDHREC.", "formatId": "commander", "isStarter": false},
+  {"id": "comunidade-edh-atraxa", "name": "Atraxa, Praetors' Voice", "description": "Proliferar contadores com Atraxa — nº 4 do EDHREC.", "formatId": "commander", "isStarter": false},
+  {"id": "comunidade-edh-vivi-ornitier", "name": "Vivi Ornitier", "description": "Mágicas que viram mana e dano com Vivi — nº 5 do EDHREC.", "formatId": "commander", "isStarter": false},
+  {"id": "comunidade-edh-teval", "name": "Teval, the Balanced Scale", "description": "Cemitério Sultai com fichas Zumbi Druida — top 10 do EDHREC.", "formatId": "commander", "isStarter": false},
+  {"id": "comunidade-edh-sauron", "name": "Sauron, the Dark Lord", "description": "Exército Orc e o Anel com Sauron — top 10 do EDHREC.", "formatId": "commander", "isStarter": false},
+  {"id": "comunidade-edh-kaalia-of-the-vast", "name": "Kaalia of the Vast", "description": "Anjos, Demônios e Dragões de graça atacando — top 10 do EDHREC.", "formatId": "commander", "isStarter": false},
+  {"id": "comunidade-edh-fire-lord-azula", "name": "Fire Lord Azula", "description": "Firebending e cópia de mágicas com Azula — top 10 do EDHREC.", "formatId": "commander", "isStarter": false},
+  {"id": "comunidade-edh-giada", "name": "Giada, Font of Hope", "description": "Anjos mono-branco com Giada — top 10 do EDHREC.", "formatId": "commander", "isStarter": false},
+  {"id": "comunidade-std-mono-green-landfall", "name": "Mono-Green Landfall (Standard)", "description": "Terrenos que viram ameaça: o arquétipo nº 1 do Standard em dez/2026.", "formatId": "standard", "isStarter": false},
+  {"id": "comunidade-std-jund-biotech", "name": "Jund Biotech (Standard)", "description": "Sacrifício Jund com Biotech Specialist — topo do meta Standard.", "formatId": "standard", "isStarter": false},
+  {"id": "comunidade-std-dimir-midrange", "name": "Dimir Midrange (Standard)", "description": "Midrange Dimir de valor e remoção — topo do meta Standard.", "formatId": "standard", "isStarter": false},
+  {"id": "comunidade-std-4c-control", "name": "4c Control (Standard)", "description": "Controle de quatro cores — topo do meta Standard.", "formatId": "standard", "isStarter": false},
+  {"id": "comunidade-std-azorius-momo", "name": "Azorius Momo (Standard)", "description": "Aggro Azorius com Momo e criaturas voadoras — topo do meta Standard.", "formatId": "standard", "isStarter": false},
+  {"id": "comunidade-std-izzet-spellementals", "name": "Izzet Spellementals (Standard)", "description": "Elementais e mágicas Izzet — topo do meta Standard.", "formatId": "standard", "isStarter": false},
+  {"id": "comunidade-std-azorius-control", "name": "Azorius Control (Standard)", "description": "Controle Azorius clássico — campeão de Challenge em dez/2026.", "formatId": "standard", "isStarter": false},
+  {"id": "comunidade-std-selesnya-gearhulk", "name": "Selesnya Gearhulk (Standard)", "description": "Aggro Selesnya com Gearhulk — topo do meta Standard.", "formatId": "standard", "isStarter": false},
+  {"id": "comunidade-std-mono-red-aggro", "name": "Mono-Red Aggro (Standard)", "description": "Vermelho agressivo direto ao ponto — topo do meta Standard.", "formatId": "standard", "isStarter": false},
+  {"id": "comunidade-std-dimir-uldaros", "name": "Dimir Uldaros (Standard)", "description": "Reanimator Dimir com Uldaros — topo do meta Standard.", "formatId": "standard", "isStarter": false},
+];
+
+export const OP_BUILTIN_DECK_META: OpDeckMeta[] = [
+  {"id": "op-starter-luffy", "name": "Red Luffy Aggro", "description": "Deck Vermelho rápido com Luffy Rush e pressão constante na Vida.", "leaderColors": ["Red"], "leaderLife": 5, "isStarter": true},
+  {"id": "op-starter-kid", "name": "Green Kid Tempo", "description": "Deck Verde focado em controle de mesa, Blockers resistentes e Counter Events fortes.", "leaderColors": ["Green"], "leaderLife": 5, "isStarter": true},
+  {"id": "op-starter-crocodile", "name": "Blue Seven Warlords Control", "description": "Deck Azul focado em compra de cartas, busca no topo do deck e Blockers de alto impacto.", "leaderColors": ["Blue"], "leaderLife": 5, "isStarter": true},
+  {"id": "op-starter-kaido", "name": "Purple Kaido DON!! Ramp", "description": "Deck Roxo com mecânica DON!! -X para remover ameaças, comprar cartas e queimar Vida do oponente.", "leaderColors": ["Purple"], "leaderLife": 5, "isStarter": true},
+  {"id": "op-starter-sakazuki", "name": "Black Navy Justice", "description": "Deck Preto focado em redução de poder e K.O. por custo com a Marinha.", "leaderColors": ["Black"], "leaderLife": 5, "isStarter": true},
+  {"id": "op-starter-linlin", "name": "Yellow Big Mom Life Control", "description": "Deck Amarelo focado em manipular a própria Vida, Triggers fortes e buscas Big Mom Pirates.", "leaderColors": ["Yellow"], "leaderLife": 5, "isStarter": true},
+];
+
+export const LORCANA_BUILTIN_DECK_META: LorcanaDeckMeta[] = [
+  {"id": "lorcana-starter-amber-amethyst", "name": "Reino Encantado (Âmbar / Ametista)", "description": "Deck equilibrado de 60 cartas focado em Lore rápido, protetores Bodyguard, compra de cartas e cura.", "isStarter": true},
+  {"id": "lorcana-starter-ruby-emerald", "name": "Chama & Astúcia (Rubi / Esmeralda)", "description": "Deck agressivo de 60 cartas com Rush, Challenger +2, Evasive, Resist +1 e dano direto.", "isStarter": true},
+  {"id": "lorcana-starter-sapphire-steel", "name": "Fortaleza de Aço (Safira / Aço)", "description": "Deck de 60 cartas focado em Ramp de Inkwell, dano direto, Resist +2, Bodyguard e Shift.", "isStarter": true},
+];
+
+function readCustomMeta<T>(key: string, pick: (raw: Record<string, unknown>) => T | null): T[] {
+  try {
+    const rawText = window.localStorage.getItem(key);
+    if (!rawText) return [];
+    const parsed = JSON.parse(rawText) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const metas: T[] = [];
+    for (const item of parsed) {
+      if (item && typeof item === 'object') {
+        const meta = pick(item as Record<string, unknown>);
+        if (meta) metas.push(meta);
+      }
+    }
+    return metas;
+  } catch {
+    return [];
+  }
+}
+
+function baseMeta(raw: Record<string, unknown>): { id: string; name: string; description?: string } | null {
+  if (typeof raw.id !== 'string' || typeof raw.name !== 'string') return null;
+  return {
+    id: raw.id,
+    name: raw.name,
+    description: typeof raw.description === 'string' ? raw.description : undefined,
+  };
+}
+
+export function listEdhDeckMeta(): EdhDeckMeta[] {
+  const custom = readCustomMeta<EdhDeckMeta>('mesatcg:decks:v1', (raw) => {
+    const base = baseMeta(raw);
+    if (!base) return null;
+    return { ...base, formatId: raw.formatId as MagicFormatId | undefined };
+  });
+  return [...EDH_BUILTIN_DECK_META, ...custom];
+}
+
+export function listOpDeckMeta(): OpDeckMeta[] {
+  const custom = readCustomMeta<OpDeckMeta>('mesatcg:op-decks:v1', (raw) => {
+    const base = baseMeta(raw);
+    if (!base) return null;
+    const definitions = raw.definitions as Record<string, { colors?: string[]; life?: number }> | undefined;
+    const leader = typeof raw.leaderCode === 'string' ? definitions?.[raw.leaderCode] : undefined;
+    return { ...base, leaderColors: leader?.colors, leaderLife: leader?.life };
+  });
+  return [...OP_BUILTIN_DECK_META, ...custom];
+}
+
+export function listLorcanaDeckMeta(): LorcanaDeckMeta[] {
+  const custom = readCustomMeta<LorcanaDeckMeta>('mesatcg:lorcana-decks:v1', (raw) => baseMeta(raw));
+  return [...LORCANA_BUILTIN_DECK_META, ...custom];
+}
