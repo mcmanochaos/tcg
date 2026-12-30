@@ -6,6 +6,7 @@ import type {
   OpDeckValidationResult,
   OpGameState,
   OpPendingBattle,
+  OpSavedDeck,
   SanitizedOpState,
 } from './types.ts';
 
@@ -21,9 +22,22 @@ export function isOpColorSubset(cardColors: OpColor[], leaderColors: OpColor[]):
   return cardColors.every((color) => allowed.has(color));
 }
 
+/** Definição em modo texto/offline (código não encontrado na API) — inclusive decks salvos antigos sem a flag. */
+export function isOpFallbackDefinition(def: OpCardDefinition): boolean {
+  return Boolean(
+    def.isFallback
+      || (def.traits.includes('Offline')
+        && def.effectText.startsWith('Carta em modo texto')),
+  );
+}
+
 export function validateOpDeck(
   leader: OpCardDefinition | null,
-  entries: Array<{ definition: OpCardDefinition; quantity: number }>,
+  entries: Array<{
+    definition: OpCardDefinition | null | undefined;
+    quantity: number;
+    code?: string;
+  }>,
 ): OpDeckValidationResult {
   const issues: OpDeckValidationIssue[] = [];
 
@@ -32,6 +46,13 @@ export function validateOpDeck(
       level: 'error',
       code: 'missing_leader',
       message: 'Selecione um Líder para validar o deck de One Piece.',
+    });
+  } else if (isOpFallbackDefinition(leader)) {
+    issues.push({
+      level: 'error',
+      code: 'unknown_card',
+      message: `Líder "${leader.name}" (${leader.code}) não foi encontrado na base de cartas (modo texto/offline). Reimporte com conexão para validar.`,
+      cardCode: leader.code,
     });
   } else if (leader.category !== 'leader') {
     issues.push({
@@ -51,13 +72,33 @@ export function validateOpDeck(
       issues.push({
         level: 'error',
         code: 'missing_definition',
-        message: 'Há carta sem definição no deck.',
+        message: entry.code
+          ? `Carta ${entry.code} sem definição no deck (código desconhecido).`
+          : 'Há carta sem definição no deck.',
+        cardCode: entry.code,
       });
       continue;
     }
-    const qty = Math.max(0, Math.floor(entry.quantity));
-    totalCards += qty;
     const def = entry.definition;
+    if (!Number.isFinite(entry.quantity) || entry.quantity <= 0 || !Number.isInteger(entry.quantity)) {
+      issues.push({
+        level: 'error',
+        code: 'invalid_quantity',
+        message: `"${def.name}" (${def.code}) tem quantidade inválida (${entry.quantity}).`,
+        cardCode: def.code,
+      });
+      continue;
+    }
+    if (isOpFallbackDefinition(def)) {
+      issues.push({
+        level: 'error',
+        code: 'unknown_card',
+        message: `"${def.name}" (${def.code}) não foi encontrada na base de cartas (modo texto/offline). Reimporte com conexão para validar.`,
+        cardCode: def.code,
+      });
+    }
+    const qty = entry.quantity;
+    totalCards += qty;
 
     if (def.category === 'leader') {
       issues.push({
@@ -111,6 +152,29 @@ export function validateOpDeck(
     colors: leaderColors,
     issues,
   };
+}
+
+/** Valida um deck salvo inteiro (Líder + entries + definições), sem ignorar carta desconhecida. */
+export function validateOpSavedDeck(deck: OpSavedDeck): OpDeckValidationResult {
+  const leader = deck.leaderCode ? deck.definitions[deck.leaderCode] ?? null : null;
+  const result = validateOpDeck(
+    leader,
+    deck.entries.map((e) => ({
+      definition: deck.definitions[e.code] ?? null,
+      quantity: e.quantity,
+      code: e.code,
+    })),
+  );
+  if (deck.leaderCode && !leader) {
+    result.issues.unshift({
+      level: 'error',
+      code: 'missing_definition',
+      message: `Líder ${deck.leaderCode} sem definição no deck (código desconhecido).`,
+      cardCode: deck.leaderCode,
+    });
+    result.valid = false;
+  }
+  return result;
 }
 
 export function getEffectivePower(

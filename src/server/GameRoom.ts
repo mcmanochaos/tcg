@@ -723,11 +723,20 @@ export class GameRoom extends DurableObject<Env> {
             }
           }
           this.saveDecks();
-          this.gameState = createInitialOpState({
-            seats: meta.seats,
-            decksByPlayerId: this.decks as Record<string, OpSavedDeck>,
-            now: Date.now(),
-          });
+          try {
+            this.gameState = createInitialOpState({
+              seats: meta.seats,
+              decksByPlayerId: this.decks as Record<string, OpSavedDeck>,
+              now: Date.now(),
+            });
+          } catch (err) {
+            this.sendJson(ws, {
+              type: 'error',
+              code: 'invalid_deck',
+              message: err instanceof Error ? err.message : 'Deck One Piece inválido.',
+            });
+            return;
+          }
           meta.status = 'playing';
           this.saveGameState();
           this.saveMeta();

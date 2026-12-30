@@ -26,11 +26,14 @@ import {
 } from 'lucide-react';
 import { ChatDrawer } from '../edh/ChatDrawer.tsx';
 import { soundEngine } from '../../lib/sound.ts';
+import { getOpCounterEventPower } from '../../../shared/games/onepiece/cardCatalog.ts';
 import {
   canActivateMainAbility,
   getActivateMainAbilities,
   getCardAbilitiesForTiming,
   getTargetRequirementForEffects,
+  hasOpTriggerEffect,
+  isOpCounterOnlyEvent,
 } from '../../../shared/games/onepiece/effects.ts';
 import {
   OP_MAX_CHARACTERS,
@@ -1171,7 +1174,7 @@ export function OnePieceTable({
             .map((cid) => ({ cid, inst: state.cards[cid], def: state.cards[cid] ? state.definitions[state.cards[cid].code] : undefined }))
             .filter((x): x is { cid: string; inst: OpCardInstance; def: OpCardDefinition } => {
               if (!x.inst || !x.def) return false;
-              if (x.def.category === 'event') return (x.def.counterEventPower ?? 0) > 0 && localPlayer.activeDon >= x.def.cost;
+              if (x.def.category === 'event') return getOpCounterEventPower(x.def) > 0 && localPlayer.activeDon >= x.def.cost;
               return (x.def.counter ?? 0) > 0;
             });
 
@@ -1234,7 +1237,7 @@ export function OnePieceTable({
                   if (!found) continue;
                   if (found.def.category === 'event') {
                     stagedDonCost += found.def.cost;
-                    stagedCounterPower += found.def.counterEventPower ?? 0;
+                    stagedCounterPower += getOpCounterEventPower(found.def);
                   } else {
                     stagedCounterPower += found.def.counter ?? 0;
                   }
@@ -1291,7 +1294,7 @@ export function OnePieceTable({
                         {counterCandidates.map(({ cid, def }) => {
                           const isSelected = selectedSet.has(cid);
                           const isEvent = def.category === 'event';
-                          const bonus = isEvent ? (def.counterEventPower ?? 0) : (def.counter ?? 0);
+                          const bonus = isEvent ? getOpCounterEventPower(def) : (def.counter ?? 0);
                           const unaffordable = !isSelected && isEvent && def.cost > remainingDon;
                           return (
                             <button
@@ -1360,14 +1363,19 @@ export function OnePieceTable({
                   <Sparkles className="h-4 w-4 text-amber-300" />
                   <span className="text-xs text-amber-100">
                     Trigger revelado: <strong>{triggerDef?.name}</strong> — {triggerDef?.triggerText}
+                    {triggerDef && !hasOpTriggerEffect(triggerDef)
+                      ? ' (sem efeito mapeado — a carta vai pra sua mão)'
+                      : ''}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => dispatch({ type: 'resolve_trigger', activate: true })}
-                    className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
-                  >
-                    Ativar Trigger
-                  </button>
+                  {triggerDef && hasOpTriggerEffect(triggerDef) && (
+                    <button
+                      type="button"
+                      onClick={() => dispatch({ type: 'resolve_trigger', activate: true })}
+                      className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                    >
+                      Ativar Trigger
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => dispatch({ type: 'resolve_trigger', activate: false })}
@@ -1471,7 +1479,7 @@ export function OnePieceTable({
                   state.phase !== 'main' ||
                   Boolean(battle) ||
                   localPlayer.activeDon < selectedHandDef.cost ||
-                  (selectedHandDef.category === 'event' && getCardAbilitiesForTiming(selectedHandDef, 'on_play').length === 0)
+                  isOpCounterOnlyEvent(selectedHandDef)
                 }
                 onClick={() => handlePlayFromHand(selectedHandInst.instanceId)}
                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1 text-[11px] font-bold text-slate-950 disabled:opacity-40"

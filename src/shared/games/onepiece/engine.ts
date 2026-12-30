@@ -1,12 +1,15 @@
 import type { GameActionResult, GameAdapter } from '../../platform/adapter.ts';
 import type { LobbySeat } from '../../platform/types.ts';
 import { decideNextOpBotAction, needsOpBotStep } from './botAI.ts';
+import { enrichOpCardDefinition, getOpCounterEventPower } from './cardCatalog.ts';
 import {
   canActivateMainAbility,
   deductDonMinus,
   executeOpEffects,
   getActivateMainAbilities,
   getCardAbilitiesForTiming,
+  hasOpTriggerEffect,
+  isOpCounterOnlyEvent,
   type OpEffectContext,
 } from './effects.ts';
 import {
@@ -19,6 +22,7 @@ import {
   getLegalAttackTargets,
   getLegalBlockers,
   getOpponentId,
+  validateOpSavedDeck,
 } from './rules.ts';
 import type {
   OpAction,
@@ -347,7 +351,7 @@ function applyLeaderDamageStep(state: OpGameState, now: number): void {
       continue;
     }
 
-    if (lifeDef.triggerText) {
+    if (lifeDef.triggerText && hasOpTriggerEffect(lifeDef)) {
       battle.step = 'trigger';
       battle.triggerCardInstanceId = lifeCardId;
       pushLog(
@@ -359,6 +363,22 @@ function applyLeaderDamageStep(state: OpGameState, now: number): void {
         true,
       );
       return;
+    }
+
+    if (lifeDef.triggerText) {
+      // Trigger sem efeito mapeado/derivado: nunca abrir janela que só
+      // jogaria a carta no Trash. Ela vai pra mão, como manda a regra base.
+      removeFromAllZones(state, lifeCardId);
+      lifeCard.zone = 'hand';
+      defender.zones.hand.push(lifeCardId);
+      pushLog(
+        state,
+        `${defender.name} sofreu 1 de dano e adicionou ${lifeDef.name} à mão (Trigger sem efeito mapeado — não ativável).`,
+        'combat',
+        now,
+        defender.playerId,
+      );
+      continue;
     }
 
     removeFromAllZones(state, lifeCardId);
@@ -418,13 +438,24 @@ export function createInitialOpState(params: {
       throw new Error(`Deck de One Piece ausente para "${seat.name}".`);
     }
 
+    const validation = validateOpSavedDeck(deck);
+    if (!validation.valid) {
+      const reasons = validation.issues
+        .filter((i) => i.level === 'error')
+        .map((i) => i.message)
+        .join(' ');
+      throw new Error(`Deck "${deck.name}" inválido para One Piece: ${reasons}`);
+    }
+
     for (const [code, def] of Object.entries(deck.definitions)) {
       if (!state.definitions[code]) {
-        state.definitions[code] = def;
+        // Completa Counter/Trigger derivados do texto (deck salvo antigo
+        // incluso) pra engine, bot e UI enxergarem a mesma definição.
+        state.definitions[code] = enrichOpCardDefinition(def);
       }
     }
 
-    const leaderDef = deck.definitions[deck.leaderCode];
+    const leaderDef = state.definitions[deck.leaderCode];
     if (!leaderDef || leaderDef.category !== 'leader') {
       throw new Error(`Líder inválido no deck "${deck.name}".`);
     }
@@ -469,7 +500,9 @@ export function createInitialOpState(params: {
 
     const deckIds: string[] = [];
     for (const entry of deck.entries) {
-      const def = deck.definitions[entry.code];
+      // Validação acima já recusou carta desconhecida/Líder no deck:
+      // nada é ignorado em silêncio aqui.
+      const def = state.definitions[entry.code];
       if (!def || def.category === 'leader') continue;
       for (let i = 0; i < entry.quantity; i++) {
         const instanceId = nextId(state, 'opc');
@@ -652,8 +685,8 @@ export function applyOpAction(
       if (!card || !def || card.ownerId !== actorId || card.zone !== 'hand' || !player.zones.hand.includes(card.instanceId)) {
         return { ok: false, state: prevState, error: 'Carta não encontrada na sua mão.' };
       }
-      if (def.category === 'event' && getCardAbilitiesForTiming(def, 'on_play').length === 0) {
-        return { ok: false, state: prevState, error: `${def.name} é um Event de Counter (use durante a defesa).` };
+      if (isOpCounterOnlyEvent(def)) {
+        return { ok: false, state: prevState, error: `${def.name} é um Event só de [Counter] (use durante a defesa).` };
       }
       if (player.activeDon < def.cost) {
         return {
@@ -723,8 +756,17 @@ export function applyOpAction(
       } else if (def.category === 'event') {
         card.zone = 'trash';
         player.zones.trash.push(card.instanceId);
-        pushLog(state, `${player.name} usou o Event ${def.name}!`, 'action', now, actorId, true);
         const onPlayAbilities = getCardAbilitiesForTiming(def, 'on_play');
+        pushLog(
+          state,
+          onPlayAbilities.length > 0
+            ? `${player.name} usou o Event ${def.name}!`
+            : `${player.name} usou o Event ${def.name} (efeito [Main] sem mapeamento automático — resolva manualmente).`,
+          'action',
+          now,
+          actorId,
+          true,
+        );
         for (const ab of onPlayAbilities) {
           applyOpEffects(state, actorId, ab.effects, def.name, now, {
             sourceCardId: card.instanceId,
@@ -992,7 +1034,8 @@ export function applyOpAction(
         return { ok: false, state: prevState, error: 'Alvo da batalha indisponível.' };
       }
 
-      if (def.category === 'event' && (def.counterEventPower ?? 0) > 0) {
+      const counterEventPower = getOpCounterEventPower(def);
+      if (def.category === 'event' && counterEventPower > 0) {
         if (player.activeDon < def.cost) {
           return {
             ok: false,
@@ -1003,12 +1046,12 @@ export function applyOpAction(
         player.activeDon -= def.cost;
         player.restedDon += def.cost;
         sendCardToTrash(state, card);
-        target.battlePowerMod += def.counterEventPower!;
-        battle.counterPowerAdded += def.counterEventPower!;
+        target.battlePowerMod += counterEventPower;
+        battle.counterPowerAdded += counterEventPower;
         battle.counterCardsUsed.push(card.instanceId);
         pushLog(
           state,
-          `${player.name} usou ${def.name} (+${def.counterEventPower} Counter)!`,
+          `${player.name} usou ${def.name} (+${counterEventPower} Counter)!`,
           'combat',
           now,
           actorId,
@@ -1020,7 +1063,7 @@ export function applyOpAction(
         return { ok: true, state };
       }
 
-      if (def.counter && def.counter > 0) {
+      if (def.category !== 'event' && def.counter && def.counter > 0) {
         sendCardToTrash(state, card);
         target.battlePowerMod += def.counter;
         battle.counterPowerAdded += def.counter;
@@ -1110,18 +1153,69 @@ export function applyOpAction(
       battle.triggerCardInstanceId = null;
 
       if (lifeCard && lifeDef) {
-        if (action.activate && lifeDef.triggerText) {
-          sendCardToTrash(state, lifeCard);
+        const triggerAbilities = getCardAbilitiesForTiming(lifeDef, 'trigger');
+        if (action.activate && triggerAbilities.length > 0) {
+          const allEffects = triggerAbilities.flatMap((ab) => ab.effects);
+          const wantsPlaySelf = allEffects.some((e) => e.type === 'play_self');
           pushLog(state, `${player.name} ativou o Trigger de ${lifeDef.name}!`, 'combat', now, actorId, true);
-          const triggerAbilities = getCardAbilitiesForTiming(lifeDef, 'trigger');
+          if (wantsPlaySelf && lifeDef.category === 'character'
+            && player.zones.characters.length < OP_MAX_CHARACTERS) {
+            removeFromAllZones(state, lifeCardId);
+            lifeCard.zone = 'characters';
+            lifeCard.rested = false;
+            lifeCard.playedOnTurn = state.turnNumber;
+            lifeCard.attachedDon = 0;
+            lifeCard.tempPowerMod = 0;
+            lifeCard.battlePowerMod = 0;
+            lifeCard.activatedThisTurn = [];
+            player.zones.characters.push(lifeCardId);
+            pushLog(state, `${lifeDef.name} entrou em jogo pelo Trigger!`, 'combat', now, actorId, true);
+            for (const ab of getCardAbilitiesForTiming(lifeDef, 'on_play')) {
+              applyOpEffects(state, actorId, ab.effects, lifeDef.name, now, {
+                sourceCardId: lifeCard.instanceId,
+              });
+            }
+          } else if (wantsPlaySelf) {
+            // Campo cheio: não perde a carta — vai pra mão.
+            removeFromAllZones(state, lifeCardId);
+            lifeCard.zone = 'hand';
+            player.zones.hand.push(lifeCardId);
+            pushLog(
+              state,
+              `Campo cheio (${OP_MAX_CHARACTERS} Characters): ${lifeDef.name} foi para a mão em vez de entrar pelo Trigger.`,
+              'warning',
+              now,
+              actorId,
+              true,
+            );
+          } else {
+            sendCardToTrash(state, lifeCard);
+          }
           for (const ab of triggerAbilities) {
-            applyOpEffects(state, actorId, ab.effects, lifeDef.name, now, { sourceCardId: lifeCard.instanceId });
+            applyOpEffects(
+              state,
+              actorId,
+              ab.effects.filter((e) => e.type !== 'play_self'),
+              lifeDef.name,
+              now,
+              { sourceCardId: lifeCard.instanceId },
+            );
           }
         } else {
+          // Sem efeito mapeado (ou jogador recusou): a carta vai pra mão,
+          // nunca pro Trash sem efeito.
           removeFromAllZones(state, lifeCardId);
           lifeCard.zone = 'hand';
           player.zones.hand.push(lifeCardId);
-          pushLog(state, `${player.name} adicionou ${lifeDef.name} à mão sem ativar Trigger.`, 'info', now, actorId);
+          pushLog(
+            state,
+            action.activate
+              ? `${player.name} adicionou ${lifeDef.name} à mão (Trigger sem efeito mapeado — não ativável).`
+              : `${player.name} adicionou ${lifeDef.name} à mão sem ativar Trigger.`,
+            'info',
+            now,
+            actorId,
+          );
         }
       }
 

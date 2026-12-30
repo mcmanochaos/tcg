@@ -15,7 +15,7 @@ const CARD_CACHE_TTL_SECONDS = 86_400; // 24 hours
 const IMAGE_CACHE_TTL_SECONDS = 604_800; // 7 days
 
 function getCardCacheRequest(origin: string, code: string): Request {
-  return new Request(`${origin}/__op-cache/v1/card/${encodeURIComponent(code)}`);
+  return new Request(`${origin}/__op-cache/v2/card/${encodeURIComponent(code)}`);
 }
 
 function getImageCacheRequest(origin: string, code: string): Request {

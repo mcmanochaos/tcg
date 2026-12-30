@@ -41,7 +41,7 @@ import type {
 } from '../../shared/games/edh/types.ts';
 import { OP_BUILTIN_CATALOG } from '../../shared/games/onepiece/cardCatalog.ts';
 import { formatOpDecklistText, parseOpDecklist } from '../../shared/games/onepiece/deckParser.ts';
-import { validateOpDeck } from '../../shared/games/onepiece/rules.ts';
+import { validateOpDeck, validateOpSavedDeck } from '../../shared/games/onepiece/rules.ts';
 import type {
   OpCardDefinition,
   OpDeckValidationResult,
@@ -409,8 +409,9 @@ export function DecksPage({
       const leaderCode = parsed.leaderCode ?? '';
       const leaderDef = leaderCode ? cards[leaderCode] ?? null : null;
       const valEntries = parsed.entries.map((e) => ({
-        definition: cards[e.code],
+        definition: cards[e.code] ?? null,
         quantity: e.quantity,
+        code: e.code,
       }));
       const val = validateOpDeck(leaderDef, valEntries);
       setOpValidation(val);
@@ -462,7 +463,11 @@ export function DecksPage({
     const nextLeader = nextLeaderCode ? opPreviewDeck.definitions[nextLeaderCode] ?? null : null;
     const val = validateOpDeck(
       nextLeader,
-      nextEntries.map((e) => ({ definition: opPreviewDeck.definitions[e.code], quantity: e.quantity })),
+      nextEntries.map((e) => ({
+        definition: opPreviewDeck.definitions[e.code] ?? null,
+        quantity: e.quantity,
+        code: e.code,
+      })),
     );
     setOpValidation(val);
     setOpPreviewDeck({
@@ -479,12 +484,31 @@ export function DecksPage({
       ...opPreviewDeck,
       name: opDeckName.trim() || opPreviewDeck.name,
     };
+    const validation = validateOpSavedDeck(toSave);
+    setOpValidation(validation);
+    if (!validation.valid) {
+      const reasons = validation.issues
+        .filter((i) => i.level === 'error')
+        .map((i) => i.message)
+        .join(' ');
+      setOpFeedback(`Deck não salvo — corrija antes: ${reasons}`);
+      return;
+    }
     upsertCustomOpDeck(toSave);
     setOpDecks(listAllOpDecks());
     setOpFeedback(`Deck "${toSave.name}" salvo no navegador!`);
   };
 
   const handleDuplicateOpDeck = (deck: OpSavedDeck) => {
+    const validation = validateOpSavedDeck(deck);
+    if (!validation.valid) {
+      const reasons = validation.issues
+        .filter((i) => i.level === 'error')
+        .map((i) => i.message)
+        .join(' ');
+      setOpFeedback(`Deck "${deck.name}" está inválido e não foi duplicado: ${reasons}`);
+      return;
+    }
     const copy: OpSavedDeck = {
       ...deck,
       id: `op-custom-${Date.now()}`,
@@ -1103,7 +1127,12 @@ export function DecksPage({
                 {opPreviewDeck && (
                   <button
                     type="button"
-                    disabled={!opPreviewDeck.leaderCode}
+                    disabled={!opPreviewDeck.leaderCode || (opValidation !== null && !opValidation.valid)}
+                    title={
+                      opValidation && !opValidation.valid
+                        ? 'Corrija as pendências acima para salvar'
+                        : undefined
+                    }
                     onClick={handleSaveOpDeck}
                     className="mt-2 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-rose-200 ring-1 ring-rose-400/40 transition hover:bg-slate-800 disabled:opacity-45"
                   >

@@ -591,6 +591,23 @@ export function getActivateMainAbilities(def: OpCardDefinition): OpStructuredEff
   return getCardAbilitiesForTiming(def, 'activate_main');
 }
 
+/**
+ * Event só de [Counter] (sem [Main] e sem efeito on_play mapeado): não pode
+ * ser jogado na Main, só na janela de Counter. Event [Main] sem efeito
+ * mapeado PODE ser jogado pagando o custo (efeito inerte, carta legal).
+ */
+export function isOpCounterOnlyEvent(def: OpCardDefinition): boolean {
+  if (def.category !== 'event') return false;
+  if (getCardAbilitiesForTiming(def, 'on_play').length > 0) return false;
+  const text = `${def.effectText ?? ''} ${def.triggerText ?? ''}`;
+  return /\[Counter\]/i.test(text) && !/\[Main\]/i.test(text);
+}
+
+/** Trigger só é ativável se houver efeito estruturado/derivado. Sem efeito, a carta vai pra mão. */
+export function hasOpTriggerEffect(def: OpCardDefinition): boolean {
+  return getCardAbilitiesForTiming(def, 'trigger').length > 0;
+}
+
 export function getTotalPlayerDonOnField(
   state: OpGameState | SanitizedOpState,
   playerId: string,
@@ -878,6 +895,11 @@ export function executeOpEffects(
       case 'draw': {
         const n = ctx.drawCards(state, actorId, eff.count, ctx.now);
         ctx.pushLog(state, `${actor.name} comprou ${n} carta(s) (${sourceName}).`, 'action', ctx.now, actorId);
+        break;
+      }
+
+      case 'play_self': {
+        // Zona é resolvida pelo engine em resolve_trigger (Vida -> Characters).
         break;
       }
 

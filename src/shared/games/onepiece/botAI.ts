@@ -5,6 +5,7 @@ import {
   getActivateMainAbilities,
   getCardAbilitiesForTiming,
 } from './effects.ts';
+import { getOpCounterEventPower } from './cardCatalog.ts';
 import { applyOpAction } from './engine.ts';
 import {
   OP_MAX_CHARACTERS,
@@ -124,15 +125,15 @@ export function decideNextOpBotAction(state: OpGameState, botId: string): OpActi
           Boolean(
             x.def &&
               x.def.category === 'event' &&
-              (x.def.counterEventPower ?? 0) > 0 &&
+              getOpCounterEventPower(x.def) > 0 &&
               bot.activeDon >= x.def.cost,
           ),
         )
-        .map((x) => ({ cid: x.cid, power: x.def!.counterEventPower!, isEvent: true }));
+        .map((x) => ({ cid: x.cid, power: getOpCounterEventPower(x.def!), isEvent: true }));
 
       const counterChars = bot.zones.hand
         .map((cid) => ({ cid, def: state.definitions[state.cards[cid]?.code] }))
-        .filter((x) => Boolean(x.def && (x.def.counter ?? 0) > 0))
+        .filter((x) => Boolean(x.def && x.def.category !== 'event' && (x.def.counter ?? 0) > 0))
         .map((x) => ({ cid: x.cid, power: x.def!.counter!, isEvent: false }));
 
       // Check maximum reachable counter power — never waste counters on an unbeatable attack!

@@ -108,6 +108,8 @@ export type OpCardEffect =
       label?: string;
     }
   | { type: 'don_minus'; count: number }
+  /** [Trigger] Play this card. — entra em jogo a partir da Vida (só Character). */
+  | { type: 'play_self' }
   | {
       type: 'life_manipulate';
       mode: 'top_to_hand' | 'top_to_trash' | 'deck_top_to_life' | 'peek_top';
@@ -145,6 +147,8 @@ export interface OpCardDefinition {
   counterEventPower?: number;
   counterEventEffects?: OpCardEffect[];
   triggerEffects?: OpCardEffect[];
+  /** True quando os dados remotos não foram encontrados (modo texto/offline). Deck com fallback é inválido. */
+  isFallback?: boolean;
 }
 
 export interface OpCardInstance {
@@ -296,7 +300,9 @@ export interface OpDeckValidationIssue {
     | 'too_many_copies'
     | 'leader_in_deck'
     | 'color_identity'
-    | 'missing_definition';
+    | 'missing_definition'
+    | 'unknown_card'
+    | 'invalid_quantity';
   message: string;
   cardCode?: string;
 }

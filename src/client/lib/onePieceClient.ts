@@ -7,7 +7,7 @@ import {
 } from '../../shared/games/onepiece/cardCatalog.ts';
 import type { OpCardDefinition, OpSavedDeck } from '../../shared/games/onepiece/types.ts';
 
-const OP_CACHE_KEY = 'mesatcg:op-card-cache:v1';
+const OP_CACHE_KEY = 'mesatcg:op-card-cache:v2';
 const MAX_OP_CACHE_ENTRIES = 800;
 
 const memoryCache = new Map<string, OpCardDefinition>();

@@ -1,5 +1,11 @@
 import { OP_STARTER_DECKS } from './starterDecks.ts';
-import type { OpCardCategory, OpCardDefinition, OpColor, OpKeyword } from './types.ts';
+import type {
+  OpCardCategory,
+  OpCardDefinition,
+  OpCardEffect,
+  OpColor,
+  OpKeyword,
+} from './types.ts';
 
 export const OP_CARD_BATCH_SIZE = 50;
 
@@ -72,19 +78,152 @@ function parseNum(value: string | number | null | undefined, fallback = 0): numb
   return fallback;
 }
 
-function parseOpKeywords(text: string): OpKeyword[] {
-  const lower = text.toLowerCase();
+const OP_KEYWORD_TAGS: Record<string, OpKeyword> = {
+  rush: 'rush',
+  blocker: 'blocker',
+  banish: 'banish',
+  'double attack': 'double_attack',
+  double_attack: 'double_attack',
+};
+
+/**
+ * Keywords próprias da carta: só contam as tags no cluster inicial do texto
+ * (ex.: "[Blocker] (After your opponent declares an attack, ...)",
+ * "[Rush] [Banish] ..."). Menções no meio de um efeito — "gains [Rush]",
+ * "cannot activate [Blocker]", "K.O. ... [Blocker] Characters",
+ * "[DON!! x2] This Character gains [Rush]" — NÃO são keyword da carta.
+ */
+export function parseOpKeywords(text: string): OpKeyword[] {
   const out: OpKeyword[] = [];
-  if (lower.includes('[rush]')) out.push('rush');
-  if (lower.includes('[blocker]')) out.push('blocker');
-  if (lower.includes('[banish]')) out.push('banish');
-  if (lower.includes('[double attack]') || lower.includes('[double_attack]')) out.push('double_attack');
+  let rest = text.trim().replace(/^counter \+\d+\.?\s*/i, '');
+  for (;;) {
+    const match = rest.match(/^\[([^\]]+)\]\s*/);
+    if (!match) break;
+    const keyword = OP_KEYWORD_TAGS[match[1].trim().toLowerCase()];
+    if (!keyword) break;
+    if (!out.includes(keyword)) out.push(keyword);
+    rest = rest.slice(match[0].length);
+  }
   return out;
 }
 
 function extractTriggerText(text: string): string | undefined {
   const match = text.match(/(\[Trigger\][^\n]*)/i);
   return match ? match[1].trim() : undefined;
+}
+
+/** Trecho do texto entre [Counter] e [Trigger] (ou fim), sem a nota de errata da API. */
+function counterSegment(text: string): string | null {
+  const start = text.search(/\[Counter\]/i);
+  if (start < 0) return null;
+  const after = text.slice(start);
+  const triggerIdx = after.search(/\[Trigger\]/i);
+  const segment = triggerIdx > 0 ? after.slice(0, triggerIdx) : after;
+  return segment.replace(/this card has been officially errata'd\.?/gi, '').trim();
+}
+
+/**
+ * Deriva o poder de um Event [Counter] importado a partir do formato real da
+ * optcgapi: "[Counter] Up to 1 of your Leader or Character cards gains +3000
+ * power during this battle." Bônus condicionais posteriores ("Then, if you
+ * have 2 or less Life cards, that card gains an additional +2000") ficam de
+ * fora de propósito — só o valor base, nunca um chute maior.
+ */
+export function deriveOpCounterEventPower(def: Pick<OpCardDefinition, 'category' | 'effectText'>): number | undefined {
+  if (def.category !== 'event') return undefined;
+  const segment = counterSegment(def.effectText ?? '');
+  if (!segment) return undefined;
+  const match = segment.match(/gains \+(\d+) power during this battle/i)
+    ?? segment.match(/give[^.]*?\+(\d+) power during this battle/i);
+  if (!match) return undefined;
+  const value = Number.parseInt(match[1], 10);
+  return value > 0 ? value : undefined;
+}
+
+/** Poder de Counter de um Event: estruturado, derivado do texto, ou (deck salvo antigo) o counter cru — sempre pagando o custo. */
+export function getOpCounterEventPower(def: OpCardDefinition): number {
+  if (def.category !== 'event') return 0;
+  return def.counterEventPower ?? deriveOpCounterEventPower(def) ?? def.counter ?? 0;
+}
+
+/**
+ * Deriva efeitos de [Trigger] importado SOMENTE para padrões exatos e seguros
+ * (texto inteiro do Trigger precisa casar). Qualquer cláusula extra
+ * ("Then, ...", custo de descarte, condição) => undefined: o Trigger fica
+ * não-ativável e a carta vai pra mão, nunca pro Trash sem efeito.
+ */
+export function deriveOpTriggerEffects(
+  def: Pick<OpCardDefinition, 'category' | 'effectText' | 'triggerText'>,
+): OpCardEffect[] | undefined {
+  const raw = (def.triggerText ?? extractTriggerText(def.effectText ?? '') ?? '')
+    .replace(/^\[Trigger\]\s*/i, '')
+    .replace(/this card has been officially errata'd\.?/gi, '')
+    .trim();
+  if (!raw) return undefined;
+
+  if (/^play this card\.?$/i.test(raw)) {
+    return def.category === 'character' ? [{ type: 'play_self' }] : undefined;
+  }
+
+  const draw = raw.match(/^draw (\d+) cards?\.?$/i);
+  if (draw) return [{ type: 'draw', count: Number.parseInt(draw[1], 10) }];
+
+  const buff = raw.match(
+    /^(?:up to 1 of your leader or character cards gains|your leader or 1 of your characters gains|give your leader or 1 of your characters) \+(\d+) power during this turn\.?$/i,
+  );
+  if (buff) {
+    return [{
+      type: 'power_boost',
+      amount: Number.parseInt(buff[1], 10),
+      target: 'own_character_or_leader',
+      duration: 'eot',
+    }];
+  }
+
+  const koCost = raw.match(
+    /^k\.o\. up to 1 of your opponent's characters with a cost of (\d+) or less\.?$/i,
+  );
+  if (koCost) return [{ type: 'ko_character', maxCost: Number.parseInt(koCost[1], 10) }];
+
+  const koPower = raw.match(
+    /^k\.o\. up to 1 of your opponent's characters with (\d+) power or less\.?$/i,
+  );
+  if (koPower) return [{ type: 'ko_character', maxPower: Number.parseInt(koPower[1], 10) }];
+
+  const rest = raw.match(
+    /^rest up to 1 of your opponent's characters(?: with a cost of (\d+) or less)?\.?$/i,
+  );
+  if (rest) {
+    return [{
+      type: 'rest_opponent_character',
+      ...(rest[1] ? { maxCost: Number.parseInt(rest[1], 10) } : {}),
+    }];
+  }
+
+  return undefined;
+}
+
+/**
+ * Completa uma definição (importada ou de deck salvo antigo) com o que dá pra
+ * derivar com segurança do texto: counterEventPower e triggerEffects.
+ * Event nunca carrega `counter` (descarte gratuito é só de Character).
+ */
+export function enrichOpCardDefinition(def: OpCardDefinition): OpCardDefinition {
+  let next = def;
+  if (def.category === 'event' && def.counter !== undefined) {
+    next = { ...next, counter: undefined };
+  }
+  if (next.category === 'event' && next.counterEventPower === undefined) {
+    const derived = deriveOpCounterEventPower(next) ?? def.counter;
+    if (derived !== undefined && derived > 0) {
+      next = { ...next, counterEventPower: derived };
+    }
+  }
+  if (!next.triggerEffects || next.triggerEffects.length === 0) {
+    const derived = deriveOpTriggerEffects(next);
+    if (derived) next = { ...next, triggerEffects: derived };
+  }
+  return next;
 }
 
 /**
@@ -102,21 +241,23 @@ export function parseRawOpCard(raw: RawOptcgApiCard): OpCardDefinition {
     .map((t) => t.trim())
     .filter(Boolean);
 
-  return {
+  return enrichOpCardDefinition({
     code,
     name: (raw.card_name ?? code).replace(/\s*\([A-Z0-9-]+\)\s*$/i, '').trim() || code,
     category,
     colors: parseOpColors(raw.card_color),
     cost: category === 'leader' ? 0 : Math.max(0, parseNum(raw.card_cost, 0)),
     power: category === 'event' || category === 'stage' ? 0 : Math.max(0, parseNum(raw.card_power, 0)),
-    counter: counterVal > 0 ? counterVal : undefined,
+    // counter_amount é o Counter de Character (descarte gratuito). Event
+    // [Counter] paga o custo em DON!! — o poder vem do texto, nunca daqui.
+    counter: category !== 'event' && counterVal > 0 ? counterVal : undefined,
     life: category === 'leader' ? (lifeVal > 0 ? lifeVal : 5) : undefined,
     traits,
     keywords: parseOpKeywords(effectText),
     effectText,
     triggerText: extractTriggerText(effectText),
     imageUrl: code ? getOpImageProxyUrl(code) : undefined,
-  };
+  });
 }
 
 /**
@@ -141,6 +282,7 @@ export function createFallbackOpCardDefinition(
     keywords: [],
     effectText: 'Carta em modo texto (dados remotos indisponíveis).',
     imageUrl: getOpImageProxyUrl(normalized),
+    isFallback: true,
   };
 }
 
@@ -152,17 +294,20 @@ export function mergeOpCardData(
   fetched: OpCardDefinition,
   existing?: OpCardDefinition,
 ): OpCardDefinition {
-  if (!existing) return fetched;
-  return {
+  if (!existing) return enrichOpCardDefinition(fetched);
+  return enrichOpCardDefinition({
     ...fetched,
     imageUrl: fetched.imageUrl ?? existing.imageUrl ?? getOpImageProxyUrl(existing.code),
-    keywords: Array.from(new Set([...fetched.keywords, ...existing.keywords])),
+    // Keywords curadas vencem: texto da API menciona keyword de outras cartas
+    // ("gains [Rush]") e isso não pode contaminar a definição conhecida.
+    keywords: existing.keywords,
     abilities: existing.abilities ?? fetched.abilities,
     onPlayEffects: existing.onPlayEffects ?? fetched.onPlayEffects,
     counterEventPower: existing.counterEventPower ?? fetched.counterEventPower,
     counterEventEffects: existing.counterEventEffects ?? fetched.counterEventEffects,
     triggerEffects: existing.triggerEffects ?? fetched.triggerEffects,
-  };
+    isFallback: existing.isFallback && fetched.isFallback ? true : undefined,
+  });
 }
 
 const EXTRA_STAPLES: OpCardDefinition[] = [

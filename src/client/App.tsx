@@ -307,7 +307,9 @@ export function App() {
     cleanupSessions();
     const rawDeck = getOpDeckById(deckId) ?? OP_STARTER_DECKS[0];
     const deck = hydrateOpDeckFromCache(rawDeck);
-    const session = new LocalOpRoomSession({
+    let session: LocalOpRoomSession;
+    try {
+      session = new LocalOpRoomSession({
       mode,
       playerName: playerName || 'Você',
       playerDeck: deck,
@@ -327,7 +329,12 @@ export function App() {
         if (ev.error) showToast(ev.error);
         if (ev.notice) showToast(ev.notice);
       },
-    });
+      });
+    } catch (err) {
+      // Deck inválido (ex.: salvo antes da validação imposta): bloqueia com o motivo.
+      showToast(err instanceof Error ? err.message : 'Não foi possível iniciar a partida One Piece.');
+      return;
+    }
     localOpRef.current = session;
     session.start();
     navigate(`/local/onepiece-${mode}`);
