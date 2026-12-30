@@ -34,6 +34,7 @@ export const GAME_MODULES: Record<GameType, { load: () => Promise<GameModule> }>
   edh: { load: () => import('./edh/module.ts') },
   onepiece: { load: () => import('./onepiece/module.ts') },
   lorcana: { load: () => import('./lorcana/module.ts') },
+  gundam: { load: () => import('./gundam/module.ts') },
 };
 
 export async function loadGameModule(game: GameType): Promise<GameModule> {

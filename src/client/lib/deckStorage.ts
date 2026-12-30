@@ -7,3 +7,4 @@
 export * from './edhDeckStorage.ts';
 export * from './opDeckStorage.ts';
 export * from './lorcanaDeckStorage.ts';
+export * from './gundamDeckStorage.ts';

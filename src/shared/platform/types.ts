@@ -3,7 +3,7 @@
  * room/lobby/WebSocket infrastructure.
  * Future game types: 'pokemon'.
  */
-export type GameType = 'edh' | 'onepiece' | 'lorcana';
+export type GameType = 'edh' | 'onepiece' | 'lorcana' | 'gundam';
 
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
 

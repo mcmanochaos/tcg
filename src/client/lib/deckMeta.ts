@@ -30,6 +30,14 @@ export interface OpDeckMeta {
   isStarter?: boolean;
 }
 
+export interface GundamDeckMeta {
+  id: string;
+  name: string;
+  description?: string;
+  colors?: string[];
+  isStarter?: boolean;
+}
+
 export interface LorcanaDeckMeta {
   id: string;
   name: string;
@@ -77,6 +85,14 @@ export const LORCANA_BUILTIN_DECK_META: LorcanaDeckMeta[] = [
   {"id": "lorcana-starter-amber-amethyst", "name": "Reino Encantado (Âmbar / Ametista)", "description": "Deck equilibrado de 60 cartas focado em Lore rápido, protetores Bodyguard, compra de cartas e cura.", "isStarter": true},
   {"id": "lorcana-starter-ruby-emerald", "name": "Chama & Astúcia (Rubi / Esmeralda)", "description": "Deck agressivo de 60 cartas com Rush, Challenger +2, Evasive, Resist +1 e dano direto.", "isStarter": true},
   {"id": "lorcana-starter-sapphire-steel", "name": "Fortaleza de Aço (Safira / Aço)", "description": "Deck de 60 cartas focado em Ramp de Inkwell, dano direto, Resist +2, Bodyguard e Shift.", "isStarter": true},
+];
+
+export const GUNDAM_BUILTIN_DECK_META: GundamDeckMeta[] = [
+  {"id": "gundam-meta-mobile-fighter", "name": "Mobile Fighter / G Fighters", "description": "Meta GD06: motor de Commands (Special Move) com Master Gundam causando 5 de dano no Shield ao atacar. Lista vencedora 6-0 do Monday Showdown Assault GD06-1 (21/12/2026, HR_Z).", "colors": ["Red", "White"], "isStarter": false},
+  {"id": "gundam-meta-strike-freedom-blockers", "name": "Strike Freedom Blockers", "description": "Meta GD06: parede de Blockers até Strike Freedom + Kira. Lista vencedora 9-0 do Ohio Regional (06/12/2026, ABurningFalcon).", "colors": ["Blue", "White"], "isStarter": false},
+  {"id": "gundam-meta-qubeley-sazabi", "name": "Qubeley-Sazabi", "description": "Meta GD06: sacrifica as próprias Units por valor com Qubeley, Sazabi e Zeong. Lista vencedora 12-1 do Bandai BCFest Singapura (05/12/2026, Flarrow).", "colors": ["Green", "Purple"], "isStarter": false},
+  {"id": "gundam-meta-nu-gundam", "name": "Nu Gundam / Londo Bell", "description": "Meta GD06: aggro de Units baratas com Nu Gundam Breach 5. Lista 2º lugar do Ohio Regional (06/12/2026, Taidana).", "colors": ["Blue", "Green"], "isStarter": false},
+  {"id": "gundam-meta-alphacide", "name": "Strike Freedom & Alphacide", "description": "Meta GD06 em ascensão: GQuuuuuuX + Strike Freedom com remoção vermelha. Lista vencedora 8-0 do Wakefield Regional (20/12/2026, JthT).", "colors": ["Blue", "Red"], "isStarter": false},
 ];
 
 function readCustomMeta<T>(key: string, pick: (raw: Record<string, unknown>) => T | null): T[] {
@@ -130,4 +146,13 @@ export function listOpDeckMeta(): OpDeckMeta[] {
 export function listLorcanaDeckMeta(): LorcanaDeckMeta[] {
   const custom = readCustomMeta<LorcanaDeckMeta>('mesatcg:lorcana-decks:v1', (raw) => baseMeta(raw));
   return [...LORCANA_BUILTIN_DECK_META, ...custom];
+}
+
+export function listGundamDeckMeta(): GundamDeckMeta[] {
+  const custom = readCustomMeta<GundamDeckMeta>('mesatcg:gundam-decks:v1', (raw) => {
+    const base = baseMeta(raw);
+    if (!base) return null;
+    return { ...base, colors: Array.isArray(raw.colors) ? (raw.colors as string[]) : undefined };
+  });
+  return [...GUNDAM_BUILTIN_DECK_META, ...custom];
 }

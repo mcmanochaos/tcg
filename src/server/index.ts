@@ -1,5 +1,6 @@
 import { getFormatConfig, isValidFormatId } from '../shared/games/edh/formats.ts';
 import { GameRoom } from './GameRoom.ts';
+import { handleGundamCards, handleGundamImage } from './gundamProxy.ts';
 import { handleLorcanaCards } from './lorcanaProxy.ts';
 import { handleOnePieceCards, handleOnePieceImage } from './onePieceProxy.ts';
 import { handleScryfallCollection, handleScryfallNamed } from './scryfallProxy.ts';
@@ -48,6 +49,15 @@ export default {
       return handleLorcanaCards(request);
     }
 
+    if (pathname === '/api/gundam/cards') {
+      return handleGundamCards(request);
+    }
+
+    const gundamImgMatch = pathname.match(/^\/api\/gundam\/image\/([^/]+)$/);
+    if (gundamImgMatch && request.method === 'GET') {
+      return handleGundamImage(request, decodeURIComponent(gundamImgMatch[1]));
+    }
+
     const opImgMatch = pathname.match(/^\/api\/onepiece\/image\/([^/]+)$/);
     if (opImgMatch && request.method === 'GET') {
       return handleOnePieceImage(request, decodeURIComponent(opImgMatch[1]));
@@ -64,13 +74,15 @@ export default {
           ? 'onepiece'
           : body.gameType === 'lorcana'
             ? 'lorcana'
-            : 'edh';
+            : body.gameType === 'gundam'
+              ? 'gundam'
+              : 'edh';
       const format =
         gameType === 'edh'
           ? getFormatConfig(isValidFormatId(body.formatId) ? body.formatId : 'commander')
           : null;
       const maxPlayers =
-        gameType === 'onepiece'
+        gameType === 'onepiece' || gameType === 'gundam'
           ? 2
           : gameType === 'lorcana'
             ? Math.max(2, Math.min(4, body.maxPlayers ?? 2))
@@ -91,7 +103,9 @@ export default {
               ? format.id
               : gameType === 'onepiece'
                 ? 'onepiece-1v1'
-                : 'lorcana-1v1',
+                : gameType === 'gundam'
+                  ? 'gundam-1v1'
+                  : 'lorcana-1v1',
             maxPlayers,
           }),
         });

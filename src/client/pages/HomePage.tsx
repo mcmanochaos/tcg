@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { FanContentFooter } from '../components/FanContentFooter.tsx';
 import { preloadGame } from '../games/registry.ts';
-import { listEdhDeckMeta, listLorcanaDeckMeta, listOpDeckMeta } from '../lib/deckMeta.ts';
+import { GameTutorialButton } from '../components/GameTutorial.tsx';
+import { listEdhDeckMeta, listGundamDeckMeta, listLorcanaDeckMeta, listOpDeckMeta } from '../lib/deckMeta.ts';
 import {
   DEFAULT_FORMAT_ID,
   MAGIC_FORMAT_LIST,
@@ -63,6 +64,20 @@ const GAME_HOME_COPY: Record<
       'Importe seu deck de One Piece e validamos 50 cartas, cores do Líder e máximo de 4 cópias antes de jogar.',
     documentTitle: 'MesaTCG — One Piece Card Game 1×1',
   },
+  gundam: {
+    subtitle: 'Gundam Card Game • 1×1',
+    badge: 'Level × custo, Shields e Burst — decks reais do meta GD06',
+    badgeClass: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+    titleLead: 'Sua mesa de ',
+    titleAccent: 'Gundam',
+    accentClass: 'text-sky-400',
+    description:
+      'Comande mobile suits e pilotos: derrube a Base, quebre os 6 Shields e acerte o golpe final — online 1×1, no Goldfish ou contra o bot, com os 5 decks do meta GD06 (listas de torneio) e dados via gcg-api.',
+    features: ['1×1 online', 'Bot que bloqueia e usa Action', 'Burst de Shield resolvido na mesa'],
+    deckCardText:
+      'Importe seu deck de Gundam e validamos 50 cartas, 1–2 cores, máximo de 4 cópias e banlist antes de jogar.',
+    documentTitle: 'MesaTCG — Gundam Card Game 1×1',
+  },
   lorcana: {
     subtitle: 'Disney Lorcana • 1×1',
     badge: 'Inkwell, quest e lore — rumo aos 20',
@@ -86,6 +101,7 @@ interface HomePageProps {
   onStartLocal: (mode: 'goldfish' | 'bots', deckId: string, formatId?: MagicFormatId) => void;
   onStartLocalOp: (mode: 'goldfish' | 'bots', deckId: string) => void;
   onStartLocalLorcana: (mode: 'goldfish' | 'bots', deckId: string) => void;
+  onStartLocalGundam: (mode: 'goldfish' | 'bots', deckId: string) => void;
 }
 
 export function HomePage({
@@ -95,6 +111,7 @@ export function HomePage({
   onStartLocal,
   onStartLocalOp,
   onStartLocalLorcana,
+  onStartLocalGundam,
 }: HomePageProps) {
   const [joinCode, setJoinCode] = useState('');
   const [creatingRoom, setCreatingRoom] = useState(false);
@@ -108,6 +125,10 @@ export function HomePage({
   }, [gameCopy.documentTitle]);
   const opDecks = listOpDeckMeta();
   const [selectedOpDeckId, setSelectedOpDeckId] = useState<string>(opDecks[0]?.id ?? 'op-starter-luffy');
+  const gundamDecks = listGundamDeckMeta();
+  const [selectedGundamDeckId, setSelectedGundamDeckId] = useState<string>(
+    gundamDecks[0]?.id ?? 'gundam-meta-mobile-fighter',
+  );
   const lorcanaDecks = listLorcanaDeckMeta();
   const [selectedLorcanaDeckId, setSelectedLorcanaDeckId] = useState<string>(
     lorcanaDecks[0]?.id ?? 'lorcana-starter-amber-amethyst',
@@ -148,6 +169,8 @@ export function HomePage({
             ? { gameType: 'onepiece', maxPlayers: 2 }
             : selectedGame === 'lorcana'
               ? { gameType: 'lorcana', maxPlayers: 2 }
+              : selectedGame === 'gundam'
+                ? { gameType: 'gundam', maxPlayers: 2 }
               : {
                   gameType: 'edh',
                   formatId: selectedFormatId,
@@ -254,7 +277,7 @@ export function HomePage({
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Jogo
               </span>
-              <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/80 p-1">
+              <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-slate-800 bg-slate-950/80 p-1">
                 <button
                   type="button"
                   onClick={() => { setSelectedGame('edh'); preloadGame('edh'); }}
@@ -279,6 +302,17 @@ export function HomePage({
                 </button>
                 <button
                   type="button"
+                  onClick={() => { setSelectedGame('gundam'); preloadGame('gundam'); }}
+                  className={`rounded-lg px-2 py-2 text-[11px] font-bold transition ${
+                    selectedGame === 'gundam'
+                      ? 'bg-sky-500 text-white shadow'
+                      : 'text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  Gundam
+                </button>
+                <button
+                  type="button"
                   onClick={() => { setSelectedGame('lorcana'); preloadGame('lorcana'); }}
                   className={`rounded-lg px-2 py-2 text-[11px] font-bold transition ${
                     selectedGame === 'lorcana'
@@ -291,7 +325,53 @@ export function HomePage({
               </div>
             </div>
 
-            {selectedGame === 'lorcana' ? (
+            {selectedGame === 'gundam' ? (
+              <>
+                <div>
+                  <label
+                    htmlFor="home-gundam-deck-select"
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-400"
+                  >
+                    Deck Gundam — meta GD06 (50 cartas)
+                  </label>
+                  <select
+                    id="home-gundam-deck-select"
+                    value={selectedGundamDeckId}
+                    onChange={(e) => setSelectedGundamDeckId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3.5 py-2.5 text-sm text-slate-100 focus:border-sky-400 focus:outline-none"
+                  >
+                    {gundamDecks.map((deck) => (
+                      <option key={deck.id} value={deck.id}>
+                        {deck.name} ({deck.colors?.join('/') ?? 'Gundam'})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    {gundamDecks.find((d) => d.id === selectedGundamDeckId)?.description}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onStartLocalGundam('bots', selectedGundamDeckId)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-3 py-2.5 text-sm font-bold text-white transition hover:bg-sky-400"
+                  >
+                    <Bot className="h-4 w-4" />
+                    1×1 vs Bot
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onStartLocalGundam('goldfish', selectedGundamDeckId)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm font-semibold text-slate-100 transition hover:border-sky-400/60 hover:bg-slate-700"
+                  >
+                    <Sparkles className="h-4 w-4 text-sky-300" />
+                    Goldfish
+                  </button>
+                </div>
+                <GameTutorialButton game="gundam" label="Como jogar Gundam" className="w-full rounded-xl border border-sky-500/50 bg-sky-500/15 px-3 py-2.5 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/25" />
+              </>
+            ) : selectedGame === 'lorcana' ? (
               <>
                 <div>
                   <label
@@ -479,6 +559,8 @@ export function HomePage({
                   ? 'Nova Sala One Piece 1×1'
                   : selectedGame === 'lorcana'
                     ? 'Nova Sala Lorcana 1×1'
+                    : selectedGame === 'gundam'
+                      ? 'Nova Sala Gundam 1×1'
                     : `Nova Sala ${selectedFormat.shortLabel}`}
             </button>
           </div>
@@ -553,7 +635,7 @@ export function HomePage({
         <section className="rounded-2xl border border-slate-800/80 bg-slate-950/40 p-4 text-xs text-slate-400">
           <p className="font-semibold text-slate-300">Preparado para múltiplos TCGs</p>
           <p className="mt-1">
-            Magic EDH, One Piece e Disney Lorcana já jogam na mesma infraestrutura de sala,
+            Magic EDH, One Piece, Gundam e Disney Lorcana já jogam na mesma infraestrutura de sala,
             protocolo WebSocket, chat e reconexão — cada jogo carrega só quando você escolhe ele,
             e os próximos TCGs entram sem reescrever o servidor.
           </p>

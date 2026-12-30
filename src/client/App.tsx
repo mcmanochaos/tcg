@@ -15,6 +15,7 @@ import type { MagicFormatId } from '../shared/games/edh/formats.ts';
 import type { SanitizedEdhState } from '../shared/games/edh/types.ts';
 import type { SanitizedOpState } from '../shared/games/onepiece/types.ts';
 import type { SanitizedLorcanaState } from '../shared/games/lorcana/types.ts';
+import type { SanitizedGundamState } from '../shared/games/gundam/types.ts';
 import type { ChatMessage, GameType, ReactionEvent, RoomSnapshot } from '../shared/platform/types.ts';
 
 const DecksPage = lazy(() =>
@@ -31,6 +32,9 @@ const OnePieceTable = lazy(() =>
 );
 const LorcanaTable = lazy(() =>
   import('./games/lorcana/LorcanaTable.tsx').then((m) => ({ default: m.LorcanaTable })),
+);
+const GundamTable = lazy(() =>
+  import('./games/gundam/GundamTable.tsx').then((m) => ({ default: m.GundamTable })),
 );
 
 const PLAYER_NAME_KEY = 'mesatcg:player-name:v1';
@@ -70,6 +74,7 @@ export function App() {
   // Last local Lorcana setup, so the table's "Jogar de novo" restarts the
   // same mode/deck (the bot deck is derived from the player's, as at start).
   const lastLocalLorcanaRef = useRef<{ mode: 'goldfish' | 'bots'; deckId: string } | null>(null);
+  const lastLocalGundamRef = useRef<{ mode: 'goldfish' | 'bots'; deckId: string } | null>(null);
 
   // Starter-deck art preloads happen per game, when the player picks the
   // game on the home screen (see games/registry.ts preloadGame), so the
@@ -124,6 +129,8 @@ export function App() {
           ? 'One Piece CG'
           : snapshot?.gameType === 'lorcana'
             ? 'Disney Lorcana'
+            : snapshot?.gameType === 'gundam'
+              ? 'Gundam CG'
             : snapshot
               ? 'EDH Table'
               : 'MesaTCG';
@@ -134,6 +141,8 @@ export function App() {
       document.title = 'One Piece CG 1×1 · MesaTCG';
     } else if (pathname.startsWith('/local/lorcana')) {
       document.title = 'Disney Lorcana · MesaTCG';
+    } else if (pathname.startsWith('/local/gundam')) {
+      document.title = 'Gundam Card Game 1×1 · MesaTCG';
     } else if (pathname.startsWith('/local/goldfish')) {
       document.title = 'Solo (Goldfish) · EDH Table';
     } else if (pathname.startsWith('/local/bots')) {
@@ -258,6 +267,16 @@ export function App() {
     void startLocal('lorcana', mode, deckId, { restore });
   };
 
+  const startLocalGundamGame = (mode: 'goldfish' | 'bots', deckId: string) => {
+    lastLocalGundamRef.current = { mode, deckId };
+    void startLocal('gundam', mode, deckId);
+  };
+
+  const rematchLocalGundam = () => {
+    const cfg = lastLocalGundamRef.current;
+    if (cfg) startLocalGundamGame(cfg.mode, cfg.deckId);
+  };
+
   const rematchLocalLorcana = () => {
     const cfg = lastLocalLorcanaRef.current;
     if (cfg) startLocalLorcanaGame(cfg.mode, cfg.deckId);
@@ -312,11 +331,40 @@ export function App() {
             onTestGoldfish={(deckId) => startLocalGame('goldfish', deckId)}
             onTestOpGame={startLocalOpGame}
             onTestLorcanaGame={startLocalLorcanaGame}
+            onTestGundamGame={startLocalGundamGame}
           />
         ) : (pathname.startsWith('/room/') || pathname.startsWith('/local/')) &&
           snapshot?.gameState &&
           playerId ? (
-          snapshot.gameType === 'lorcana' ? (
+          snapshot.gameType === 'gundam' ? (
+            <GundamTable
+              roomId={snapshot.roomId}
+              state={snapshot.gameState as SanitizedGundamState}
+              playerId={playerId}
+              chat={chat}
+              lastReaction={lastReaction}
+              toastText={toastText}
+              botDelayMs={snapshot.botDelayMs}
+              botsPaused={snapshot.botsPaused}
+              hasBots={snapshot.seats.some((s) => s.isBot)}
+              isHost={Boolean(snapshot.seats.find((s) => s.playerId === playerId)?.isHost)}
+              onSetBotDelay={(ms) => {
+                if (localRef.current) localRef.current.setBotDelay(ms);
+                else onlineRef.current?.send({ type: 'set_bot_delay', botDelayMs: ms });
+              }}
+              onToggleBotsPause={(paused) => {
+                if (localRef.current) localRef.current.toggleBotsPause(paused);
+                else onlineRef.current?.send({ type: 'toggle_bots_pause', paused });
+              }}
+              onAction={(action) => dispatchAction(action)}
+              onSendChat={sendChat}
+              onSendReaction={sendReaction}
+              onLeave={handleLeaveToHome}
+              onRematch={
+                pathname.startsWith('/local/gundam') ? rematchLocalGundam : undefined
+              }
+            />
+          ) : snapshot.gameType === 'lorcana' ? (
             <LorcanaTable
               roomId={snapshot.roomId}
               state={snapshot.gameState as SanitizedLorcanaState}
@@ -416,6 +464,7 @@ export function App() {
             onStartLocal={startLocalGame}
             onStartLocalOp={startLocalOpGame}
             onStartLocalLorcana={startLocalLorcanaGame}
+            onStartLocalGundam={startLocalGundamGame}
           />
         )}
       </Suspense>

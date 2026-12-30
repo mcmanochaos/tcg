@@ -19,6 +19,16 @@ import {
   getLorcanaStarterDeckById,
   LORCANA_STARTER_DECKS,
 } from '../shared/games/lorcana/starterDecks.ts';
+import { executeSafeGundamBotStep } from '../shared/games/gundam/botAI.ts';
+import { createInitialGundamState, gundamGameAdapter } from '../shared/games/gundam/engine.ts';
+import { getGundamMetaDeckById, GUNDAM_META_DECKS } from '../shared/games/gundam/metaDecks.ts';
+import { validateGundamSavedDeck } from '../shared/games/gundam/rules.ts';
+import type {
+  GundamAction,
+  GundamGameState,
+  GundamSavedDeck,
+  SanitizedGundamState,
+} from '../shared/games/gundam/types.ts';
 import type {
   LorcanaAction,
   LorcanaGameState,
@@ -36,10 +46,10 @@ import type {
   ServerMessage,
 } from '../shared/platform/types.ts';
 
-type AnyGameState = EdhGameState | OpGameState | LorcanaGameState;
-type AnySanitizedState = SanitizedEdhState | SanitizedOpState | SanitizedLorcanaState;
-type AnyGameAction = EdhAction | OpAction | LorcanaAction;
-type AnySavedDeck = SavedDeck | OpSavedDeck | LorcanaSavedDeck;
+type AnyGameState = EdhGameState | OpGameState | LorcanaGameState | GundamGameState;
+type AnySanitizedState = SanitizedEdhState | SanitizedOpState | SanitizedLorcanaState | SanitizedGundamState;
+type AnyGameAction = EdhAction | OpAction | LorcanaAction | GundamAction;
+type AnySavedDeck = SavedDeck | OpSavedDeck | LorcanaSavedDeck | GundamSavedDeck;
 
 interface PersistedRoomMeta {
   roomId: string;
@@ -174,7 +184,9 @@ export class GameRoom extends DurableObject<Env> {
           ? 'onepiece'
           : body.gameType === 'lorcana'
             ? 'lorcana'
-            : 'edh';
+            : body.gameType === 'gundam'
+              ? 'gundam'
+              : 'edh';
       const meta = this.ensureMeta(body.roomId);
       if (body.roomId) meta.roomId = body.roomId;
       meta.gameType = gameType;
@@ -184,6 +196,9 @@ export class GameRoom extends DurableObject<Env> {
       } else if (gameType === 'lorcana') {
         meta.formatId = undefined;
         meta.maxPlayers = Math.max(2, Math.min(4, body.maxPlayers ?? 2));
+      } else if (gameType === 'gundam') {
+        meta.formatId = undefined;
+        meta.maxPlayers = 2;
       } else {
         const format = getFormatConfig(isValidFormatId(body.formatId) ? body.formatId : 'commander');
         meta.formatId = format.id;
@@ -202,7 +217,9 @@ export class GameRoom extends DurableObject<Env> {
             ? 'onepiece-1v1'
             : meta.gameType === 'lorcana'
               ? 'lorcana-1v1'
-              : meta.formatId,
+              : meta.gameType === 'gundam'
+                ? 'gundam-1v1'
+                : meta.formatId,
         status: meta.status,
         seatsCount: meta.seats.length,
         maxPlayers: meta.maxPlayers,
@@ -221,7 +238,9 @@ export class GameRoom extends DurableObject<Env> {
             ? 'onepiece-1v1'
             : this.meta.gameType === 'lorcana'
               ? 'lorcana-1v1'
-              : (this.meta.formatId ?? 'commander'),
+              : this.meta.gameType === 'gundam'
+                ? 'gundam-1v1'
+                : (this.meta.formatId ?? 'commander'),
         status: this.meta.status,
         seatsCount: this.meta.seats.length,
         maxPlayers: this.meta.maxPlayers,
@@ -260,7 +279,9 @@ export class GameRoom extends DurableObject<Env> {
         ? onePieceGameAdapter.sanitizeForPlayer(this.gameState as OpGameState, viewerId)
         : meta.gameType === 'lorcana'
           ? lorcanaGameAdapter.sanitizeForPlayer(this.gameState as LorcanaGameState, viewerId)
-          : edhGameAdapter.sanitizeForPlayer(this.gameState as EdhGameState, viewerId)
+          : meta.gameType === 'gundam'
+            ? gundamGameAdapter.sanitizeForPlayer(this.gameState as GundamGameState, viewerId)
+            : edhGameAdapter.sanitizeForPlayer(this.gameState as EdhGameState, viewerId)
       : null;
 
     if (this.gameState?.winnerId && meta.status === 'playing') {
@@ -276,7 +297,9 @@ export class GameRoom extends DurableObject<Env> {
           ? 'onepiece-1v1'
           : meta.gameType === 'lorcana'
             ? 'lorcana-1v1'
-            : (meta.formatId ?? 'commander'),
+            : meta.gameType === 'gundam'
+              ? 'gundam-1v1'
+              : (meta.formatId ?? 'commander'),
       status: meta.status,
       hostId: meta.hostId,
       seats: meta.seats,
@@ -345,7 +368,9 @@ export class GameRoom extends DurableObject<Env> {
         ? onePieceGameAdapter.needsBotStep(this.gameState as OpGameState)
         : this.meta.gameType === 'lorcana'
           ? lorcanaGameAdapter.needsBotStep(this.gameState as LorcanaGameState)
-          : edhGameAdapter.needsBotStep(this.gameState as EdhGameState);
+          : this.meta.gameType === 'gundam'
+            ? gundamGameAdapter.needsBotStep(this.gameState as GundamGameState)
+            : edhGameAdapter.needsBotStep(this.gameState as EdhGameState);
     if (check.shouldAct) {
       await this.ctx.storage.setAlarm(Date.now() + this.meta.botDelayMs);
     }
@@ -395,6 +420,22 @@ export class GameRoom extends DurableObject<Env> {
       const check = lorcanaGameAdapter.needsBotStep(lorState);
       if (!check.shouldAct || !check.botId) return;
       const step = executeSafeLorcanaBotStep(lorState, check.botId, Date.now());
+      this.gameState = step.state;
+      if (this.gameState.winnerId) {
+        this.meta.status = 'finished';
+        this.saveMeta();
+      }
+      this.saveGameState();
+      this.broadcastRoomState();
+      await this.scheduleBotAlarmIfNeeded();
+      return;
+    }
+
+    if (this.meta.gameType === 'gundam') {
+      const gundamState = this.gameState as GundamGameState;
+      const check = gundamGameAdapter.needsBotStep(gundamState);
+      if (!check.shouldAct || !check.botId) return;
+      const step = executeSafeGundamBotStep(gundamState, check.botId, Date.now());
       this.gameState = step.state;
       if (this.gameState.winnerId) {
         this.meta.status = 'finished';
@@ -524,7 +565,9 @@ export class GameRoom extends DurableObject<Env> {
             ? OP_STARTER_DECKS[meta.seats.length % OP_STARTER_DECKS.length]
             : meta.gameType === 'lorcana'
               ? LORCANA_STARTER_DECKS[meta.seats.length % LORCANA_STARTER_DECKS.length]
-              : STARTER_DECKS[meta.seats.length % STARTER_DECKS.length];
+              : meta.gameType === 'gundam'
+                ? GUNDAM_META_DECKS[meta.seats.length % GUNDAM_META_DECKS.length]
+                : STARTER_DECKS[meta.seats.length % STARTER_DECKS.length];
         meta.seats.push({
           playerId,
           name: playerName,
@@ -610,6 +653,29 @@ export class GameRoom extends DurableObject<Env> {
           this.broadcastRoomState();
           return;
         }
+        if (meta.gameType === 'gundam') {
+          const deck = parsed.deck.serialized as GundamSavedDeck | undefined;
+          if (!deck || !Array.isArray(deck.entries) || !deck.definitions) {
+            this.sendJson(ws, { type: 'error', code: 'invalid_deck', message: 'Deck de Gundam inválido.' });
+            return;
+          }
+          const validation = validateGundamSavedDeck(deck);
+          if (!validation.valid) {
+            this.sendJson(ws, {
+              type: 'error',
+              code: 'invalid_deck',
+              message: validation.issues.filter((i) => i.level === 'error').map((i) => i.message).join(' '),
+            });
+            return;
+          }
+          this.decks[actorId] = deck;
+          seat.deckId = deck.id;
+          seat.deckName = deck.name;
+          this.saveDecks();
+          this.saveMeta();
+          this.broadcastRoomState();
+          return;
+        }
         const deck = parsed.deck.serialized as SavedDeck | undefined;
         if (!deck || !deck.commanderId || !Array.isArray(deck.entries)) {
           this.sendJson(ws, { type: 'error', code: 'invalid_deck', message: 'Deck inválido.' });
@@ -637,7 +703,10 @@ export class GameRoom extends DurableObject<Env> {
             : meta.gameType === 'lorcana'
               ? (parsed.deckId ? getLorcanaStarterDeckById(parsed.deckId) : undefined) ??
                 LORCANA_STARTER_DECKS[meta.seats.length % LORCANA_STARTER_DECKS.length]
-              : (parsed.deckId ? getStarterDeckById(parsed.deckId) : undefined) ??
+              : meta.gameType === 'gundam'
+                ? (parsed.deckId ? getGundamMetaDeckById(parsed.deckId) : undefined) ??
+                  GUNDAM_META_DECKS[meta.seats.length % GUNDAM_META_DECKS.length]
+                : (parsed.deckId ? getStarterDeckById(parsed.deckId) : undefined) ??
                 STARTER_DECKS[meta.seats.length % STARTER_DECKS.length];
         const botId = randomId('bot');
         meta.seats.push({
@@ -766,6 +835,41 @@ export class GameRoom extends DurableObject<Env> {
           await this.scheduleBotAlarmIfNeeded();
           return;
         }
+        if (meta.gameType === 'gundam') {
+          if (meta.seats.length !== 2) {
+            this.sendJson(ws, { type: 'error', code: 'invalid_deck', message: 'Gundam é 1×1: são necessários 2 jogadores (adicione um bot ou convide alguém).' });
+            return;
+          }
+          for (let i = 0; i < meta.seats.length; i++) {
+            const s = meta.seats[i];
+            if (!this.decks[s.playerId]) {
+              this.decks[s.playerId] = GUNDAM_META_DECKS[i % GUNDAM_META_DECKS.length];
+              s.deckId = this.decks[s.playerId].id;
+              s.deckName = this.decks[s.playerId].name;
+            }
+          }
+          this.saveDecks();
+          try {
+            this.gameState = createInitialGundamState({
+              seats: meta.seats,
+              decksByPlayerId: this.decks as Record<string, GundamSavedDeck>,
+              now: Date.now(),
+            });
+          } catch (err) {
+            this.sendJson(ws, {
+              type: 'error',
+              code: 'invalid_deck',
+              message: err instanceof Error ? err.message : 'Deck Gundam inválido.',
+            });
+            return;
+          }
+          meta.status = 'playing';
+          this.saveGameState();
+          this.saveMeta();
+          this.broadcastRoomState();
+          await this.scheduleBotAlarmIfNeeded();
+          return;
+        }
         // Ensure every seat has a deck
         for (let i = 0; i < meta.seats.length; i++) {
           const s = meta.seats[i];
@@ -812,7 +916,14 @@ export class GameRoom extends DurableObject<Env> {
                   parsed.action as LorcanaAction,
                   Date.now(),
                 )
-              : edhGameAdapter.applyAction(
+              : meta.gameType === 'gundam'
+                ? gundamGameAdapter.applyAction(
+                    this.gameState as GundamGameState,
+                    actorId,
+                    parsed.action as GundamAction,
+                    Date.now(),
+                  )
+                : edhGameAdapter.applyAction(
                   this.gameState as EdhGameState,
                   actorId,
                   parsed.action as EdhAction,

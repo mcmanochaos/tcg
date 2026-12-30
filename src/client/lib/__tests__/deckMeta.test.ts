@@ -3,8 +3,10 @@ import { COMMUNITY_DECKS } from '../../../shared/games/edh/communityDecks.ts';
 import { STARTER_DECKS } from '../../../shared/games/edh/starterDecks.ts';
 import { LORCANA_STARTER_DECKS } from '../../../shared/games/lorcana/starterDecks.ts';
 import { OP_STARTER_DECKS } from '../../../shared/games/onepiece/starterDecks.ts';
+import { GUNDAM_META_DECKS } from '../../../shared/games/gundam/metaDecks.ts';
 import {
   EDH_BUILTIN_DECK_META,
+  GUNDAM_BUILTIN_DECK_META,
   LORCANA_BUILTIN_DECK_META,
   OP_BUILTIN_DECK_META,
 } from '../deckMeta.ts';
@@ -37,6 +39,16 @@ describe('deckMeta builtin metadata', () => {
       expect(meta.leaderColors).toEqual(leader?.colors);
       expect(meta.leaderLife).toBe(leader?.life);
       expect(meta.isStarter).toBe(true);
+    }
+  });
+
+  it('matches Gundam meta decks incl. colors', () => {
+    expect(GUNDAM_BUILTIN_DECK_META.map((d) => d.id)).toEqual(GUNDAM_META_DECKS.map((d) => d.id));
+    for (const [i, meta] of GUNDAM_BUILTIN_DECK_META.entries()) {
+      expect(meta.name).toBe(GUNDAM_META_DECKS[i].name);
+      expect(meta.description).toBe(GUNDAM_META_DECKS[i].description);
+      expect(meta.colors).toEqual(GUNDAM_META_DECKS[i].colors);
+      expect(meta.isStarter).toBe(false);
     }
   });
 

@@ -18,6 +18,13 @@ const FOOTER_COPY: Record<
     creditUrl: 'https://optcgapi.com',
     creditNote: '.',
   },
+  gundam: {
+    notice:
+      'MesaTCG é um projeto de fã, não oficial e sem afiliação com a Bandai ou a Sunrise. Gundam Card Game e todos os nomes e imagens são propriedade de seus respectivos donos.',
+    creditLabel: 'gcg-api (dados da lista oficial da Bandai)',
+    creditUrl: 'https://gcgapi.com',
+    creditNote: '.',
+  },
   lorcana: {
     notice:
       'MesaTCG é um projeto de fã, não oficial e sem afiliação com a Disney ou a Ravensburger. Disney Lorcana e todos os nomes e imagens são propriedade de seus respectivos donos.',

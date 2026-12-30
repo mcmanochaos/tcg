@@ -1,5 +1,6 @@
 import type { EdhAction, SanitizedEdhState } from '../../shared/games/edh/types.ts';
 import type { OpAction, SanitizedOpState } from '../../shared/games/onepiece/types.ts';
+import type { GundamAction, SanitizedGundamState } from '../../shared/games/gundam/types.ts';
 import type {
   LorcanaAction,
   LorcanaGameState,
@@ -14,8 +15,8 @@ import type {
   ServerMessage,
 } from '../../shared/platform/types.ts';
 
-export type AnySanitizedGameState = SanitizedEdhState | SanitizedOpState | SanitizedLorcanaState;
-export type AnyGameAction = EdhAction | OpAction | LorcanaAction;
+export type AnySanitizedGameState = SanitizedEdhState | SanitizedOpState | SanitizedLorcanaState | SanitizedGundamState;
+export type AnyGameAction = EdhAction | OpAction | LorcanaAction | GundamAction;
 
 export type RoomEventHandler = (event: {
   snapshot?: RoomSnapshot<AnySanitizedGameState>;

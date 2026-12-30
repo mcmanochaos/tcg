@@ -13,15 +13,26 @@ import { FanContentFooter } from '../components/FanContentFooter.tsx';
 import { ColorIdentityPips } from '../components/ManaCostBadges.tsx';
 import {
   deleteCustomDeck,
+  deleteCustomGundamDeck,
   deleteCustomLorcanaDeck,
   deleteCustomOpDeck,
   listAllDecks,
+  listAllGundamDecks,
   listAllLorcanaDecks,
   listAllOpDecks,
   upsertCustomDeck,
+  upsertCustomGundamDeck,
   upsertCustomLorcanaDeck,
   upsertCustomOpDeck,
 } from '../lib/deckStorage.ts';
+import { fetchGundamCardsByCodes } from '../lib/gundamClient.ts';
+import { exportGundamDeckText, parseGundamDeckText } from '../../shared/games/gundam/deckParser.ts';
+import { validateGundamSavedDeck } from '../../shared/games/gundam/rules.ts';
+import {
+  GUNDAM_COLOR_LABELS,
+  type GundamDeckValidationResult,
+  type GundamSavedDeck,
+} from '../../shared/games/gundam/types.ts';
 import { fetchLorcanaCards } from '../lib/lorcanaClient.ts';
 import { fetchOpCardsByCodes } from '../lib/onePieceClient.ts';
 import { fetchCardsByIdentifiers } from '../lib/scryfallClient.ts';
@@ -76,6 +87,7 @@ interface DecksPageProps {
   onTestGoldfish: (deckId: string) => void;
   onTestOpGame?: (mode: 'goldfish' | 'bots', deckId: string) => void;
   onTestLorcanaGame?: (mode: 'goldfish' | 'bots', deckId: string) => void;
+  onTestGundamGame?: (mode: 'goldfish' | 'bots', deckId: string) => void;
 }
 
 export function DecksPage({
@@ -83,6 +95,7 @@ export function DecksPage({
   onTestGoldfish,
   onTestOpGame,
   onTestLorcanaGame,
+  onTestGundamGame,
 }: DecksPageProps) {
   const [selectedGame, setSelectedGame] = useState<GameType>('edh');
   const [decks, setDecks] = useState<SavedDeck[]>(() => listAllDecks());
@@ -105,6 +118,14 @@ export function DecksPage({
   const [lorValidation, setLorValidation] = useState<LorcanaDeckValidationResult | null>(null);
   const [lorFeedback, setLorFeedback] = useState<string | null>(null);
   const [lorConfirmDeleteId, setLorConfirmDeleteId] = useState<string | null>(null);
+  const [gundamDecks, setGundamDecks] = useState<GundamSavedDeck[]>(() => listAllGundamDecks());
+  const [gundamDeckName, setGundamDeckName] = useState('');
+  const [gundamRawList, setGundamRawList] = useState('');
+  const [gundamLoading, setGundamLoading] = useState(false);
+  const [gundamPreviewDeck, setGundamPreviewDeck] = useState<GundamSavedDeck | null>(null);
+  const [gundamValidation, setGundamValidation] = useState<GundamDeckValidationResult | null>(null);
+  const [gundamFeedback, setGundamFeedback] = useState<string | null>(null);
+  const [gundamConfirmDeleteId, setGundamConfirmDeleteId] = useState<string | null>(null);
   const [deckName, setDeckName] = useState('');
   const [selectedFormatId, setSelectedFormatId] = useState<MagicFormatId>(DEFAULT_FORMAT_ID);
   const [rawList, setRawList] = useState('');
@@ -116,6 +137,64 @@ export function DecksPage({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const selectedFormat = getFormatConfig(selectedFormatId);
+
+
+  const handleImportGundam = async () => {
+    setGundamFeedback(null);
+    setGundamPreviewDeck(null);
+    setGundamValidation(null);
+    if (!gundamRawList.trim()) {
+      setGundamFeedback('Cole uma decklist antes de importar.');
+      return;
+    }
+    const parsed = parseGundamDeckText(gundamRawList);
+    if (parsed.entries.length === 0) {
+      setGundamFeedback('Nenhum código de carta reconhecido (ex.: 4 GD05-002).');
+      return;
+    }
+    setGundamLoading(true);
+    try {
+      const { cards, missingCodes } = await fetchGundamCardsByCodes(
+        parsed.entries.map((e) => ({ code: e.code })),
+      );
+      const colors = new Set<string>();
+      for (const entry of parsed.entries) {
+        const color = cards[entry.code]?.color;
+        if (color) colors.add(color);
+      }
+      const draft: GundamSavedDeck = {
+        id: `gundam-custom-${Date.now()}`,
+        name: gundamDeckName.trim() || 'Deck Gundam importado',
+        description: `Lista importada com ${parsed.total} carta(s).`,
+        isStarter: false,
+        colors: [...colors] as GundamSavedDeck['colors'],
+        entries: parsed.entries,
+        definitions: cards,
+        updatedAt: Date.now(),
+      };
+      const validation = validateGundamSavedDeck(draft);
+      setGundamValidation(validation);
+      setGundamPreviewDeck(draft);
+      if (missingCodes.length > 0) {
+        setGundamFeedback(`Códigos não encontrados na base: ${missingCodes.join(', ')}.`);
+      }
+    } finally {
+      setGundamLoading(false);
+    }
+  };
+
+  const handleSaveGundam = () => {
+    if (!gundamPreviewDeck) return;
+    try {
+      upsertCustomGundamDeck(gundamPreviewDeck);
+      setGundamDecks(listAllGundamDecks());
+      setGundamFeedback(`Deck "${gundamPreviewDeck.name}" salvo.`);
+      setGundamPreviewDeck(null);
+      setGundamValidation(null);
+    } catch (err) {
+      setGundamFeedback(err instanceof Error ? err.message : 'Deck inválido.');
+    }
+  };
 
   const handleImport = async () => {
     setFeedback(null);
@@ -713,7 +792,9 @@ export function DecksPage({
                   ? 'One Piece Card Game · 1 Líder + 50 cartas (OPTCGSim / Limitless)'
                   : selectedGame === 'lorcana'
                     ? 'Disney Lorcana · 60+ cartas · até 2 tintas · máx. 4 cópias (Dreamborn / Lorcania)'
-                    : 'Commander, Standard, Pioneer, Modern, Pauper, Legacy e Casual'}
+                    : selectedGame === 'gundam'
+                      ? 'Gundam Card Game · 50 cartas · 1–2 cores · máx. 4 cópias'
+                      : 'Commander, Standard, Pioneer, Modern, Pauper, Legacy e Casual'}
               </p>
             </div>
           </div>
@@ -743,6 +824,17 @@ export function DecksPage({
             </button>
             <button
               type="button"
+              onClick={() => setSelectedGame('gundam')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                selectedGame === 'gundam'
+                  ? 'bg-sky-500 text-white'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              Gundam CG
+            </button>
+            <button
+              type="button"
               onClick={() => setSelectedGame('lorcana')}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                 selectedGame === 'lorcana'
@@ -756,7 +848,158 @@ export function DecksPage({
         </div>
       </header>
 
-      {selectedGame === 'lorcana' ? (
+      {selectedGame === 'gundam' ? (
+        <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[1.05fr_0.95fr]">
+          <section className="mesa-panel space-y-4 rounded-2xl p-5">
+            <div className="flex items-center gap-2">
+              <Upload className="h-5 w-5 text-sky-400" />
+              <h2 className="text-base font-bold text-slate-100">Importar Decklist Gundam</h2>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-400">Nome do deck</label>
+              <input
+                type="text"
+                value={gundamDeckName}
+                onChange={(e) => setGundamDeckName(e.target.value)}
+                placeholder="Ex: Strike Freedom Blockers"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-sky-400 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-400">
+                Lista (50 cartas, códigos GD/ST)
+              </label>
+              <textarea
+                value={gundamRawList}
+                onChange={(e) => setGundamRawList(e.target.value)}
+                rows={11}
+                placeholder={'4 GD05-002 Strike Freedom Gundam\n4 GD05-081 Kira Yamato\n...'}
+                className="w-full rounded-xl border border-slate-700 bg-slate-950/80 p-3 font-mono text-xs leading-relaxed text-slate-100 placeholder-slate-600 focus:border-sky-400 focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={gundamLoading}
+              onClick={() => void handleImportGundam()}
+              className="w-full rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-sky-400 disabled:opacity-60"
+            >
+              {gundamLoading ? 'Buscando cartas...' : 'Importar e validar'}
+            </button>
+            {gundamFeedback && (
+              <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+                {gundamFeedback}
+              </div>
+            )}
+            {gundamPreviewDeck && gundamValidation && (
+              <div className="space-y-2 rounded-xl border border-slate-700 bg-slate-950/60 p-3 text-xs">
+                <p className="flex items-center gap-1.5 font-bold text-slate-100">
+                  {gundamValidation.valid ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 text-rose-400" />
+                  )}
+                  {gundamPreviewDeck.name} — {gundamValidation.totalCards} cartas ·{' '}
+                  {gundamValidation.colors.map((c) => GUNDAM_COLOR_LABELS[c]).join('/')}
+                </p>
+                {gundamValidation.issues.map((issue) => (
+                  <p key={issue.message} className={issue.level === 'error' ? 'text-rose-300' : 'text-amber-300'}>
+                    {issue.message}
+                  </p>
+                ))}
+                <button
+                  type="button"
+                  disabled={!gundamValidation.valid}
+                  onClick={handleSaveGundam}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Save className="h-3.5 w-3.5" /> Salvar deck
+                </button>
+                {!gundamValidation.valid && (
+                  <p className="text-slate-400">Deck inválido não é salvo — corrija a lista e importe de novo.</p>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-base font-bold text-slate-100">Decks Gundam ({gundamDecks.length})</h2>
+            {gundamDecks.map((deck) => {
+              const validation = validateGundamSavedDeck(deck);
+              return (
+                <article key={deck.id} className="mesa-panel rounded-2xl p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-100">{deck.name}</h3>
+                      <p className="mt-0.5 text-xs text-slate-400">{deck.description}</p>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {validation.totalCards} cartas · {deck.colors.map((c) => GUNDAM_COLOR_LABELS[c]).join('/')}
+                        {deck.source && (
+                          <>
+                            {' · '}
+                            <a href={deck.source} target="_blank" rel="noreferrer" className="text-sky-300 underline">
+                              fonte da lista
+                            </a>
+                          </>
+                        )}
+                      </p>
+                      {!validation.valid && (
+                        <p className="mt-1 text-[11px] text-rose-300">
+                          {validation.issues.filter((i) => i.level === 'error').map((i) => i.message).join(' ')}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {onTestGundamGame && (
+                      <>
+                        <button type="button" disabled={!validation.valid} onClick={() => onTestGundamGame('bots', deck.id)} className="inline-flex items-center gap-1 rounded-xl bg-sky-500 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-sky-400 disabled:opacity-40">
+                          <Play className="h-3.5 w-3.5" /> vs Bot
+                        </button>
+                        <button type="button" disabled={!validation.valid} onClick={() => onTestGundamGame('goldfish', deck.id)} className="inline-flex items-center gap-1 rounded-xl border border-slate-600 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-700 disabled:opacity-40">
+                          Goldfish
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGundamDeckName(`${deck.name} (cópia)`);
+                        setGundamRawList(exportGundamDeckText(deck));
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-600 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-700"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Exportar / duplicar
+                    </button>
+                    {!deck.isStarter && deck.id.startsWith('gundam-custom-') && (
+                      gundamConfirmDeleteId === deck.id ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            deleteCustomGundamDeck(deck.id);
+                            setGundamDecks(listAllGundamDecks());
+                            setGundamConfirmDeleteId(null);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-rose-500"
+                        >
+                          Confirmar exclusão
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setGundamConfirmDeleteId(deck.id)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-700 bg-rose-950/50 px-2.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-900/50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Excluir
+                        </button>
+                      )
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        </main>
+      ) : selectedGame === 'lorcana' ? (
         <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[1.05fr_0.95fr]">
           <section className="mesa-panel space-y-4 rounded-2xl p-5">
             <div className="flex items-center gap-2">

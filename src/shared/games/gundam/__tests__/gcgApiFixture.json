@@ -1,0 +1,1583 @@
+{
+ "GD01-008": {
+  "card_number": "GD01-008",
+  "name": "Guntank",
+  "card_type": "UNIT",
+  "color": "Blue",
+  "level": 2,
+  "cost": 1,
+  "ap": 1,
+  "hp": 2,
+  "ap_raw": "1",
+  "hp_raw": "2",
+  "traits": [
+   "Earth Federation",
+   "White Base Team"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Deploy"
+  ]
+ },
+ "GD01-018": {
+  "card_number": "GD01-018",
+  "name": "ReZEL",
+  "card_type": "UNIT",
+  "color": "Blue",
+  "level": 3,
+  "cost": 2,
+  "ap": 4,
+  "hp": 3,
+  "ap_raw": "4",
+  "hp_raw": "3",
+  "traits": [
+   "Earth Federation"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": []
+ },
+ "GD01-030": {
+  "card_number": "GD01-030",
+  "name": "Rick Dom",
+  "card_type": "UNIT",
+  "color": "Green",
+  "level": 3,
+  "cost": 2,
+  "ap": 3,
+  "hp": 3,
+  "ap_raw": "3",
+  "hp_raw": "3",
+  "traits": [
+   "Zeon"
+  ],
+  "link_refs": [],
+  "keyword_effects": [
+   {
+    "keyword": "Breach",
+    "value": 2
+   }
+  ],
+  "timing_markers": []
+ },
+ "GD01-066": {
+  "card_number": "GD01-066",
+  "name": "Justice Gundam",
+  "card_type": "UNIT",
+  "color": "White",
+  "level": 7,
+  "cost": 5,
+  "ap": 5,
+  "hp": 5,
+  "ap_raw": "5",
+  "hp_raw": "5",
+  "traits": [
+   "Triple Ship Alliance"
+  ],
+  "link_refs": [
+   "Athrun Zala"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": [
+   "Deploy",
+   "During Pair",
+   "Attack"
+  ]
+ },
+ "GD01-100": {
+  "card_number": "GD01-100",
+  "name": "A Show of Resolve",
+  "card_type": "COMMAND",
+  "color": "Blue",
+  "level": 4,
+  "cost": 3,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Main"
+  ]
+ },
+ "GD01-118": {
+  "card_number": "GD01-118",
+  "name": "Overflowing Affection",
+  "card_type": "COMMAND",
+  "color": "White",
+  "level": 2,
+  "cost": 1,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Main"
+  ]
+ },
+ "GD01-128": {
+  "card_number": "GD01-128",
+  "name": "Mining Asteroid Palau",
+  "card_type": "BASE",
+  "color": "Red",
+  "level": 2,
+  "cost": 1,
+  "ap": null,
+  "hp": 6,
+  "ap_raw": null,
+  "hp_raw": "6",
+  "traits": [
+   "Neo Zeon",
+   "Stronghold"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Deploy"
+  ]
+ },
+ "GD02-055": {
+  "card_number": "GD02-055",
+  "name": "Gundam Gusion Rebake",
+  "card_type": "UNIT",
+  "color": "Purple",
+  "level": 5,
+  "cost": 4,
+  "ap": 3,
+  "hp": 5,
+  "ap_raw": "3",
+  "hp_raw": "5",
+  "traits": [
+   "Tekkadan",
+   "Gundam Frame"
+  ],
+  "link_refs": [
+   "Akihiro Altland"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": [
+   "Deploy"
+  ]
+ },
+ "GD02-129": {
+  "card_number": "GD02-129",
+  "name": "Argama",
+  "card_type": "BASE",
+  "color": "White",
+  "level": 3,
+  "cost": 1,
+  "ap": null,
+  "hp": 5,
+  "ap_raw": null,
+  "hp_raw": "5",
+  "traits": [
+   "AEUG",
+   "Warship"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Deploy"
+  ]
+ },
+ "GD03-056": {
+  "card_number": "GD03-056",
+  "name": "Gundam Barbatos Adapt",
+  "card_type": "UNIT",
+  "color": "Purple",
+  "level": 4,
+  "cost": 2,
+  "ap": 2,
+  "hp": 4,
+  "ap_raw": "2",
+  "hp_raw": "4",
+  "traits": [
+   "Tekkadan",
+   "Gundam Frame"
+  ],
+  "link_refs": [
+   "Mikazuki Augus"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Deploy"
+  ]
+ },
+ "GD03-109": {
+  "card_number": "GD03-109",
+  "name": "Improved Technique",
+  "card_type": "COMMAND",
+  "color": "Red",
+  "level": 3,
+  "cost": 3,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Main",
+   "Action"
+  ]
+ },
+ "GD04-016": {
+  "card_number": "GD04-016",
+  "name": "Zoloat (League Militaire)",
+  "card_type": "UNIT",
+  "color": "Blue",
+  "level": 2,
+  "cost": 2,
+  "ap": 3,
+  "hp": 2,
+  "ap_raw": "3",
+  "hp_raw": "2",
+  "traits": [
+   "League Militaire"
+  ],
+  "link_refs": [],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": []
+ },
+ "GD04-017": {
+  "card_number": "GD04-017",
+  "name": "Zeong",
+  "card_type": "UNIT",
+  "color": "Green",
+  "level": 6,
+  "cost": 5,
+  "ap": 4,
+  "hp": 3,
+  "ap_raw": "4",
+  "hp_raw": "3",
+  "traits": [
+   "Zeon"
+  ],
+  "link_refs": [
+   "Char Aznable"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "When Paired",
+   "Destroyed"
+  ]
+ },
+ "GD04-068": {
+  "card_number": "GD04-068",
+  "name": "Silver Bullet",
+  "card_type": "UNIT",
+  "color": "White",
+  "level": 5,
+  "cost": 3,
+  "ap": 4,
+  "hp": 4,
+  "ap_raw": "4",
+  "hp_raw": "4",
+  "traits": [
+   "Civilian"
+  ],
+  "link_refs": [
+   "Gael Chan"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": []
+ },
+ "GD04-077": {
+  "card_number": "GD04-077",
+  "name": "Flat (Militia)",
+  "card_type": "UNIT",
+  "color": "White",
+  "level": 3,
+  "cost": 2,
+  "ap": 2,
+  "hp": 4,
+  "ap_raw": "2",
+  "hp_raw": "4",
+  "traits": [
+   "Militia"
+  ],
+  "link_refs": [],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": []
+ },
+ "GD05-002": {
+  "card_number": "GD05-002",
+  "name": "Strike Freedom Gundam",
+  "card_type": "UNIT",
+  "color": "Blue",
+  "level": 8,
+  "cost": 6,
+  "ap": 5,
+  "hp": 6,
+  "ap_raw": "5",
+  "hp_raw": "6",
+  "traits": [
+   "Orb"
+  ],
+  "link_refs": [
+   "Kira Yamato"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Deploy",
+   "During Pair",
+   "Attack"
+  ]
+ },
+ "GD05-005": {
+  "card_number": "GD05-005",
+  "name": "Strike Rouge (Ootori)",
+  "card_type": "UNIT",
+  "color": "Blue",
+  "level": 4,
+  "cost": 3,
+  "ap": 3,
+  "hp": 4,
+  "ap_raw": "3",
+  "hp_raw": "4",
+  "traits": [
+   "Orb"
+  ],
+  "link_refs": [
+   "Orb"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": []
+ },
+ "GD05-010": {
+  "card_number": "GD05-010",
+  "name": "Kira's Strike Rouge",
+  "card_type": "UNIT",
+  "color": "Blue",
+  "level": 4,
+  "cost": 2,
+  "ap": 3,
+  "hp": 4,
+  "ap_raw": "3",
+  "hp_raw": "4",
+  "traits": [
+   "Orb"
+  ],
+  "link_refs": [
+   "Kira Yamato",
+   "Orb"
+  ],
+  "keyword_effects": [],
+  "timing_markers": []
+ },
+ "GD05-017": {
+  "card_number": "GD05-017",
+  "name": "Nu Gundam",
+  "card_type": "UNIT",
+  "color": "Green",
+  "level": 7,
+  "cost": 5,
+  "ap": 5,
+  "hp": 5,
+  "ap_raw": "5",
+  "hp_raw": "5",
+  "traits": [
+   "Earth Federation",
+   "Londo Bell"
+  ],
+  "link_refs": [
+   "Amuro Ray"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Breach",
+    "value": 5
+   }
+  ],
+  "timing_markers": [
+   "When Paired"
+  ]
+ },
+ "GD05-019": {
+  "card_number": "GD05-019",
+  "name": "Re-GZ",
+  "card_type": "UNIT",
+  "color": "Green",
+  "level": 4,
+  "cost": 3,
+  "ap": 4,
+  "hp": 2,
+  "ap_raw": "4",
+  "hp_raw": "2",
+  "traits": [
+   "Earth Federation",
+   "Londo Bell"
+  ],
+  "link_refs": [
+   "Amuro Ray",
+   "Londo Bell"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Destroyed"
+  ]
+ },
+ "GD05-027": {
+  "card_number": "GD05-027",
+  "name": "Jegan",
+  "card_type": "UNIT",
+  "color": "Green",
+  "level": 2,
+  "cost": 1,
+  "ap": 2,
+  "hp": 2,
+  "ap_raw": "2",
+  "hp_raw": "2",
+  "traits": [
+   "Earth Federation",
+   "Londo Bell"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": []
+ },
+ "GD05-029": {
+  "card_number": "GD05-029",
+  "name": "Kayra's Re-GZ",
+  "card_type": "UNIT",
+  "color": "Green",
+  "level": 3,
+  "cost": 2,
+  "ap": 3,
+  "hp": 3,
+  "ap_raw": "3",
+  "hp_raw": "3",
+  "traits": [
+   "Earth Federation",
+   "Londo Bell"
+  ],
+  "link_refs": [
+   "Kayra Su"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Deploy"
+  ]
+ },
+ "GD05-033": {
+  "card_number": "GD05-033",
+  "name": "Master Gundam",
+  "card_type": "UNIT",
+  "color": "Red",
+  "level": 7,
+  "cost": 5,
+  "ap": 5,
+  "hp": 5,
+  "ap_raw": "5",
+  "hp_raw": "5",
+  "traits": [
+   "MF",
+   "DG Cells"
+  ],
+  "link_refs": [
+   "Master Asia"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Attack"
+  ]
+ },
+ "GD05-049": {
+  "card_number": "GD05-049",
+  "name": "Sazabi",
+  "card_type": "UNIT",
+  "color": "Purple",
+  "level": 7,
+  "cost": 5,
+  "ap": 5,
+  "hp": 5,
+  "ap_raw": "5",
+  "hp_raw": "5",
+  "traits": [
+   "Neo Zeon"
+  ],
+  "link_refs": [
+   "Char Aznable"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Suppression",
+    "value": null
+   }
+  ],
+  "timing_markers": [
+   "Attack"
+  ]
+ },
+ "GD05-066": {
+  "card_number": "GD05-066",
+  "name": "Shining Gundam",
+  "card_type": "UNIT",
+  "color": "White",
+  "level": 4,
+  "cost": 3,
+  "ap": 3,
+  "hp": 4,
+  "ap_raw": "3",
+  "hp_raw": "4",
+  "traits": [
+   "MF",
+   "Shuffle Alliance"
+  ],
+  "link_refs": [
+   "Domon Kasshu"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Deploy",
+   "Attack",
+   "Once per Turn"
+  ]
+ },
+ "GD05-069": {
+  "card_number": "GD05-069",
+  "name": "Gundam Maxter",
+  "card_type": "UNIT",
+  "color": "White",
+  "level": 3,
+  "cost": 2,
+  "ap": 3,
+  "hp": 2,
+  "ap_raw": "3",
+  "hp_raw": "2",
+  "traits": [
+   "MF",
+   "Shuffle Alliance"
+  ],
+  "link_refs": [
+   "Chibodee Crocket"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "During Link",
+   "Attack",
+   "Main"
+  ]
+ },
+ "GD05-072": {
+  "card_number": "GD05-072",
+  "name": "Rising Gundam",
+  "card_type": "UNIT",
+  "color": "White",
+  "level": 4,
+  "cost": 3,
+  "ap": 4,
+  "hp": 3,
+  "ap_raw": "4",
+  "hp_raw": "3",
+  "traits": [
+   "MF"
+  ],
+  "link_refs": [
+   "Gundam Fighter"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "When Linked"
+  ]
+ },
+ "GD05-081": {
+  "card_number": "GD05-081",
+  "name": "Kira Yamato",
+  "card_type": "PILOT",
+  "color": "Blue",
+  "level": 5,
+  "cost": 1,
+  "ap": 2,
+  "hp": 2,
+  "ap_raw": "+2",
+  "hp_raw": "+2",
+  "traits": [
+   "Orb",
+   "Coordinator"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "When Linked"
+  ]
+ },
+ "GD05-085": {
+  "card_number": "GD05-085",
+  "name": "Amuro Ray",
+  "card_type": "PILOT",
+  "color": "Green",
+  "level": 5,
+  "cost": 1,
+  "ap": 2,
+  "hp": 2,
+  "ap_raw": "+2",
+  "hp_raw": "+2",
+  "traits": [
+   "Earth Federation",
+   "Londo Bell",
+   "Newtype"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst"
+  ]
+ },
+ "GD05-086": {
+  "card_number": "GD05-086",
+  "name": "Kayra Su",
+  "card_type": "PILOT",
+  "color": "Green",
+  "level": 3,
+  "cost": 1,
+  "ap": 1,
+  "hp": 1,
+  "ap_raw": "+1",
+  "hp_raw": "+1",
+  "traits": [
+   "Earth Federation",
+   "Londo Bell"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "During Link"
+  ]
+ },
+ "GD05-089": {
+  "card_number": "GD05-089",
+  "name": "Master Asia",
+  "card_type": "PILOT",
+  "color": "Red",
+  "level": 6,
+  "cost": 1,
+  "ap": 2,
+  "hp": 2,
+  "ap_raw": "+2",
+  "hp_raw": "+2",
+  "traits": [
+   "Gundam Fighter"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "During Link",
+   "Attack",
+   "Main",
+   "Action"
+  ]
+ },
+ "GD05-093": {
+  "card_number": "GD05-093",
+  "name": "Char Aznable",
+  "card_type": "PILOT",
+  "color": "Purple",
+  "level": 5,
+  "cost": 1,
+  "ap": 2,
+  "hp": 2,
+  "ap_raw": "+2",
+  "hp_raw": "+2",
+  "traits": [
+   "Neo Zeon",
+   "Newtype"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "When Linked"
+  ]
+ },
+ "GD05-097": {
+  "card_number": "GD05-097",
+  "name": "Domon Kasshu",
+  "card_type": "PILOT",
+  "color": "White",
+  "level": 4,
+  "cost": 1,
+  "ap": 2,
+  "hp": 1,
+  "ap_raw": "+2",
+  "hp_raw": "+1",
+  "traits": [
+   "Gundam Fighter",
+   "Shuffle Alliance"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "When Paired",
+   "Main"
+  ]
+ },
+ "GD05-105": {
+  "card_number": "GD05-105",
+  "name": "Exclusively Defense-Oriented Policy",
+  "card_type": "COMMAND",
+  "color": "Blue",
+  "level": 2,
+  "cost": 1,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Main",
+   "Action"
+  ]
+ },
+ "GD05-110": {
+  "card_number": "GD05-110",
+  "name": "Darkness Finger",
+  "card_type": "COMMAND",
+  "color": "Red",
+  "level": 4,
+  "cost": 1,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [
+   "Special Move"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Main",
+   "Action"
+  ]
+ },
+ "GD05-111": {
+  "card_number": "GD05-111",
+  "name": "Airframe​ Seizure",
+  "card_type": "COMMAND",
+  "color": "Red",
+  "level": 1,
+  "cost": 1,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Main"
+  ]
+ },
+ "GD05-114": {
+  "card_number": "GD05-114",
+  "name": "Widespread Annihilation",
+  "card_type": "COMMAND",
+  "color": "Purple",
+  "level": 6,
+  "cost": 6,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Main"
+  ]
+ },
+ "GD05-120": {
+  "card_number": "GD05-120",
+  "name": "Shining Finger",
+  "card_type": "COMMAND",
+  "color": "White",
+  "level": 4,
+  "cost": 1,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [
+   "Shuffle Alliance",
+   "Special Move"
+  ],
+  "link_refs": [],
+  "keyword_effects": [
+   {
+    "keyword": "First Strike",
+    "value": null
+   }
+  ],
+  "timing_markers": [
+   "Burst",
+   "Main",
+   "Action"
+  ]
+ },
+ "GD05-121": {
+  "card_number": "GD05-121",
+  "name": "Cyclone Punch",
+  "card_type": "COMMAND",
+  "color": "White",
+  "level": 3,
+  "cost": 1,
+  "ap": 1,
+  "hp": 1,
+  "ap_raw": "+1",
+  "hp_raw": "+1",
+  "traits": [
+   "Gundam Fighter",
+   "Shuffle Alliance",
+   "Special Move"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Main"
+  ]
+ },
+ "GD05-125": {
+  "card_number": "GD05-125",
+  "name": "Ra Cailum",
+  "card_type": "BASE",
+  "color": "Green",
+  "level": 3,
+  "cost": 1,
+  "ap": null,
+  "hp": 5,
+  "ap_raw": null,
+  "hp_raw": "5",
+  "traits": [
+   "Earth Federation",
+   "Londo Bell",
+   "Warship"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Deploy",
+   "Activate",
+   "Main"
+  ]
+ },
+ "GD05-128": {
+  "card_number": "GD05-128",
+  "name": "Gundam Fight",
+  "card_type": "BASE",
+  "color": "Red",
+  "level": 3,
+  "cost": 1,
+  "ap": null,
+  "hp": 5,
+  "ap_raw": null,
+  "hp_raw": "5",
+  "traits": [
+   "Stronghold"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Deploy",
+   "Activate",
+   "Main"
+  ]
+ },
+ "GD05-129": {
+  "card_number": "GD05-129",
+  "name": "Axis",
+  "card_type": "BASE",
+  "color": "Purple",
+  "level": 4,
+  "cost": 1,
+  "ap": null,
+  "hp": 6,
+  "ap_raw": null,
+  "hp_raw": "6",
+  "traits": [
+   "Neo Zeon",
+   "Stronghold"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Deploy",
+   "Activate",
+   "Main"
+  ]
+ },
+ "GD06-002": {
+  "card_number": "GD06-002",
+  "name": "Infinite Justice Gundam",
+  "card_type": "UNIT",
+  "color": "Blue",
+  "level": 7,
+  "cost": 6,
+  "ap": 5,
+  "hp": 5,
+  "ap_raw": "5",
+  "hp_raw": "5",
+  "traits": [
+   "Orb"
+  ],
+  "link_refs": [
+   "Athrun Zala"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Once per Turn",
+   "Deploy"
+  ]
+ },
+ "GD06-003": {
+  "card_number": "GD06-003",
+  "name": "GQuuuuuuX (Omega Psycommu Released)",
+  "card_type": "UNIT",
+  "color": "Blue",
+  "level": 6,
+  "cost": 4,
+  "ap": 2,
+  "hp": 5,
+  "ap_raw": "2",
+  "hp_raw": "5",
+  "traits": [
+   "Alphacide"
+  ],
+  "link_refs": [
+   "Amate Yuzuriha (Machu)",
+   "Machu"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Attack"
+  ]
+ },
+ "GD06-017": {
+  "card_number": "GD06-017",
+  "name": "GQuuuuuuX",
+  "card_type": "UNIT",
+  "color": "Blue",
+  "level": 3,
+  "cost": 2,
+  "ap": 2,
+  "hp": 4,
+  "ap_raw": "2",
+  "hp_raw": "4",
+  "traits": [
+   "Alphacide"
+  ],
+  "link_refs": [
+   "Amate Yuzuriha (Machu)",
+   "Machu"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": []
+ },
+ "GD06-025": {
+  "card_number": "GD06-025",
+  "name": "Re-GZ",
+  "card_type": "UNIT",
+  "color": "Green",
+  "level": 4,
+  "cost": 2,
+  "ap": 3,
+  "hp": 4,
+  "ap_raw": "3",
+  "hp_raw": "4",
+  "traits": [
+   "Earth Federation",
+   "Londo Bell"
+  ],
+  "link_refs": [
+   "Londo Bell"
+  ],
+  "keyword_effects": [],
+  "timing_markers": []
+ },
+ "GD06-033": {
+  "card_number": "GD06-033",
+  "name": "ZZ Gundam",
+  "card_type": "UNIT",
+  "color": "Red",
+  "level": 9,
+  "cost": 8,
+  "ap": 7,
+  "hp": 7,
+  "ap_raw": "7",
+  "hp_raw": "7",
+  "traits": [
+   "AEUG",
+   "Gundam Team"
+  ],
+  "link_refs": [
+   "Judau Ashta"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Deploy"
+  ]
+ },
+ "GD06-050": {
+  "card_number": "GD06-050",
+  "name": "Legend Gundam",
+  "card_type": "UNIT",
+  "color": "Purple",
+  "level": 6,
+  "cost": 5,
+  "ap": 4,
+  "hp": 5,
+  "ap_raw": "4",
+  "hp_raw": "5",
+  "traits": [
+   "ZAFT",
+   "Minerva Squad"
+  ],
+  "link_refs": [
+   "Rey Za Burrel"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Deploy"
+  ]
+ },
+ "GD06-053": {
+  "card_number": "GD06-053",
+  "name": "Xavier's Gyan Hakuji-Packs (GQ)",
+  "card_type": "UNIT",
+  "color": "Purple",
+  "level": 5,
+  "cost": 3,
+  "ap": 4,
+  "hp": 4,
+  "ap_raw": "4",
+  "hp_raw": "4",
+  "traits": [
+   "Zeon"
+  ],
+  "link_refs": [
+   "Xavier Olivette"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": [
+   "Destroyed"
+  ]
+ },
+ "GD06-062": {
+  "card_number": "GD06-062",
+  "name": "Gyan Hakuji-Packs (GQ)",
+  "card_type": "UNIT",
+  "color": "Purple",
+  "level": 3,
+  "cost": 2,
+  "ap": 4,
+  "hp": 3,
+  "ap_raw": "4",
+  "hp_raw": "3",
+  "traits": [
+   "Zeon"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": []
+ },
+ "GD06-064": {
+  "card_number": "GD06-064",
+  "name": "Altron Gundam (EW)",
+  "card_type": "UNIT",
+  "color": "White",
+  "level": 3,
+  "cost": 3,
+  "ap": 3,
+  "hp": 4,
+  "ap_raw": "3",
+  "hp_raw": "4",
+  "traits": [
+   "G Team",
+   "Mariemaia Army"
+  ],
+  "link_refs": [
+   "Chang Wufei"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": []
+ },
+ "GD06-077": {
+  "card_number": "GD06-077",
+  "name": "Cannon Illfuto",
+  "card_type": "UNIT",
+  "color": "White",
+  "level": 3,
+  "cost": 2,
+  "ap": 3,
+  "hp": 3,
+  "ap_raw": "3",
+  "hp_raw": "3",
+  "traits": [
+   "Dianna Counter"
+  ],
+  "link_refs": [],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": []
+ },
+ "GD06-081": {
+  "card_number": "GD06-081",
+  "name": "Amate Yuzuriha (Machu)",
+  "card_type": "PILOT",
+  "color": "Blue",
+  "level": 4,
+  "cost": 1,
+  "ap": 1,
+  "hp": 2,
+  "ap_raw": "+1",
+  "hp_raw": "+2",
+  "traits": [
+   "Alphacide",
+   "Newtype"
+  ],
+  "link_refs": [],
+  "keyword_effects": [
+   {
+    "keyword": "Repair",
+    "value": 2
+   }
+  ],
+  "timing_markers": [
+   "Burst"
+  ]
+ },
+ "GD06-082": {
+  "card_number": "GD06-082",
+  "name": "Athrun Zala",
+  "card_type": "PILOT",
+  "color": "Blue",
+  "level": 5,
+  "cost": 1,
+  "ap": 2,
+  "hp": 2,
+  "ap_raw": "+2",
+  "hp_raw": "+2",
+  "traits": [
+   "Orb",
+   "Coordinator"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "When Paired"
+  ]
+ },
+ "GD06-101": {
+  "card_number": "GD06-101",
+  "name": "The Gundam Says",
+  "card_type": "COMMAND",
+  "color": "Blue",
+  "level": 6,
+  "cost": 2,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [
+   "Alphacide"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Main",
+   "Action"
+  ]
+ },
+ "GD06-120": {
+  "card_number": "GD06-120",
+  "name": "Hoping for Peace",
+  "card_type": "COMMAND",
+  "color": "White",
+  "level": 4,
+  "cost": 1,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Main",
+   "Action"
+  ]
+ },
+ "GD06-130": {
+  "card_number": "GD06-130",
+  "name": "Soleil",
+  "card_type": "BASE",
+  "color": "White",
+  "level": 5,
+  "cost": 1,
+  "ap": null,
+  "hp": 6,
+  "ap_raw": null,
+  "hp_raw": "6",
+  "traits": [
+   "Dianna Counter",
+   "Warship"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Deploy"
+  ]
+ },
+ "ST01-001": {
+  "card_number": "ST01-001",
+  "name": "Gundam",
+  "card_type": "UNIT",
+  "color": "Blue",
+  "level": 4,
+  "cost": 3,
+  "ap": 3,
+  "hp": 4,
+  "ap_raw": "3",
+  "hp_raw": "4",
+  "traits": [
+   "Earth Federation",
+   "White Base Team"
+  ],
+  "link_refs": [
+   "Amuro Ray"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Repair",
+    "value": 2
+   }
+  ],
+  "timing_markers": [
+   "During Pair"
+  ]
+ },
+ "ST01-010": {
+  "card_number": "ST01-010",
+  "name": "Amuro Ray",
+  "card_type": "PILOT",
+  "color": "Blue",
+  "level": 4,
+  "cost": 1,
+  "ap": 2,
+  "hp": 1,
+  "ap_raw": "+2",
+  "hp_raw": "+1",
+  "traits": [
+   "Earth Federation",
+   "White Base Team",
+   "Newtype"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "When Paired"
+  ]
+ },
+ "ST02-016": {
+  "card_number": "ST02-016",
+  "name": "Corsica Base",
+  "card_type": "BASE",
+  "color": "Blue",
+  "level": 3,
+  "cost": 3,
+  "ap": null,
+  "hp": 5,
+  "ap_raw": null,
+  "hp_raw": "5",
+  "traits": [
+   "OZ",
+   "Stronghold"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Deploy"
+  ]
+ },
+ "ST03-006": {
+  "card_number": "ST03-006",
+  "name": "Char's Zaku Ⅱ",
+  "card_type": "UNIT",
+  "color": "Green",
+  "level": 3,
+  "cost": 2,
+  "ap": 3,
+  "hp": 2,
+  "ap_raw": "3",
+  "hp_raw": "2",
+  "traits": [
+   "Zeon"
+  ],
+  "link_refs": [
+   "Char Aznable"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Destroyed"
+  ]
+ },
+ "ST03-008": {
+  "card_number": "ST03-008",
+  "name": "Zaku Ⅱ",
+  "card_type": "UNIT",
+  "color": "Green",
+  "level": 2,
+  "cost": 1,
+  "ap": 1,
+  "hp": 2,
+  "ap_raw": "1",
+  "hp_raw": "2",
+  "traits": [
+   "Zeon"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Attack"
+  ]
+ },
+ "ST03-011": {
+  "card_number": "ST03-011",
+  "name": "Char Aznable",
+  "card_type": "PILOT",
+  "color": "Green",
+  "level": 3,
+  "cost": 1,
+  "ap": 1,
+  "hp": 1,
+  "ap_raw": "+1",
+  "hp_raw": "+1",
+  "traits": [
+   "Zeon",
+   "Newtype"
+  ],
+  "link_refs": [],
+  "keyword_effects": [
+   {
+    "keyword": "High-Maneuver",
+    "value": null
+   }
+  ],
+  "timing_markers": [
+   "Burst",
+   "Attack"
+  ]
+ },
+ "ST03-013": {
+  "card_number": "ST03-013",
+  "name": "Close Combat",
+  "card_type": "COMMAND",
+  "color": "Red",
+  "level": 2,
+  "cost": 2,
+  "ap": null,
+  "hp": null,
+  "ap_raw": null,
+  "hp_raw": null,
+  "traits": [],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Main",
+   "Action"
+  ]
+ },
+ "ST04-001": {
+  "card_number": "ST04-001",
+  "name": "Aile Strike Gundam",
+  "card_type": "UNIT",
+  "color": "White",
+  "level": 5,
+  "cost": 4,
+  "ap": 4,
+  "hp": 4,
+  "ap_raw": "4",
+  "hp_raw": "4",
+  "traits": [
+   "Earth Alliance"
+  ],
+  "link_refs": [
+   "Kira Yamato"
+  ],
+  "keyword_effects": [
+   {
+    "keyword": "Blocker",
+    "value": null
+   }
+  ],
+  "timing_markers": [
+   "When Paired"
+  ]
+ },
+ "ST04-010": {
+  "card_number": "ST04-010",
+  "name": "Kira Yamato",
+  "card_type": "PILOT",
+  "color": "White",
+  "level": 4,
+  "cost": 1,
+  "ap": 2,
+  "hp": 1,
+  "ap_raw": "+2",
+  "hp_raw": "+1",
+  "traits": [
+   "Earth Alliance",
+   "Coordinator"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "Attack"
+  ]
+ },
+ "ST05-010": {
+  "card_number": "ST05-010",
+  "name": "Mikazuki Augus",
+  "card_type": "PILOT",
+  "color": "Purple",
+  "level": 4,
+  "cost": 1,
+  "ap": 2,
+  "hp": 1,
+  "ap_raw": "+2",
+  "hp_raw": "+1",
+  "traits": [
+   "Tekkadan",
+   "Alaya-Vijnana"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "When Paired"
+  ]
+ },
+ "ST13-001": {
+  "card_number": "ST13-001",
+  "name": "Qubeley",
+  "card_type": "UNIT",
+  "color": "Green",
+  "level": 7,
+  "cost": 5,
+  "ap": 5,
+  "hp": 5,
+  "ap_raw": "5",
+  "hp_raw": "5",
+  "traits": [
+   "Neo Zeon"
+  ],
+  "link_refs": [
+   "Haman Karn"
+  ],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Once per Turn",
+   "Activate",
+   "Main"
+  ]
+ },
+ "ST13-011": {
+  "card_number": "ST13-011",
+  "name": "Haman Karn",
+  "card_type": "PILOT",
+  "color": "Green",
+  "level": 6,
+  "cost": 1,
+  "ap": 2,
+  "hp": 2,
+  "ap_raw": "+2",
+  "hp_raw": "+2",
+  "traits": [
+   "Neo Zeon",
+   "Newtype"
+  ],
+  "link_refs": [],
+  "keyword_effects": [],
+  "timing_markers": [
+   "Burst",
+   "When Paired"
+  ]
+ }
+}

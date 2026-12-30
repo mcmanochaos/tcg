@@ -1,6 +1,6 @@
 # MesaTCG (`mesatcg-edh`)
 
-Mesa virtual gratuita em português para **Magic: The Gathering EDH (Commander)** direto no navegador, com partidas online entre amigos, modo solo (*Goldfish*) e bots.
+Mesa virtual gratuita em português para **Magic: The Gathering EDH (Commander)**, **One Piece Card Game**, **Gundam Card Game** e **Disney Lorcana** direto no navegador, com partidas online entre amigos, modo solo (*Goldfish*) e bots.
 
 ## Funcionalidades
 
@@ -10,10 +10,11 @@ Mesa virtual gratuita em português para **Magic: The Gathering EDH (Commander)*
 - **Integração com Scryfall:** proxy no Worker com cache de 24 horas (`caches.default`) e cache local no cliente para carregamento de imagens e metadados das cartas.
 - **Mesa interativa:** zoom de cartas, barra de mão, tabuleiro por jogador, modais de ação, chat e reações com emoji.
 - **Base extensível:** o contrato `GameAdapter` em `src/shared/platform/adapter.ts` permite plugar outros TCGs no futuro usando a mesma estrutura de salas e WebSocket.
+- **Gundam Card Game (1×1):** motor completo (Level × custo, EX Resource, Shields/Burst, Blocker, janela de Action, keywords), bot, sala online, importação de deck com validação (50 cartas, 1–2 cores, 4 cópias, banlist) e tutorial "Como jogar" na home e na mesa. Os 5 decks prontos são listas reais do meta GD06 (torneios de dez/2026, fonte registrada em cada deck), com dados auditados contra a gcg-api (lista oficial da Bandai) e imagens via proxy do Worker.
 
 ## Lazy-load por jogo
 
-A home carrega só metadados leves dos decks (`src/client/lib/deckMeta.ts`). Motor, bot, dados de decks builtin e sessão local de cada jogo ficam atrás de import dinâmico no registro `src/client/games/registry.ts` e só baixam quando o jogador escolhe aquele jogo (aba na home, partida local, lobby da sala ou mesa). Para adicionar um jogo novo (Gundam, Yu-Gi-Oh!, Pokémon...): crie `src/client/games/<jogo>/module.ts` exportando `startLocalGame` (e `preload` opcional), declare os metadados dos decks em `deckMeta.ts` e registre uma entrada em `GAME_MODULES` — home e App não mudam. O teste `deckMeta.test.ts` trava os metadados contra os decks builtin reais.
+A home carrega só metadados leves dos decks (`src/client/lib/deckMeta.ts`). Motor, bot, dados de decks builtin e sessão local de cada jogo ficam atrás de import dinâmico no registro `src/client/games/registry.ts` e só baixam quando o jogador escolhe aquele jogo (aba na home, partida local, lobby da sala ou mesa). Para adicionar um jogo novo (Yu-Gi-Oh!, Pokémon...): crie `src/client/games/<jogo>/module.ts` exportando `startLocalGame` (e `preload` opcional), declare os metadados dos decks em `deckMeta.ts` e registre uma entrada em `GAME_MODULES` — home e App não mudam. O teste `deckMeta.test.ts` trava os metadados contra os decks builtin reais.
 
 ## Stack
 
@@ -56,6 +57,8 @@ src/
 - `WS /ws/rooms/:id` — conexão WebSocket da sala
 - `POST /api/scryfall/collection` — busca cartas em lote (até 250 identificadores por requisição, com cache de 24h)
 - `GET /api/scryfall/named` — busca carta por nome
+- `GET /api/gundam/cards?codes=GD05-002,...` — cartas Gundam via gcg-api (cache 24h)
+- `GET /api/gundam/image/:code` — arte oficial da Bandai via proxy (cache 7 dias)
 
 ## Desenvolvimento local
 

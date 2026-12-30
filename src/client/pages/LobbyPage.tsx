@@ -13,6 +13,7 @@ import {
 import { FanContentFooter } from '../components/FanContentFooter.tsx';
 import {
   EDH_BUILTIN_DECK_META,
+  GUNDAM_BUILTIN_DECK_META,
   LORCANA_BUILTIN_DECK_META,
   OP_BUILTIN_DECK_META,
 } from '../lib/deckMeta.ts';
@@ -21,6 +22,7 @@ import { MAGIC_FORMAT_LIST, getFormatConfig, type MagicFormatId } from '../../sh
 import type { SavedDeck } from '../../shared/games/edh/types.ts';
 import type { OpSavedDeck } from '../../shared/games/onepiece/types.ts';
 import type { LorcanaSavedDeck } from '../../shared/games/lorcana/types.ts';
+import type { GundamSavedDeck } from '../../shared/games/gundam/types.ts';
 import type { ChatMessage, ClientMessage, RoomSnapshot } from '../../shared/platform/types.ts';
 
 interface LobbyPageProps {
@@ -46,6 +48,7 @@ export function LobbyPage({
   const [chatText, setChatText] = useState('');
   const isOnePiece = snapshot?.gameType === 'onepiece';
   const isLorcana = snapshot?.gameType === 'lorcana';
+  const isGundam = snapshot?.gameType === 'gundam';
   const edhStarters = EDH_BUILTIN_DECK_META.filter((d) => d.isStarter);
   const [botDeckId, setBotDeckId] = useState<string>(edhStarters[1]?.id ?? edhStarters[0].id);
   const [opBotDeckId, setOpBotDeckId] = useState<string>(
@@ -58,6 +61,10 @@ export function LobbyPage({
   const [decks, setDecks] = useState<SavedDeck[]>([]);
   const [opDecks, setOpDecks] = useState<OpSavedDeck[]>([]);
   const [lorcanaDecks, setLorcanaDecks] = useState<LorcanaSavedDeck[]>([]);
+  const [gundamBotDeckId, setGundamBotDeckId] = useState<string>(
+    GUNDAM_BUILTIN_DECK_META[1]?.id ?? GUNDAM_BUILTIN_DECK_META[0].id,
+  );
+  const [gundamDecks, setGundamDecks] = useState<GundamSavedDeck[]>([]);
   const gameType = snapshot?.gameType;
   useEffect(() => {
     let cancelled = false;
@@ -68,6 +75,10 @@ export function LobbyPage({
     } else if (gameType === 'lorcana') {
       void import('../lib/lorcanaDeckStorage.ts').then((m) => {
         if (!cancelled) setLorcanaDecks(m.listAllLorcanaDecks());
+      });
+    } else if (gameType === 'gundam') {
+      void import('../lib/gundamDeckStorage.ts').then((m) => {
+        if (!cancelled) setGundamDecks(m.listAllGundamDecks());
       });
     } else if (gameType === 'edh') {
       void import('../lib/edhDeckStorage.ts').then((m) => {
@@ -102,6 +113,21 @@ export function LobbyPage({
         commanderName: inks.join(' / '),
         colors: inks,
         serialized: enriched,
+      },
+    });
+  };
+
+  const handleSelectGundamDeck = async (deck: GundamSavedDeck) => {
+    const { hydrateGundamDeckFromCache } = await import('../lib/gundamClient.ts');
+    const hydrated = hydrateGundamDeckFromCache(deck);
+    onSend({
+      type: 'select_deck',
+      deck: {
+        id: hydrated.id,
+        name: hydrated.name,
+        commanderName: hydrated.colors.join(' / '),
+        colors: hydrated.colors,
+        serialized: hydrated,
       },
     });
   };
@@ -225,6 +251,28 @@ export function LobbyPage({
                         + Bot
                       </button>
                     </>
+                  ) : isGundam ? (
+                    <>
+                      <select
+                        value={gundamBotDeckId}
+                        onChange={(e) => setGundamBotDeckId(e.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+                      >
+                        {GUNDAM_BUILTIN_DECK_META.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => onSend({ type: 'add_bot', deckId: gundamBotDeckId })}
+                        className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-semibold text-sky-200 ring-1 ring-sky-400/40 hover:bg-sky-500/30"
+                      >
+                        <Bot className="h-3.5 w-3.5" />
+                        + Bot
+                      </button>
+                    </>
                   ) : isLorcana ? (
                     <>
                       <select
@@ -334,6 +382,10 @@ export function LobbyPage({
               <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200">
                 One Piece Card Game · Duelo 1×1 (Líder + 50 cartas · 10 DON!!)
               </div>
+            ) : isGundam ? (
+              <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-200">
+                Gundam Card Game · Duelo 1×1 (50 cartas · 6 Shields + EX Base)
+              </div>
             ) : isLorcana ? (
               <div className="rounded-xl border border-purple-500/35 bg-purple-500/10 px-3 py-2 text-xs font-semibold text-purple-200">
                 Disney Lorcana · Corrida até 20 Lore (60 cartas · até 2 tintas)
@@ -390,6 +442,21 @@ export function LobbyPage({
                       </option>
                     );
                   })}
+                </select>
+              ) : isGundam ? (
+                <select
+                  value={me?.deckId ?? gundamDecks[0]?.id ?? ''}
+                  onChange={(e) => {
+                    const chosen = gundamDecks.find((d) => d.id === e.target.value);
+                    if (chosen) void handleSelectGundamDeck(chosen);
+                  }}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-sky-400 focus:outline-none"
+                >
+                  {gundamDecks.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.colors.join('/')})
+                    </option>
+                  ))}
                 </select>
               ) : isLorcana ? (
                 <select
@@ -501,7 +568,9 @@ export function LobbyPage({
                     ? 'Iniciar Partida One Piece'
                     : isLorcana
                       ? 'Iniciar Partida Lorcana'
-                      : 'Iniciar Partida EDH'}
+                      : isGundam
+                        ? 'Iniciar Partida Gundam'
+                        : 'Iniciar Partida EDH'}
                 </button>
               )}
             </div>
@@ -543,7 +612,7 @@ export function LobbyPage({
         </section>
       </main>
 
-      <FanContentFooter compact />
+      <FanContentFooter compact game={snapshot?.gameType ?? 'edh'} />
     </div>
   );
 }
