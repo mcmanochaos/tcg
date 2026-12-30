@@ -460,6 +460,8 @@ function executeEffectList(
             cardIds,
             count: cardIds.length,
             allowHand: (act.keepTo ?? 'hand') === 'hand',
+            keepType: act.keepType,
+            allowTop: act.keepTo === 'top',
           };
           pushLog(
             state,
@@ -666,7 +668,8 @@ export function createInitialLorcanaState(params: {
       deckName: deck.name,
       lore: 0,
       inkedThisTurn: false,
-      mulliganDone: false,
+      // Bots keep their opening hand; only humans go through mulligan.
+      mulliganDone: seat.isBot,
       eliminated: false,
       zones: {
         deck: [],
@@ -753,6 +756,16 @@ export function applyLorcanaAction(
     return { ok: false, state: prevState, error: 'Jogador inválido nesta partida.' };
   }
 
+  // Mulligan locks the game for that player: no ink/play/pass/etc. until
+  // they keep or swap. (Bots start with mulliganDone=true.)
+  if (!actor.mulliganDone && action.type !== 'mulligan' && action.type !== 'concede') {
+    return {
+      ok: false,
+      state: prevState,
+      error: 'Confirme o mulligan (manter ou trocar) antes de jogar.',
+    };
+  }
+
   if (
     prevState.pendingLookTop &&
     action.type !== 'resolve_look_top' &&
@@ -792,6 +805,35 @@ export function applyLorcanaAction(
         action.chosenCardId && pending.cardIds.includes(action.chosenCardId)
           ? action.chosenCardId
           : null;
+
+      // Printed restrictions (e.g. Be Our Guest: character only, rest to
+      // the bottom — never "keep on top"). Reject without consuming the
+      // pending selection so the player can choose again.
+      if (chosenId && pending.keepType) {
+        const chosenDef = state.definitions[state.cards[chosenId]?.definitionId];
+        if (!chosenDef || chosenDef.type !== pending.keepType) {
+          return {
+            ok: false,
+            state: prevState,
+            error: `${pending.sourceCardName} só permite ficar com uma carta do tipo ${pending.keepType}.`,
+          };
+        }
+      }
+      if (chosenId && action.destination === 'top' && !pending.allowTop) {
+        return {
+          ok: false,
+          state: prevState,
+          error: `${pending.sourceCardName} não permite manter a carta no topo; o restante vai para o fundo.`,
+        };
+      }
+      if (chosenId && action.destination === 'hand' && !pending.allowHand) {
+        return {
+          ok: false,
+          state: prevState,
+          error: `${pending.sourceCardName} não permite colocar a carta na mão.`,
+        };
+      }
+
       const remaining = pending.cardIds.filter((id) => id !== chosenId);
 
       // Put unselected cards on the bottom of the deck
@@ -975,7 +1017,9 @@ export function applyLorcanaAction(
         );
       } else {
         card.zone = 'play';
-        card.exerted = false;
+        // Bodyguard: "This character may enter play exerted." The choice
+        // is the controller's; enterExerted on non-Bodyguard cards is ignored.
+        card.exerted = Boolean(action.enterExerted && def.keywords.includes('bodyguard'));
         card.damageMarked = 0;
         card.tempStrengthBonus = 0;
         // Ink drying applies to every character; Rush only lifts the
@@ -984,7 +1028,7 @@ export function applyLorcanaAction(
         player.zones.play.push(card.instanceId);
         pushLog(
           state,
-          `${player.name} baixou ${def.fullName}${card.drying ? ' (tinta secando)' : ''}.`,
+          `${player.name} baixou ${def.fullName}${card.exerted ? ' exerted (Bodyguard)' : ''}${card.drying ? ' (tinta secando)' : ''}.`,
           'action',
           now,
           actorId,
@@ -1049,7 +1093,9 @@ export function applyLorcanaAction(
       }
 
       card.zone = 'play';
-      card.exerted = baseCard.exerted;
+      // Bodyguard may enter exerted even via Shift; otherwise inherit base state.
+      card.exerted =
+        Boolean(action.enterExerted && def.keywords.includes('bodyguard')) || baseCard.exerted;
       card.drying = baseCard.drying;
       card.damageMarked = baseCard.damageMarked;
       card.locationId = baseCard.locationId ?? null;

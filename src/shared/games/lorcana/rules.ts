@@ -119,14 +119,29 @@ export function validateLorcanaDeck(
   };
 }
 
+/**
+ * Ink counts must also work on the SANITIZED state the client renders:
+ * sanitization strips zones.inkwell/deck (face-down cards are never sent)
+ * and exposes inkwellReady/inkwellTotal instead. The table casts the
+ * sanitized state to LorcanaGameState for these helpers, so iterating
+ * zones.inkwell unconditionally crashed the table ("zones.inkwell is not
+ * iterable") whenever a helper needing ink ran client-side — e.g.
+ * getValidLocationsForCharacter after clicking a character with a
+ * Location in play. Fall back to the sanitized counters.
+ */
 export function getReadyInkCount(
   state: Pick<LorcanaGameState, 'players' | 'cards'>,
   playerId: string,
 ): number {
   const player = state.players[playerId];
   if (!player) return 0;
+  const inkwell = player.zones.inkwell;
+  if (!Array.isArray(inkwell)) {
+    const sanitized = player as { inkwellReady?: number };
+    return typeof sanitized.inkwellReady === 'number' ? sanitized.inkwellReady : 0;
+  }
   let count = 0;
-  for (const cid of player.zones.inkwell) {
+  for (const cid of inkwell) {
     const card = state.cards[cid];
     if (card && !card.exerted) count += 1;
   }
@@ -137,7 +152,11 @@ export function getTotalInkCount(
   state: Pick<LorcanaGameState, 'players'>,
   playerId: string,
 ): number {
-  return state.players[playerId]?.zones.inkwell.length ?? 0;
+  const player = state.players[playerId];
+  if (!player) return 0;
+  if (Array.isArray(player.zones.inkwell)) return player.zones.inkwell.length;
+  const sanitized = player as { inkwellTotal?: number };
+  return typeof sanitized.inkwellTotal === 'number' ? sanitized.inkwellTotal : 0;
 }
 
 export function getEffectiveStrength(

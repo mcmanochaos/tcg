@@ -104,7 +104,7 @@ describe('Lorcana starter card data (LorcanaJSON audit)', () => {
 });
 
 function setup2P(): LorcanaGameState {
-  return createInitialLorcanaState({
+  const state = createInitialLorcanaState({
     seats: [
       { playerId: 'p1', name: 'Alice', isBot: false, isHost: true, ready: true, connected: true },
       { playerId: 'p2', name: 'Bob', isBot: false, isHost: false, ready: true, connected: true },
@@ -114,6 +114,9 @@ function setup2P(): LorcanaGameState {
     rng: () => 0.42,
     now: 1000,
   });
+  // Tests exercise mid-game actions; mulligan lock is covered separately.
+  for (const p of Object.values(state.players)) p.mulliganDone = true;
+  return state;
 }
 
 function inject(

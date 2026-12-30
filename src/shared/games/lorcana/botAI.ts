@@ -178,17 +178,23 @@ export function decideNextLorcanaBotAction(
 
   // 0. Resolve private look_top modal if pending
   if (state.pendingLookTop && state.pendingLookTop.playerId === botId) {
-    const { cardIds, allowHand } = state.pendingLookTop;
-    const sorted = [...cardIds].sort((a, b) => {
+    const { cardIds, allowHand, keepType } = state.pendingLookTop;
+    const eligible = keepType
+      ? cardIds.filter(
+          (cid) => state.definitions[state.cards[cid]?.definitionId]?.type === keepType,
+        )
+      : cardIds;
+    const sorted = [...eligible].sort((a, b) => {
       const dA = state.definitions[state.cards[a]?.definitionId];
       const dB = state.definitions[state.cards[b]?.definitionId];
       const sA = (dA?.type === 'Character' ? 4 : 1) + (dA?.lore ?? 0) * 2 + (dA?.cost ?? 0) * 0.5;
       const sB = (dB?.type === 'Character' ? 4 : 1) + (dB?.lore ?? 0) * 2 + (dB?.cost ?? 0) * 0.5;
       return sB - sA;
     });
+    const allowTop = state.pendingLookTop.allowTop ?? false;
     return {
       type: 'resolve_look_top',
-      chosenCardId: sorted[0] ?? null,
+      chosenCardId: allowHand || allowTop ? (sorted[0] ?? null) : null,
       destination: allowHand ? 'hand' : 'top',
     };
   }
@@ -312,10 +318,17 @@ export function decideNextLorcanaBotAction(
     .sort((a, b) => b.score - a.score);
 
   if (playable.length > 0) {
+    // Bodyguard enters exerted when there is an exerted lore threat to shield.
+    const hasExertedThreat = bot.zones.play.some((cid) => {
+      const c = state.cards[cid];
+      const d = c ? state.definitions[c.definitionId] : undefined;
+      return Boolean(c?.exerted && d?.type === 'Character' && (d.lore ?? 0) >= 2);
+    });
     return {
       type: 'play_card',
       cardInstanceId: playable[0].id,
       targetInstanceId: playable[0].targetId,
+      enterExerted: playable[0].def.keywords.includes('bodyguard') && hasExertedThreat,
     };
   }
 

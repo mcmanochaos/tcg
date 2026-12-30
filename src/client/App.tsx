@@ -13,8 +13,10 @@ import {
   LocalOpRoomSession,
   LocalRoomSession,
   OnlineRoomClient,
+  loadSavedLocalLorcanaGame,
   type AnyGameAction,
   type AnySanitizedGameState,
+  type SavedLocalLorcanaGame,
 } from './lib/roomClient.ts';
 import {
   enrichDecksWithScryfallImages,
@@ -331,15 +333,20 @@ export function App() {
     navigate(`/local/onepiece-${mode}`);
   };
 
-  const startLocalLorcanaGame = (mode: 'goldfish' | 'bots', deckId: string) => {
+  const startLocalLorcanaGame = (
+    mode: 'goldfish' | 'bots',
+    deckId: string,
+    restore?: SavedLocalLorcanaGame,
+  ) => {
     cleanupSessions();
     const rawDeck = getLorcanaDeckById(deckId) ?? LORCANA_STARTER_DECKS[0];
     const deck = hydrateLorcanaDeckFromCache(rawDeck);
     const session = new LocalLorcanaRoomSession({
       mode,
-      playerName: playerName || 'Você',
+      playerName: restore?.playerName || playerName || 'Você',
       playerDeck: deck,
       botDelayMs: 950,
+      restore,
       onEvent: (ev) => {
         if (ev.connected !== undefined) setConnected(ev.connected);
         if (ev.playerId) setPlayerId(ev.playerId);
@@ -377,6 +384,17 @@ export function App() {
       session.mergeDefinitions(merged);
     });
   };
+
+  // Reload/crash recovery: landing on a local Lorcana route with no live
+  // session restores the persisted in-progress game, if one exists.
+  useEffect(() => {
+    const match = pathname.match(/^\/local\/lorcana-(goldfish|bots)$/);
+    if (!match || localLorcanaRef.current) return;
+    const saved = loadSavedLocalLorcanaGame();
+    if (!saved || saved.mode !== match[1]) return;
+    startLocalLorcanaGame(saved.mode, saved.playerDeckId, saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   const handleLeaveToHome = () => {
     cleanupSessions();

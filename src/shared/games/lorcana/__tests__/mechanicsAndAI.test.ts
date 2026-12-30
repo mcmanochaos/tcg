@@ -9,7 +9,7 @@ import { LORCANA_CARD_CATALOG, LORCANA_STARTER_DECKS } from '../starterDecks.ts'
 import type { LorcanaCardDefinition, LorcanaGameState } from '../types.ts';
 
 function setup2P(opts?: { botP1?: boolean; botP2?: boolean }): LorcanaGameState {
-  return createInitialLorcanaState({
+  const state = createInitialLorcanaState({
     seats: [
       {
         playerId: 'p1',
@@ -36,6 +36,9 @@ function setup2P(opts?: { botP1?: boolean; botP2?: boolean }): LorcanaGameState 
     rng: () => 0.42,
     now: 1000,
   });
+  // Tests exercise mid-game actions; mulligan lock is covered separately.
+  for (const p of Object.values(state.players)) p.mulliganDone = true;
+  return state;
 }
 
 function injectCard(

@@ -543,9 +543,53 @@ export class LocalOpRoomSession {
   }
 }
 
+const LOCAL_LORCANA_SAVE_KEY = 'mesatcg:lorcana-local-game:v1';
+
+export interface SavedLocalLorcanaGame {
+  mode: 'goldfish' | 'bots';
+  playerName: string;
+  playerDeckId: string;
+  seats: LobbySeat[];
+  chat: ChatMessage[];
+  state: LorcanaGameState;
+  savedAt: number;
+}
+
+export function loadSavedLocalLorcanaGame(): SavedLocalLorcanaGame | null {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_LORCANA_SAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedLocalLorcanaGame;
+    if (
+      !parsed ||
+      (parsed.mode !== 'goldfish' && parsed.mode !== 'bots') ||
+      !parsed.state ||
+      parsed.state.winnerId ||
+      !parsed.state.players ||
+      !Array.isArray(parsed.seats)
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearSavedLocalLorcanaGame(): void {
+  try {
+    window.localStorage.removeItem(LOCAL_LORCANA_SAVE_KEY);
+  } catch {
+    // Ignore storage issues
+  }
+}
+
 /**
  * Local in-browser session running the exact same Lorcana engine,
  * sanitization, and bot AI for instant Goldfish and 1x1 vs-Bot matches.
+ * The in-progress game is persisted to localStorage on every snapshot so
+ * a reload (or a table crash) does not lose the match; the save is
+ * cleared when the game finishes and overwritten when a new one starts.
  */
 export class LocalLorcanaRoomSession {
   private readonly mode: 'goldfish' | 'bots';
@@ -558,16 +602,29 @@ export class LocalLorcanaRoomSession {
   private botsPaused = false;
   private botTimer: number | null = null;
 
+  private readonly playerName: string;
+  private readonly playerDeckId: string;
+
   constructor(params: {
     mode: 'goldfish' | 'bots';
     playerName: string;
     playerDeck: LorcanaSavedDeck;
     botDelayMs?: number;
     onEvent: RoomEventHandler;
+    restore?: SavedLocalLorcanaGame;
   }) {
     this.mode = params.mode;
     this.onEvent = params.onEvent;
     this.botDelayMs = params.botDelayMs ?? 1000;
+    this.playerName = params.playerName;
+    this.playerDeckId = params.playerDeck.id;
+
+    if (params.restore && params.restore.mode === params.mode) {
+      this.seats = params.restore.seats;
+      this.chat = params.restore.chat ?? [];
+      this.state = { ...params.restore.state, undoStack: [] };
+      return;
+    }
 
     const seats: LobbySeat[] = [
       {
@@ -680,7 +737,30 @@ export class LocalLorcanaRoomSession {
     });
   }
 
+  private persist(): void {
+    try {
+      if (this.state.winnerId) {
+        clearSavedLocalLorcanaGame();
+        return;
+      }
+      const saved: SavedLocalLorcanaGame = {
+        mode: this.mode,
+        playerName: this.playerName,
+        playerDeckId: this.playerDeckId,
+        seats: this.seats,
+        chat: this.chat.slice(-50),
+        // Undo snapshots are bulky and not needed across reloads.
+        state: { ...this.state, undoStack: [] },
+        savedAt: Date.now(),
+      };
+      window.localStorage.setItem(LOCAL_LORCANA_SAVE_KEY, JSON.stringify(saved));
+    } catch {
+      // Quota exceeded — the live game keeps working without persistence.
+    }
+  }
+
   private emitSnapshot(): void {
+    this.persist();
     this.onEvent({
       snapshot: {
         roomId: this.mode === 'goldfish' ? 'LOR-SOLO' : 'LOR-BOT',

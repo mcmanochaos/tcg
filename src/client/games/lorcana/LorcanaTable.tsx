@@ -432,15 +432,24 @@ export function LorcanaTable({
 
   useEffect(() => {
     if (state.pendingLookTop && state.pendingLookTop.playerId === playerId) {
-      setLookTopChosenId(state.pendingLookTop.cardIds[0] ?? null);
+      const { cardIds, keepType } = state.pendingLookTop;
+      const firstEligible = cardIds.find((cid) => {
+        if (!keepType) return true;
+        const inst = state.cards[cid];
+        return inst && state.definitions[inst.definitionId]?.type === keepType;
+      });
+      setLookTopChosenId(firstEligible ?? null);
     } else {
       setLookTopChosenId(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.pendingLookTop, playerId]);
 
   const localPlayer = state.players[playerId];
   const isMyTurn = state.activePlayerId === playerId;
-  const canActMain = isMyTurn && state.phase === 'main' && !state.winnerId && !state.pendingLookTop;
+  const mulliganPending = Boolean(localPlayer && !localPlayer.mulliganDone);
+  const canActMain =
+    isMyTurn && state.phase === 'main' && !state.winnerId && !state.pendingLookTop && !mulliganPending;
 
   useEffect(() => {
     if (selectedCardId && !state.cards[selectedCardId]) setSelectedCardId(null);
@@ -1139,7 +1148,7 @@ export function LorcanaTable({
 
       {/* Floating ephemeral toast */}
       {(ephemeralToast || toastText || lastReaction) && (
-        <div className="pointer-events-none fixed top-14 left-1/2 z-40 max-w-[92vw] -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-28 left-1/2 z-40 max-w-[92vw] -translate-x-1/2">
           <div className="truncate rounded-full border border-purple-500/40 bg-slate-950/95 px-4 py-1 text-xs font-medium text-purple-100 shadow-2xl">
             {lastReaction ? (
               <span>
@@ -1269,6 +1278,26 @@ export function LorcanaTable({
                   className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:bg-amber-400"
                 >
                   <Play className="h-3 w-3" /> Jogar ({selectedDef.cost})
+                </button>
+              )}
+
+              {canPlaySelected && selectedDef.keywords.includes('bodyguard') && (
+                <button
+                  type="button"
+                  title="Bodyguard: pode entrar em jogo exerted para proteger seus Characters"
+                  onClick={() =>
+                    runWithOptionalEffectTarget(selectedDef, 'on_play', (targetId) => {
+                      dispatch({
+                        type: 'play_card',
+                        cardInstanceId: selectedInst.instanceId,
+                        targetInstanceId: targetId,
+                        enterExerted: true,
+                      });
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-amber-400/60 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/25"
+                >
+                  <Shield className="h-3 w-3" /> Jogar exerted (Bodyguard)
                 </button>
               )}
 
@@ -1430,15 +1459,19 @@ export function LorcanaTable({
             <>
               <button
                 type="button"
+                disabled={mulliganPending}
+                title={mulliganPending ? 'Confirme o mulligan antes de jogar' : undefined}
                 onClick={() => dispatch({ type: 'advance_phase' })}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-500/15 px-3 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-500/25"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-500/15 px-3 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-500/25 disabled:opacity-40"
               >
                 Passar fase <ChevronRight className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
+                disabled={mulliganPending}
+                title={mulliganPending ? 'Confirme o mulligan antes de jogar' : undefined}
                 onClick={() => dispatch({ type: 'pass_turn' })}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-40"
               >
                 <SkipForward className="h-3.5 w-3.5" /> Passar turno
               </button>
@@ -1519,7 +1552,9 @@ export function LorcanaTable({
                 {state.pendingLookTop.sourceCardName} — Olhe o topo ({state.pendingLookTop.cardIds.length})
               </h2>
               <p className="text-xs text-slate-400">
-                Visão privada: escolha 1 carta para manter; as demais irão para o fundo do deck.
+                {state.pendingLookTop.keepType
+                  ? `Visão privada: você pode colocar 1 carta do tipo ${state.pendingLookTop.keepType} na mão; as demais vão para o fundo do deck.`
+                  : 'Visão privada: escolha 1 carta para colocar na mão; as demais irão para o fundo do deck.'}
               </p>
             </div>
 
@@ -1528,16 +1563,30 @@ export function LorcanaTable({
                 const inst = state.cards[cid];
                 const def = inst ? state.definitions[inst.definitionId] : undefined;
                 if (!inst || !def) return null;
+                const eligible =
+                  !state.pendingLookTop!.keepType || def.type === state.pendingLookTop!.keepType;
                 return (
-                  <LorcanaCardTile
+                  <div
                     key={cid}
-                    def={def}
-                    inst={inst}
-                    size="md"
-                    selected={lookTopChosenId === cid}
-                    onClick={() => setLookTopChosenId((prev) => (prev === cid ? null : cid))}
-                    onInspect={() => setZoomCard({ def, inst })}
-                  />
+                    className={eligible ? undefined : 'opacity-40 saturate-50'}
+                    title={
+                      eligible
+                        ? def.fullName
+                        : `${def.fullName} — não é ${state.pendingLookTop!.keepType}, vai para o fundo`
+                    }
+                  >
+                    <LorcanaCardTile
+                      def={def}
+                      inst={inst}
+                      size="md"
+                      selected={eligible && lookTopChosenId === cid}
+                      onClick={() => {
+                        if (!eligible) return;
+                        setLookTopChosenId((prev) => (prev === cid ? null : cid));
+                      }}
+                      onInspect={() => setZoomCard({ def, inst })}
+                    />
+                  </div>
                 );
               })}
             </div>
@@ -1555,20 +1604,6 @@ export function LorcanaTable({
                 className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"
               >
                 Tudo para o fundo
-              </button>
-              <button
-                type="button"
-                disabled={!lookTopChosenId}
-                onClick={() =>
-                  dispatch({
-                    type: 'resolve_look_top',
-                    chosenCardId: lookTopChosenId,
-                    destination: 'top',
-                  })
-                }
-                className="rounded-lg border border-purple-500/40 bg-purple-500/20 px-3 py-1.5 text-xs font-semibold text-purple-100 hover:bg-purple-500/30 disabled:opacity-40"
-              >
-                Manter no topo
               </button>
               {state.pendingLookTop.allowHand && (
                 <button

@@ -81,7 +81,13 @@ export type LorcanaEffectAction =
   | { type: 'ramp_ink' }
   | { type: 'return_to_hand' }
   | { type: 'power_boost'; amount: number }
-  | { type: 'look_top'; count: number; keepTo?: 'hand' | 'top' };
+  | {
+      type: 'look_top';
+      count: number;
+      keepTo?: 'hand' | 'top';
+      /** Only a card of this type may be kept (e.g. Be Our Guest: Character). */
+      keepType?: LorcanaCardType;
+    };
 
 export interface LorcanaStructuredEffect {
   id?: string;
@@ -97,6 +103,10 @@ export interface LorcanaPendingLookTop {
   cardIds: string[];
   count: number;
   allowHand: boolean;
+  /** Only a card of this type may be kept; the rest go to the deck bottom. */
+  keepType?: LorcanaCardType;
+  /** Keeping the chosen card on top is only legal when explicitly allowed. */
+  allowTop?: boolean;
 }
 
 export type LorcanaOnPlayEffect =
@@ -234,12 +244,16 @@ export type LorcanaAction =
       cardInstanceId: string;
       targetInstanceId?: string;
       singerInstanceId?: string;
+      /** Bodyguard: controller may have the character enter play exerted. */
+      enterExerted?: boolean;
     }
   | {
       type: 'shift_card';
       cardInstanceId: string;
       shiftTargetId: string;
       targetInstanceId?: string;
+      /** Bodyguard: controller may have the character enter play exerted. */
+      enterExerted?: boolean;
     }
   | { type: 'move_to_location'; characterId: string; locationId: string }
   | {

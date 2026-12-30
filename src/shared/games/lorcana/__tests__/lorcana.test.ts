@@ -10,7 +10,7 @@ import { LORCANA_CARD_CATALOG, LORCANA_STARTER_DECKS } from '../starterDecks.ts'
 import type { LorcanaCardDefinition, LorcanaGameState } from '../types.ts';
 
 function setup2P(): LorcanaGameState {
-  return createInitialLorcanaState({
+  const state = createInitialLorcanaState({
     seats: [
       { playerId: 'p1', name: 'Alice', isBot: false, isHost: true, ready: true, connected: true },
       { playerId: 'p2', name: 'Bob', isBot: false, isHost: false, ready: true, connected: true },
@@ -22,6 +22,9 @@ function setup2P(): LorcanaGameState {
     rng: () => 0.42,
     now: 1000,
   });
+  // Tests exercise mid-game actions; mulligan lock is covered separately.
+  for (const p of Object.values(state.players)) p.mulliganDone = true;
+  return state;
 }
 
 function injectCard(
@@ -128,6 +131,7 @@ describe('Disney Lorcana — setup, mulligan, inkwell & turn 1', () => {
 
   it('supports selective mulligan once per game', () => {
     let state = setup2P();
+    state.players.p1.mulliganDone = false;
     const toSwap = state.players.p1.zones.hand.slice(0, 2);
     const res = applyLorcanaAction(state, 'p1', { type: 'mulligan', returnCardIds: toSwap });
     expect(res.ok).toBe(true);

@@ -65,10 +65,12 @@ export const LORCANA_CARD_EFFECTS: Record<string, LorcanaStructuredEffect[]> = {
   ],
   'be our guest': [
     {
+      // Printed: look at top 4, may reveal a CHARACTER card into hand,
+      // rest to the bottom of the deck. No "keep on top" option.
       id: 'be-our-guest-look',
       trigger: 'on_play',
-      label: 'Olhar topo 4',
-      action: { type: 'look_top', count: 4, keepTo: 'hand' },
+      label: 'Olhar topo 4 (personagem pra mão)',
+      action: { type: 'look_top', count: 4, keepTo: 'hand', keepType: 'Character' },
     },
   ],
   'the queen - commanding presence': [
