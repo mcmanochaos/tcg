@@ -142,11 +142,19 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Dynamic document.title per route
+  // Dynamic document.title per route (room title follows the room's game once known)
   useEffect(() => {
     const roomMatch = pathname.match(/^\/room\/([A-Za-z0-9]+)$/);
     if (roomMatch) {
-      document.title = `Sala ${roomMatch[1].toUpperCase()} · EDH Table`;
+      const gameLabel =
+        snapshot?.gameType === 'onepiece'
+          ? 'One Piece CG'
+          : snapshot?.gameType === 'lorcana'
+            ? 'Disney Lorcana'
+            : snapshot
+              ? 'EDH Table'
+              : 'MesaTCG';
+      document.title = `Sala ${roomMatch[1].toUpperCase()} · ${gameLabel}`;
     } else if (pathname.startsWith('/decks')) {
       document.title = 'Decks · MesaTCG';
     } else if (pathname.startsWith('/local/onepiece')) {
@@ -160,7 +168,7 @@ export function App() {
     } else {
       document.title = 'MesaTCG — Magic: The Gathering EDH (Commander)';
     }
-  }, [pathname]);
+  }, [pathname, snapshot?.gameType]);
 
   // Handle online room route (/room/:roomId)
   useEffect(() => {
@@ -500,6 +508,9 @@ export function App() {
               onLeave={handleLeaveToHome}
             />
           )
+        ) : pathname.startsWith('/room/') && !snapshot ? (
+          // Room state not known yet: never flash the EDH lobby for another game's room
+          <LoadingFallback />
         ) : pathname.startsWith('/room/') ? (
           <LobbyPage
             snapshot={snapshot}

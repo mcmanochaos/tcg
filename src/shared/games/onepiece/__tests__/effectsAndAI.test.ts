@@ -219,7 +219,7 @@ describe('One Piece Phase 3 — Structured Effects, Private Search & Smart Bot A
     state.players.p1.activeDon = 5;
     state.players.p1.zones.deck = [];
 
-    const zoro = OP_STARTER_DECKS[0].definitions['ST01-011']; // Straw Hat Crew
+    const zoro = OP_STARTER_DECKS[0].definitions['ST01-011']; // Brook, Straw Hat Crew
     const karoo = OP_STARTER_DECKS[0].definitions['ST01-003']; // Alabasta (not Straw Hat)
     const namiSearch: OpCardDefinition = {
       code: 'OP01-016',
@@ -398,7 +398,7 @@ describe('One Piece Phase 3 — Structured Effects, Private Search & Smart Bot A
     // Now test bot defending lethal at 0 Life with a +2000 counter against 6000 attack (needs +2000)
     state.players.p2.zones.life = [];
     state.players.p2.zones.hand = [];
-    injectOpCard(state, 'p2', 'bot-2k', OP_STARTER_DECKS[1].definitions['ST02-007'], 'hand');
+    injectOpCard(state, 'p2', 'bot-2k', OP_STARTER_DECKS[1].definitions['ST02-008'], 'hand'); // Apoo, Counter +2000
     state.cards[p1LeaderId].attachedDon = 1; // 6000 power vs 5000 leader
     const defendDecision = decideNextOpBotAction(state, 'p2');
     expect(defendDecision).toEqual({ type: 'use_counter', cardInstanceId: 'bot-2k' });

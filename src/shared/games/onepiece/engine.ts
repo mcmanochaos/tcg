@@ -242,7 +242,10 @@ function executeDrawPhase(state: OpGameState, playerId: string, now: number): vo
     pushLog(state, `Draw: ${state.players[playerId]?.name} não compra no Turno 1.`, 'info', now, playerId);
     return;
   }
-  drawCardsInternal(state, playerId, 1, now);
+  const drawn = drawCardsInternal(state, playerId, 1, now);
+  if (drawn > 0) {
+    pushLog(state, `Draw: ${state.players[playerId]?.name} comprou 1 carta.`, 'info', now, playerId);
+  }
 }
 
 function executeDonPhase(state: OpGameState, playerId: string, now: number): void {
@@ -275,6 +278,8 @@ function clearEndOfTurnModifiers(state: OpGameState): void {
 
 function startNextPlayerTurn(state: OpGameState, now: number): void {
   clearEndOfTurnModifiers(state);
+  state.blockerLockedPlayerIds = [];
+  state.blockerLockAttackerIds = [];
   state.pendingBattle = null;
   state.pendingSearch = null;
   state.botActionsInTurn = 0;
@@ -397,6 +402,8 @@ export function createInitialOpState(params: {
     cards: {},
     pendingBattle: null,
     pendingSearch: null,
+    blockerLockedPlayerIds: [],
+    blockerLockAttackerIds: [],
     lastToast: null,
     botActionsInTurn: 0,
     log: [],
@@ -1056,7 +1063,9 @@ export function applyOpAction(
       if (attPower < defPower) {
         pushLog(
           state,
-          `${targetDef.name} (${defPower}) bloqueou o ataque de ${attDef.name} (${attPower})!`,
+          battle.counterCardsUsed.length > 0
+            ? `${targetDef.name} (${defPower}) defendeu com Counter e sobreviveu ao ataque de ${attDef.name} (${attPower})!`
+            : `${targetDef.name} (${defPower}) resistiu ao ataque de ${attDef.name} (${attPower})!`,
           'combat',
           now,
           actorId,
@@ -1223,6 +1232,8 @@ export function sanitizeOpStateForPlayer(state: OpGameState, viewerId: string): 
     cards,
     pendingBattle,
     pendingSearch,
+    blockerLockedPlayerIds: [...(state.blockerLockedPlayerIds ?? [])],
+    blockerLockAttackerIds: [...(state.blockerLockAttackerIds ?? [])],
     lastToast: state.lastToast ? { ...state.lastToast } : null,
     log: state.log.slice(-80),
     canUndo: state.undoStack.length > 0,

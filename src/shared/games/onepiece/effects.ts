@@ -16,6 +16,20 @@ import type {
  * Unmapped cards continue working normally in manual/assisted mode.
  */
 export const OP_STRUCTURED_EFFECTS: Record<string, OpStructuredEffectSpec[]> = {
+  'ST01-016': [
+    {
+      id: 'st01-016-main',
+      timing: 'on_play',
+      label: 'Oponente não ativa [Blocker] neste turno',
+      effects: [{ type: 'blocker_lock' }],
+    },
+    {
+      id: 'st01-016-trigger',
+      timing: 'trigger',
+      label: 'Trigger: K.O. em [Blocker] custo <= 3',
+      effects: [{ type: 'ko_blocker', maxCost: 3 }],
+    },
+  ],
   'ST01-001': [
     {
       id: 'st01-001-give-don',
@@ -84,14 +98,6 @@ export const OP_STRUCTURED_EFFECTS: Record<string, OpStructuredEffectSpec[]> = {
       timing: 'trigger',
       label: 'Trigger: K.O. <= 6000',
       effects: [{ type: 'ko_by_power', maxPower: 6000 }],
-    },
-  ],
-  'ST01-016': [
-    {
-      id: 'st01-016-boost',
-      timing: 'on_play',
-      label: '+2000 poder',
-      effects: [{ type: 'power_boost', amount: 2000, target: 'own_character_or_leader', duration: 'eot', requiresTarget: true }],
     },
   ],
   'ST01-017': [
@@ -168,18 +174,18 @@ export const OP_STRUCTURED_EFFECTS: Record<string, OpStructuredEffectSpec[]> = {
   ],
   'ST02-017': [
     {
-      id: 'st02-017-trigger',
-      timing: 'trigger',
-      label: 'Trigger: Virar Custo <= 4',
-      effects: [{ type: 'rest_character', maxCost: 4 }],
+      id: 'st02-017-main',
+      timing: 'on_play',
+      label: 'Virar 1 Character do oponente',
+      effects: [{ type: 'rest_character', requiresTarget: true }],
     },
   ],
-  'OP01-058': [
+  'ST01-011': [
     {
-      id: 'op01-058-draw',
+      id: 'st01-011-give-don',
       timing: 'on_play',
-      label: 'Comprar 1',
-      effects: [{ type: 'draw', count: 1 }],
+      label: '+2 DON!! virados',
+      effects: [{ type: 'give_rested_don', count: 2, target: 'own_character_or_leader', requiresTarget: true }],
     },
   ],
   // Blue Seven Warlords (ST03)
@@ -668,6 +674,13 @@ export function getLegalTargetsForEffect(
         return Boolean(d && d.cost <= effect.maxCost);
       });
     }
+    case 'ko_blocker': {
+      if (!opp) return [];
+      return toCards(opp.zones.characters).filter((c) => {
+        const d = state.definitions[c.code];
+        return Boolean(d && d.keywords.includes('blocker') && d.cost <= effect.maxCost);
+      });
+    }
     case 'ko_character': {
       if (!opp) return [];
       return toCards(opp.zones.characters).filter((c) => {
@@ -763,6 +776,7 @@ export function chooseBestTargetForEffect(
     effect.type === 'ko_by_power' ||
     effect.type === 'ko_by_cost' ||
     effect.type === 'ko_character' ||
+    effect.type === 'ko_blocker' ||
     effect.type === 'power_debuff' ||
     effect.type === 'rest_character' ||
     effect.type === 'rest_opponent_character'
@@ -951,7 +965,33 @@ export function executeOpEffects(
         break;
       }
 
+      case 'blocker_lock': {
+        const oppId = getOpponentId(state, actorId);
+        if (oppId) {
+          state.blockerLockedPlayerIds = Array.from(
+            new Set([...(state.blockerLockedPlayerIds ?? []), oppId]),
+          );
+          // Diable Jambe: lock applies when a {Straw Hat Crew} Leader/Character attacks
+          const eligibleAttackers = [...actor.zones.leader, ...actor.zones.characters].filter(
+            (cid) => state.definitions[state.cards[cid]?.code]?.traits.includes('Straw Hat Crew'),
+          );
+          state.blockerLockAttackerIds = Array.from(
+            new Set([...(state.blockerLockAttackerIds ?? []), ...eligibleAttackers]),
+          );
+          ctx.pushLog(
+            state,
+            `${sourceName}: ${state.players[oppId]?.name ?? 'Oponente'} não pode ativar [Blocker] neste turno!`,
+            'combat',
+            ctx.now,
+            actorId,
+            true,
+          );
+        }
+        break;
+      }
+
       case 'ko_character':
+      case 'ko_blocker':
       case 'ko_by_power':
       case 'ko_by_cost': {
         const legal = getLegalTargetsForEffect(state, actorId, eff, ctx.sourceCardId);

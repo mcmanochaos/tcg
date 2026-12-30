@@ -188,6 +188,10 @@ export function getLegalBlockers(
 ): OpCardInstance[] {
   const defender = state.players[defenderPlayerId];
   if (!defender) return [];
+  if ((state.blockerLockedPlayerIds ?? []).includes(defenderPlayerId)) {
+    const eligible = state.blockerLockAttackerIds ?? [];
+    if (eligible.length === 0 || eligible.includes(battle.attackerInstanceId)) return [];
+  }
   const blockers: OpCardInstance[] = [];
   for (const cid of defender.zones.characters) {
     if (cid === battle.targetInstanceId) continue;

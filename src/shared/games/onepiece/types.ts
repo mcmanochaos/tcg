@@ -76,6 +76,8 @@ export type OpCardEffect =
       requiresTarget?: boolean;
     }
   | { type: 'ko_character'; maxPower?: number; maxCost?: number }
+  | { type: 'ko_blocker'; maxCost: number }
+  | { type: 'blocker_lock' }
   | { type: 'ko_by_power'; maxPower: number; requiresTarget?: boolean }
   | { type: 'ko_by_cost'; maxCost: number; requiresTarget?: boolean }
   | { type: 'rest_opponent_character'; maxCost?: number }
@@ -224,6 +226,10 @@ export interface OpGameState {
   cards: Record<string, OpCardInstance>;
   pendingBattle: OpPendingBattle | null;
   pendingSearch: OpPendingSearch | null;
+  /** Players who cannot activate [Blocker] this turn (e.g. Diable Jambe). Cleared at turn change. */
+  blockerLockedPlayerIds: string[];
+  /** Attackers whose attacks ignore [Blocker] while the lock is active (Diable Jambe: {Straw Hat Crew}). Empty = any attacker. */
+  blockerLockAttackerIds: string[];
   lastToast: OpToastNotice | null;
   botActionsInTurn: number;
   log: OpGameLogEntry[];
@@ -256,6 +262,8 @@ export interface SanitizedOpState {
   cards: Record<string, OpCardInstance>;
   pendingBattle: OpPendingBattle | null;
   pendingSearch: OpPendingSearch | null;
+  blockerLockedPlayerIds: string[];
+  blockerLockAttackerIds: string[];
   lastToast: OpToastNotice | null;
   log: OpGameLogEntry[];
   canUndo: boolean;

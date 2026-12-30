@@ -305,7 +305,7 @@ function OpHoverPreview({
 
   return createPortal(
     <div
-      className={`hover-preview-desktop-only hover-preview-enter pointer-events-none fixed top-1/2 z-50 -translate-y-1/2 ${
+      className={`hover-preview-desktop-only hover-preview-enter pointer-events-none fixed top-1/2 z-20 -translate-y-1/2 ${
         side === 'left' ? 'left-5' : 'right-5'
       }`}
     >
@@ -313,7 +313,7 @@ function OpHoverPreview({
         className={`relative flex aspect-[63/88] max-h-[75vh] flex-col justify-between gap-2 overflow-hidden rounded-[5%/3.6%] border bg-gradient-to-b shadow-[0_24px_60px_rgba(0,0,0,0.82)] ${
           showImg ? 'border-amber-400/40 bg-slate-950' : `${COLOR_STYLES[color]} p-4`
         }`}
-        style={{ width: 'min(320px, calc(75vh * 63 / 88))' }}
+        style={{ width: 'min(260px, calc(58vh * 63 / 88))' }}
       >
         {showImg ? (
           <>
@@ -609,10 +609,15 @@ export function OnePieceTable({
       return;
     }
 
-    if (attackingFromId && ownerPlayerId !== playerId && legalAttackTargetIds.has(cid)) {
-      dispatch({ type: 'declare_attack', attackerInstanceId: attackingFromId, targetInstanceId: cid });
-      setAttackingFromId(null);
-      setSelectedBoardId(null);
+    if (attackingFromId && ownerPlayerId !== playerId) {
+      if (legalAttackTargetIds.has(cid)) {
+        dispatch({ type: 'declare_attack', attackerInstanceId: attackingFromId, targetInstanceId: cid });
+        setAttackingFromId(null);
+        setSelectedBoardId(null);
+      } else {
+        // Illegal target (upright Character / Stage): explain instead of opening inspector
+        setEphemeralToast('Alvo inválido: só pode atacar o Líder ou Character virado do oponente.');
+      }
       return;
     }
 
@@ -932,7 +937,7 @@ export function OnePieceTable({
   const trashOwner = trashOpenFor ? state.players[trashOpenFor] : null;
 
   return (
-    <div className="mesa-felt flex min-h-screen flex-col overflow-x-hidden">
+    <div className="mesa-felt flex h-dvh flex-col overflow-hidden">
       {/* Slim 1-line Header (non-sticky on desktop) */}
       <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/92 backdrop-blur lg:static">
         <div className="flex items-center justify-between gap-2 px-3 py-1.5">
@@ -1121,7 +1126,7 @@ export function OnePieceTable({
       )}
 
       {/* Main 1x1 Arena */}
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-3 p-2.5 sm:p-3">
+      <main className="mx-auto flex w-full max-w-[1440px] min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2.5 sm:p-3">
         {opponent && renderPlayerArea(opponent, false)}
 
         {/* Active Attack Target Picker Banner */}
@@ -1343,7 +1348,9 @@ export function OnePieceTable({
                       >
                         {defPwr > attPwr
                           ? 'Defender com Sucesso (Fechar Batalha)'
-                          : 'Não usar Counter / Sofrer Dano'}
+                          : tgtDef?.category === 'leader'
+                            ? 'Não usar Counter / Sofrer Dano'
+                            : `Não usar Counter / ${tgtDef?.name ?? 'Character'} é K.O.`}
                       </button>
                     </div>
                   </div>
@@ -1378,22 +1385,26 @@ export function OnePieceTable({
       </main>
 
       {/* Hand + Context Actions + Bottom Turn Controls */}
-      <footer className="border-t border-slate-800/90 bg-slate-950/94 px-3 pt-2 pb-3 backdrop-blur">
+      <footer className="shrink-0 border-t border-slate-800/90 bg-slate-950/94 px-3 pt-2 pb-3 backdrop-blur">
         {/* Selected Board Card Context Actions */}
         {selectedBoardInst && selectedBoardDef && (
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-slate-900 px-3 py-1.5 text-xs">
             <span className="font-bold text-amber-300">
-              {selectedBoardDef.name} ({getEffectivePower(state, selectedBoardInst, selectedBoardDef)} poder · +{selectedBoardInst.attachedDon} DON!!)
+              {selectedBoardDef.name}
+              {selectedBoardDef.category !== 'stage' &&
+                ` (${getEffectivePower(state, selectedBoardInst, selectedBoardDef)} poder · +${selectedBoardInst.attachedDon} DON!!)`}
             </span>
             <div className="flex flex-wrap items-center gap-1.5">
+              {selectedBoardDef.category !== 'stage' && (
               <button
                 type="button"
-                disabled={!isMyTurn || state.phase !== 'main' || localPlayer.activeDon < 1 || Boolean(battle) || selectedBoardInst.zone === 'stage'}
+                disabled={!isMyTurn || state.phase !== 'main' || localPlayer.activeDon < 1 || Boolean(battle)}
                 onClick={() => dispatch({ type: 'attach_don', targetInstanceId: selectedBoardInst.instanceId, count: 1 })}
                 className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-slate-950 disabled:opacity-40"
               >
                 <Plus className="h-3 w-3" /> Anexar DON!! (+1000)
               </button>
+              )}
               {getActivateMainAbilities(selectedBoardDef).map((ab) => {
                 const check = canActivateMainAbility(state, playerId, selectedBoardInst, ab);
                 return (
@@ -1410,6 +1421,7 @@ export function OnePieceTable({
                   </button>
                 );
               })}
+              {selectedBoardDef.category !== 'stage' && (
               <button
                 type="button"
                 disabled={!selectedBoardAttackCheck.ok}
@@ -1430,6 +1442,7 @@ export function OnePieceTable({
               >
                 <Swords className="h-3 w-3" /> Atacar
               </button>
+              )}
               {!selectedBoardAttackCheck.ok && selectedBoardAttackCheck.reason && (
                 <span className="text-[10px] text-slate-400">{selectedBoardAttackCheck.reason}</span>
               )}
@@ -1470,7 +1483,7 @@ export function OnePieceTable({
         )}
 
         {/* Hand Cards */}
-        <div className="flex items-end gap-1.5 overflow-x-auto px-1 pt-1 pb-2">
+        <div className="flex items-end gap-1.5 overflow-x-auto overflow-y-hidden px-1 pt-1 pb-2">
           {localPlayer.zones.hand.length === 0 ? (
             <p className="w-full py-4 text-center text-xs text-slate-500">Mão vazia.</p>
           ) : (
@@ -1483,7 +1496,7 @@ export function OnePieceTable({
                   key={cid}
                   def={def}
                   inst={inst}
-                  size="md"
+                  size="sm"
                   selected={selectedHandId === cid}
                   onClick={() => {
                     setSelectedHandId((prev) => (prev === cid ? null : cid));

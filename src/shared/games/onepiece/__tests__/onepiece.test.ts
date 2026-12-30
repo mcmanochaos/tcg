@@ -179,9 +179,9 @@ describe('One Piece Card Game (OPTCG) — Fase 1 MVP 1x1', () => {
     const p1LeaderId = state.players.p1.zones.leader[0];
     const p2LeaderId = state.players.p2.zones.leader[0];
 
-    // Give p2 a Blocker (Bege 1000) and a +2000 Counter (Bonney)
+    // Give p2 a Blocker (Bege 1000) and a +2000 Counter (Otama)
     const bege = OP_STARTER_DECKS[1].definitions['ST02-004'];
-    const bonney = OP_STARTER_DECKS[1].definitions['ST02-007'];
+    const bonney = OP_STARTER_DECKS[0].definitions['OP01-006'];
     injectOpCard(state, 'p2', 'p2-blocker', bege, 'characters', 2);
     injectOpCard(state, 'p2', 'p2-counter-2k', bonney, 'hand');
 
@@ -206,14 +206,14 @@ describe('One Piece Card Game (OPTCG) — Fase 1 MVP 1x1', () => {
     expect(state.pendingBattle).toBeNull();
     expect(state.cards['p2-blocker'].zone).toBe('trash');
 
-    // Next attack: p1 Zoro Rush (5000) attacks p2 Leader (5000), p2 uses +2000 counter to survive!
-    const zoroRush = OP_STARTER_DECKS[0].definitions['ST01-011'];
+    // Next attack: p1 Luffy Rush (6000) attacks p2 Leader (5000), p2 uses +2000 counter to survive!
+    const luffyRush = OP_STARTER_DECKS[0].definitions['ST01-012'];
     state.players.p1.activeDon = 5;
-    injectOpCard(state, 'p1', 'zoro-rush', zoroRush, 'hand');
-    state = applyOpAction(state, 'p1', { type: 'play_card', cardInstanceId: 'zoro-rush' }).state;
+    injectOpCard(state, 'p1', 'luffy-rush', luffyRush, 'hand');
+    state = applyOpAction(state, 'p1', { type: 'play_card', cardInstanceId: 'luffy-rush' }).state;
     state = applyOpAction(state, 'p1', {
       type: 'declare_attack',
-      attackerInstanceId: 'zoro-rush',
+      attackerInstanceId: 'luffy-rush',
       targetInstanceId: p2LeaderId,
     }).state;
     expect(state.pendingBattle?.step).toBe('counter');
@@ -253,7 +253,6 @@ describe('One Piece Card Game (OPTCG) — Fase 1 MVP 1x1', () => {
 
     // Reduce p2 Life to 0 and hit Leader -> immediate defeat
     state.players.p2.zones.life = [];
-    const luffyRush = OP_STARTER_DECKS[0].definitions['ST01-012'];
     injectOpCard(state, 'p1', 'luffy-lethal', luffyRush, 'characters', 1);
     state = applyOpAction(state, 'p1', {
       type: 'declare_attack',

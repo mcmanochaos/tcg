@@ -24,7 +24,7 @@ Deck
 4xOP01-016
 4 OP01-025 Roronoa Zoro
 2xST01-011
-2 ST01-011 Roronoa Zoro
+2 ST01-011 Brook
 invalid line without code
 
 Sideboard
