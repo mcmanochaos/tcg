@@ -71,6 +71,7 @@ import {
   type SanitizedLorcanaState,
 } from '../../../shared/games/lorcana/types.ts';
 import type { ChatMessage, ReactionEvent } from '../../../shared/platform/types.ts';
+import { PlaymatBackdrop, SleevePile, VisualPicker } from '../../components/Playmat.tsx';
 
 interface LorcanaTableProps {
   roomId: string;
@@ -171,7 +172,7 @@ function LorcanaCardTile({
       }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={`group relative flex shrink-0 cursor-pointer select-none flex-col justify-between overflow-hidden rounded-xl border bg-gradient-to-b p-1.5 shadow-lg transition-transform duration-150 ${sizeClass} ${INK_FRAME[def.ink]} ${
+      className={`card-gloss group relative flex shrink-0 cursor-pointer select-none flex-col justify-between overflow-hidden rounded-xl border bg-gradient-to-b p-1.5 shadow-lg transition-transform duration-150 ${sizeClass} ${INK_FRAME[def.ink]} ${
         exerted ? 'mx-3 rotate-90 opacity-85' : ''
       } ${
         selected
@@ -867,14 +868,7 @@ export function LorcanaTable({
               className="relative flex items-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-950/40 px-2 py-1"
               title={`Inkwell: ${p.inkwellReady} pronta(s) de ${p.inkwellTotal} total`}
             >
-              <div className="relative h-6 w-5 shrink-0" aria-hidden="true">
-                {p.inkwellTotal > 1 && (
-                  <span className="absolute inset-0 translate-x-0.5 -translate-y-0.5 rounded-[3px] border border-sky-400/30 bg-indigo-950" />
-                )}
-                <span className="absolute inset-0 flex items-center justify-center rounded-[3px] border border-sky-400/60 bg-gradient-to-br from-sky-900 to-indigo-950 shadow">
-                  <Droplets className="h-3 w-3 text-sky-300" />
-                </span>
-              </div>
+              <SleevePile game="lorcana" label="Inkwell" className="h-9 w-[26px]" />
               <div className="flex flex-col leading-none">
                 <span className="font-mono text-[11px] font-extrabold text-sky-200">
                   {p.inkwellReady}/{p.inkwellTotal}
@@ -1075,7 +1069,9 @@ export function LorcanaTable({
       : opponents[0] ?? null;
 
   return (
-    <div className="mesa-felt flex h-dvh flex-col overflow-hidden">
+    <div className="relative isolate flex h-dvh flex-col overflow-hidden">
+      <PlaymatBackdrop game="lorcana" />
+      <VisualPicker game="lorcana" />
       {/* Slim 1-line header (non-sticky on desktop) */}
       <header className="relative z-30 flex shrink-0 items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/90 px-3 py-1.5 backdrop-blur">
         <div className="flex min-w-0 items-center gap-2">

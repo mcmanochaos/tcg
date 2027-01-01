@@ -20,6 +20,32 @@ import {
   type MagicFormatId,
 } from '../../shared/games/edh/formats.ts';
 import type { GameType } from '../../shared/platform/types.ts';
+import { GAME_VISUAL_THEMES } from '../lib/visualThemes.ts';
+
+const GAME_ORDER: GameType[] = ['edh', 'onepiece', 'gundam', 'lorcana'];
+
+/** Showcase art per builtin deck (falls back to the game's hero art). */
+function deckArt(game: GameType, deckId: string, deckName: string): string {
+  const theme = GAME_VISUAL_THEMES[game];
+  const hay = `${deckId} ${deckName}`.toLowerCase();
+  const byKeyword: Array<[string, string]> = [
+    ['atraxa', 'atraxa'], ['ur-dragon', 'ur-dragon'], ['edgar', 'edgar'], ['krenko', 'krenko'],
+    ['buggy', '/api/onepiece/image/OP09-042'], ['enel', '/api/onepiece/image/OP15-058'],
+    ['franky', '/api/onepiece/image/OP18-021'], ['luffy', '/api/onepiece/image/ST10-002'],
+    ['rocks', '/api/onepiece/image/OP09-051'],
+    ['strike freedom', '/api/gundam/image/GD05-002'], ['nu gundam', '/api/gundam/image/GD05-017'],
+    ['qubeley', '/api/gundam/image/ST13-001'], ['mobile fighter', '/api/gundam/image/GD05-033'],
+    ['alphacide', '/api/gundam/image/GD05-002'],
+    ['demona', 'https://cards.lorcast.io/card/digital/large/crd_a6116dcba33643b9a31897960a2267f1.avif'],
+  ];
+  for (const [keyword, art] of byKeyword) {
+    if (hay.includes(keyword)) {
+      const mat = theme.playmats.find((m) => m.id === art);
+      return mat ? mat.imageUrl : art;
+    }
+  }
+  return theme.heroArt;
+}
 
 const GAME_HOME_COPY: Record<
   GameType,
@@ -228,7 +254,56 @@ export function HomePage({
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-10">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-6">
+        {/* Collage hero: the four universes side by side */}
+        <section className="relative overflow-hidden rounded-3xl border border-slate-700/60 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+          <div className="grid h-56 grid-cols-4 sm:h-72">
+            {GAME_ORDER.map((game) => (
+              <button
+                key={game}
+                type="button"
+                onClick={() => { setSelectedGame(game); preloadGame(game); }}
+                className="game-panel relative overflow-hidden text-left"
+                data-active={selectedGame === game}
+                aria-label={`Jogar ${GAME_VISUAL_THEMES[game].label}`}
+              >
+                <img
+                  src={GAME_VISUAL_THEMES[game].heroArt}
+                  alt=""
+                  className="absolute inset-0 h-full w-full scale-[1.7] object-cover object-[50%_16%]"
+                  loading="lazy"
+                  draggable={false}
+                />
+                <span className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-slate-950/25" />
+                <span className={`absolute bottom-2 left-2 text-[11px] font-black tracking-wide uppercase sm:text-sm ${GAME_VISUAL_THEMES[game].accentClass}`}>
+                  {GAME_VISUAL_THEMES[game].label}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+            <h2 className="text-4xl font-black tracking-tight text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.9)] sm:text-6xl">
+              Mesa<span className="text-amber-400">TCG</span>
+            </h2>
+            <p className="mt-1 text-xs font-semibold text-slate-100 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] sm:text-sm">
+              Magic, One Piece, Gundam e Lorcana na mesma mesa
+            </p>
+          </div>
+          <div className="pointer-events-none absolute right-3 bottom-3 hidden gap-1 sm:flex" aria-hidden="true">
+            {GAME_ORDER.map((game, i) => (
+              <img
+                key={game}
+                src={GAME_VISUAL_THEMES[game].heroCard}
+                alt=""
+                loading="lazy"
+                draggable={false}
+                className="card-gloss w-14 rounded-md border border-white/50 shadow-[0_10px_24px_rgba(0,0,0,0.65)] transition-transform hover:-translate-y-2"
+                style={{ transform: `rotate(${(i - 1.5) * 7}deg)` }}
+              />
+            ))}
+          </div>
+        </section>
+
         {/* Hero */}
         <section className="grid gap-8 lg:grid-cols-[1.25fr_0.9fr] lg:items-center">
           <div className="space-y-4">
@@ -535,6 +610,60 @@ export function HomePage({
             </div>
               </>
             )}
+          </div>
+        </section>
+
+
+        {/* Deck showcase: meta decks as deck-box covers */}
+        <section>
+          <h3 className="mb-3 text-sm font-bold tracking-wide text-slate-100">
+            Vitrine de decks — {GAME_VISUAL_THEMES[selectedGame].label}
+          </h3>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {(selectedGame === 'edh'
+              ? decks.filter((d) => !d.isStarter).slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Comunidade' }))
+              : selectedGame === 'onepiece'
+                ? opDecks.slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Meta OP-18' }))
+                : selectedGame === 'gundam'
+                  ? gundamDecks.slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Meta GD06' }))
+                  : lorcanaDecks.slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Meta Core' }))
+            ).map((deck) => {
+              const isSelected =
+                selectedGame === 'edh' ? selectedDeckId === deck.id
+                : selectedGame === 'onepiece' ? selectedOpDeckId === deck.id
+                : selectedGame === 'gundam' ? selectedGundamDeckId === deck.id
+                : selectedLorcanaDeckId === deck.id;
+              return (
+                <button
+                  key={deck.id}
+                  type="button"
+                  onClick={() => {
+                    if (selectedGame === 'edh') setSelectedDeckId(deck.id);
+                    else if (selectedGame === 'onepiece') setSelectedOpDeckId(deck.id);
+                    else if (selectedGame === 'gundam') setSelectedGundamDeckId(deck.id);
+                    else setSelectedLorcanaDeckId(deck.id);
+                  }}
+                  className={`deck-tile group relative overflow-hidden rounded-2xl border text-left ring-2 ${
+                    isSelected ? GAME_VISUAL_THEMES[selectedGame].ringClass : 'border-slate-700/60 ring-transparent'
+                  }`}
+                >
+                  <img
+                    src={deckArt(selectedGame, deck.id, deck.name)}
+                    alt=""
+                    loading="lazy"
+                    draggable={false}
+                    className="card-gloss aspect-[4/3] w-full scale-[1.45] object-cover object-[50%_16%]"
+                  />
+                  <span className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/20 to-transparent" />
+                  <span className="absolute top-2 left-2 rounded-full bg-amber-500 px-2 py-0.5 text-[9px] font-black tracking-wider text-slate-950 uppercase">
+                    {deck.badge}
+                  </span>
+                  <span className="absolute right-2 bottom-2 left-2 text-xs leading-tight font-bold text-white drop-shadow">
+                    {deck.name}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </section>
 

@@ -118,7 +118,7 @@ export function CardVisual({
       }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={`group relative aspect-[63/88] shrink-0 select-none overflow-hidden rounded-[4.75%/3.5%] border origin-center will-change-transform shadow-[0_4px_12px_rgba(0,0,0,0.48),0_1px_2px_rgba(0,0,0,0.65)] transition-[transform,margin,box-shadow,opacity] duration-300 ease-out hover:shadow-[0_8px_18px_rgba(0,0,0,0.62)] ${SIZE_CLASSES[size]} ${
+      className={`card-gloss group relative aspect-[63/88] shrink-0 select-none overflow-hidden rounded-[4.75%/3.5%] border origin-center will-change-transform shadow-[0_4px_12px_rgba(0,0,0,0.48),0_1px_2px_rgba(0,0,0,0.65)] transition-[transform,margin,box-shadow,opacity] duration-300 ease-out hover:shadow-[0_8px_18px_rgba(0,0,0,0.62)] ${SIZE_CLASSES[size]} ${
         showImage
           ? 'border-black/75 bg-slate-950 ring-1 ring-white/10'
           : `bg-gradient-to-b ${getFrameClass(definition)}`

@@ -99,3 +99,56 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Sleeve gloss: diagonal plastic reflection sweeping on hover/touch. */
+.card-gloss {
+  position: relative;
+}
+.card-gloss::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.22) 45%, rgba(255, 255, 255, 0.05) 55%, transparent 70%);
+  background-size: 250% 250%;
+  background-position: 120% 0;
+  transition: background-position 600ms ease;
+}
+.card-gloss:hover::after,
+.group:hover .card-gloss::after {
+  background-position: -40% 0;
+}
+
+/* Hand fan: cards arc like held in hand; hovered card lifts straight. */
+.fan-card {
+  transform: rotate(var(--fan-rot, 0deg)) translateY(var(--fan-y, 0px));
+  transform-origin: 50% 130%;
+  transition: transform 180ms ease, margin 180ms ease;
+}
+.fan-card:hover {
+  transform: rotate(0deg) translateY(-14px) scale(1.06);
+  z-index: 30;
+}
+
+/* Home collage panels: art panel expands on hover (desktop) / tap. */
+.game-panel {
+  transition: flex-grow 350ms ease, filter 350ms ease;
+  filter: saturate(0.85) brightness(0.82);
+}
+.game-panel:hover,
+.game-panel[data-active="true"] {
+  filter: saturate(1.1) brightness(1.05);
+}
+@media (hover: hover) and (pointer: fine) {
+  .game-panel:hover {
+    flex-grow: 1.9;
+  }
+}
+
+.deck-tile {
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+.deck-tile:hover {
+  transform: translateY(-4px) rotate(-0.6deg);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.55);
+}

@@ -58,6 +58,7 @@ import {
   type SanitizedOpState,
 } from '../../../shared/games/onepiece/types.ts';
 import type { ChatMessage, ReactionEvent } from '../../../shared/platform/types.ts';
+import { PlaymatBackdrop, SleevePile, VisualPicker } from '../../components/Playmat.tsx';
 
 interface OnePieceTableProps {
   roomId: string;
@@ -165,7 +166,7 @@ function OpCardFace({
       }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={`group relative flex aspect-[63/88] shrink-0 cursor-pointer select-none flex-col justify-between overflow-hidden rounded-[6%/4.5%] border bg-gradient-to-b shadow-lg transition-transform duration-150 ${sizeClass} ${COLOR_STYLES[color]} ${
+      className={`card-gloss group relative flex aspect-[63/88] shrink-0 cursor-pointer select-none flex-col justify-between overflow-hidden rounded-[6%/4.5%] border bg-gradient-to-b shadow-lg transition-transform duration-150 ${sizeClass} ${COLOR_STYLES[color]} ${
         rested ? 'mx-2 rotate-90 opacity-85' : ''
       } ${
         selected
@@ -717,13 +718,9 @@ export function OnePieceTable({
         {/* Field layout: Life | Leader & Stage | 5 Character Slots */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Life face-down stack */}
-          <div
-            className="flex h-[136px] w-[62px] shrink-0 flex-col items-center justify-center rounded-xl border border-rose-500/40 bg-gradient-to-b from-rose-950/70 to-slate-950 text-center"
-            title="Pilha de Vida (virada para baixo)"
-          >
-            <span className="text-[9px] font-bold uppercase tracking-wide text-rose-300">Vida</span>
-            <span className="mt-1 font-mono text-2xl font-black text-white">{p.lifeCount}</span>
-            <span className="mt-0.5 text-[8px] text-rose-200/70">privada</span>
+          <div className="flex shrink-0 flex-col items-center gap-1" title="Pilha de Vida (virada para baixo)">
+            <SleevePile game="onepiece" count={p.lifeCount} label="Vida" className="h-[118px] w-[84px]" />
+            <span className="text-[9px] font-bold uppercase tracking-wide text-rose-300">Vida · privada</span>
           </div>
 
           {/* Leader + Stage */}
@@ -946,7 +943,9 @@ export function OnePieceTable({
   const trashOwner = trashOpenFor ? state.players[trashOpenFor] : null;
 
   return (
-    <div className="mesa-felt flex h-dvh flex-col overflow-hidden">
+    <div className="relative isolate flex h-dvh flex-col overflow-hidden">
+      <PlaymatBackdrop game="onepiece" />
+      <VisualPicker game="onepiece" />
       {/* Slim 1-line Header (non-sticky on desktop) */}
       <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/92 backdrop-blur lg:static">
         <div className="flex items-center justify-between gap-2 px-3 py-1.5">

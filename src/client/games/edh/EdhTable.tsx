@@ -58,6 +58,7 @@ import type { ChatMessage, ReactionEvent } from '../../../shared/platform/types.
 import { abilityTargetRequirement, getAbilityUiState } from './abilityUi.ts';
 import { CardHoverPreview, CardZoomModal } from './CardZoomModal.tsx';
 import { ChatDrawer } from './ChatDrawer.tsx';
+import { PlaymatBackdrop, VisualPicker } from '../../components/Playmat.tsx';
 import { HandBar } from './HandBar.tsx';
 import { ScryModal, TargetSelectionModal, TokenModal, TutorModal, ZoneModal } from './Modals.tsx';
 import { PlayerBoard } from './PlayerBoard.tsx';
@@ -808,7 +809,9 @@ export function EdhTable({
       : [];
 
   return (
-    <div className="mesa-felt flex min-h-screen flex-col">
+    <div className="relative isolate flex min-h-screen flex-col">
+      <PlaymatBackdrop game="edh" />
+      <VisualPicker game="edh" />
       {/* Top Bar — slim single row, non-sticky on desktop */}
       <header className="relative z-30 border-b border-slate-800/80 bg-slate-950/95">
         <div className="flex min-h-10 items-center justify-between gap-2 px-2.5 py-1">

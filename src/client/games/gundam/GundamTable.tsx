@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, MessageSquare, Pause, Play, RotateCcw, Shield, Swords, X } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Pause, Play, RotateCcw, Swords, X } from 'lucide-react';
 import { ChatDrawer } from '../edh/ChatDrawer.tsx';
 import { GameTutorialButton } from '../../components/GameTutorial.tsx';
 import {
@@ -23,6 +23,7 @@ import {
   type SanitizedGundamState,
 } from '../../../shared/games/gundam/types.ts';
 import type { ChatMessage, ReactionEvent } from '../../../shared/platform/types.ts';
+import { PlaymatBackdrop, SleevePile, VisualPicker } from '../../components/Playmat.tsx';
 
 interface GundamTableProps {
   roomId: string;
@@ -119,7 +120,7 @@ function CardTile({
       onClick={onClick}
       onMouseEnter={() => onHover?.(def)}
       onMouseLeave={() => onHover?.(null)}
-      className={`group relative shrink-0 overflow-hidden rounded-lg border text-left shadow transition ${width} ${
+      className={`card-gloss group relative shrink-0 overflow-hidden rounded-lg border text-left shadow transition ${width} ${
         selected
           ? 'border-amber-300 ring-2 ring-amber-300/70'
           : targetable
@@ -312,7 +313,9 @@ export function GundamTable(props: GundamTableProps) {
                 : `Turno do oponente · ${GUNDAM_PHASE_LABELS[state.phase]}`;
 
   return (
-    <div className="mesa-felt flex h-dvh flex-col overflow-hidden text-slate-100">
+    <div className="relative isolate flex h-dvh flex-col overflow-hidden text-slate-100">
+      <PlaymatBackdrop game="gundam" />
+      <VisualPicker game="gundam" />
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-950/70 px-3 py-2">
         <button type="button" onClick={onLeave} className="flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-700">
           <ArrowLeft size={14} /> Sair
@@ -356,9 +359,7 @@ export function GundamTable(props: GundamTableProps) {
             <ResourcePips player={opp} />
             <div className="flex items-center gap-1" title="Shields (virados para baixo)">
               {Array.from({ length: opp.shieldCount }).map((_, i) => (
-                <span key={i} className="flex h-9 w-6 items-center justify-center rounded border border-slate-500 bg-gradient-to-b from-slate-600 to-slate-800 text-[9px] font-black text-slate-200">
-                  <Shield size={12} />
-                </span>
+                <SleevePile key={i} game="gundam" label="Shield" className="h-10 w-7" />
               ))}
               {opp.shieldCount === 0 && <span className="text-[10px] font-bold text-rose-300">SEM SHIELDS</span>}
             </div>
@@ -434,9 +435,7 @@ export function GundamTable(props: GundamTableProps) {
             <ResourcePips player={me} />
             <div className="flex items-center gap-1" title="Seus Shields">
               {Array.from({ length: me.shieldCount }).map((_, i) => (
-                <span key={i} className="flex h-9 w-6 items-center justify-center rounded border border-sky-500/70 bg-gradient-to-b from-sky-700 to-slate-800 text-[9px] font-black text-sky-100">
-                  <Shield size={12} />
-                </span>
+                <SleevePile key={i} game="gundam" label="Shield" className="h-10 w-7" />
               ))}
               {me.shieldCount === 0 && <span className="text-[10px] font-bold text-rose-300">SEM SHIELDS</span>}
             </div>

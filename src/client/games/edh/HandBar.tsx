@@ -645,7 +645,13 @@ export function HandBar({
                 <div
                   key={cid}
                   onPointerDown={(e) => handleCardPointerDown(e, cid, def, inst)}
-                  className={`${idx === 0 ? '' : overlap} transition-transform duration-150 ${
+                  style={
+                    {
+                      '--fan-rot': `${(idx - (localPlayer.zones.hand.length - 1) / 2) * 2.2}deg`,
+                      '--fan-y': `${Math.abs(idx - (localPlayer.zones.hand.length - 1) / 2) * 2.5}px`,
+                    } as React.CSSProperties
+                  }
+                  className={`fan-card ${idx === 0 ? '' : overlap} ${
                     isDraggingThis
                       ? 'opacity-35'
                       : isSelected
