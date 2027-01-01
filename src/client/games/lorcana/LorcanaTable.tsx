@@ -72,6 +72,7 @@ import {
 } from '../../../shared/games/lorcana/types.ts';
 import type { ChatMessage, ReactionEvent } from '../../../shared/platform/types.ts';
 import { PlaymatBackdrop, SleevePile, VisualPicker } from '../../components/Playmat.tsx';
+import { LandscapeHint } from '../../components/LandscapeHint.tsx';
 
 interface LorcanaTableProps {
   roomId: string;
@@ -1069,11 +1070,12 @@ export function LorcanaTable({
       : opponents[0] ?? null;
 
   return (
-    <div className="relative isolate flex h-dvh flex-col overflow-hidden">
+    <div className="mesa-root relative isolate flex h-dvh flex-col overflow-hidden">
       <PlaymatBackdrop game="lorcana" />
       <VisualPicker game="lorcana" />
+      <LandscapeHint />
       {/* Slim 1-line header (non-sticky on desktop) */}
-      <header className="relative z-30 flex shrink-0 items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/90 px-3 py-1.5 backdrop-blur">
+      <header className="mesa-header relative z-30 flex shrink-0 items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/90 px-3 py-1.5 backdrop-blur">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -1337,7 +1339,7 @@ export function LorcanaTable({
       )}
 
       {/* Main Boards (2x2 on desktop, opponent tabs on < lg for 3-4 players) */}
-      <main className="mx-auto min-h-0 w-full max-w-[1400px] flex-1 overflow-y-auto p-2.5 sm:p-3">
+      <main className="mesa-main mx-auto min-h-0 w-full max-w-[1400px] flex-1 overflow-y-auto p-2.5 sm:p-3">
         {hasMultipleOpponents ? (
           <>
             {/* Mobile / tablet (< lg) opponent switcher + local board always visible */}
@@ -1386,7 +1388,7 @@ export function LorcanaTable({
             </div>
           </>
         ) : (
-          <div className="grid grid-cols-1 gap-3">
+          <div className="mesa-boards grid grid-cols-1 gap-3">
             {orderedPlayers.map((pid) => {
               const p = state.players[pid];
               return p ? renderPlayerBoard(p, pid === playerId) : null;
@@ -1396,9 +1398,9 @@ export function LorcanaTable({
       </main>
 
       {/* Hand + Contextual Quick Actions */}
-      <footer className="shrink-0 border-t border-slate-800/90 bg-slate-950/92 px-3 pt-2 pb-2 backdrop-blur">
+      <footer className="mesa-hand shrink-0 border-t border-slate-800/90 bg-slate-950/92 px-3 pt-2 pb-2 backdrop-blur">
         {selectedInst && selectedDef && !state.winnerId && (
-          <div className="mb-2 flex max-h-[26dvh] overflow-y-auto flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-500/40 bg-slate-900/95 px-3 py-1.5 text-xs">
+          <div className="mesa-actionbar mb-2 flex max-h-[26dvh] overflow-y-auto flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-500/40 bg-slate-900/95 px-3 py-1.5 text-xs">
             <div className="flex items-center gap-2">
               <strong className="text-purple-200">{selectedDef.fullName}</strong>
               <span className="text-[10px] text-slate-400">

@@ -152,3 +152,74 @@ body {
   transform: translateY(-4px) rotate(-0.6deg);
   box-shadow: 0 16px 32px rgba(0, 0, 0, 0.55);
 }
+
+/* ------------------------------------------------------------------
+   Landscape phone ("jogar lateralmente"): width is plenty, height is
+   scarce (~360px). Portrait and desktop are untouched — every rule
+   below only applies to a short landscape viewport. Tables opt in
+   with .mesa-root / .mesa-header / .mesa-main / .mesa-hand.
+   ------------------------------------------------------------------ */
+.rotate-hint {
+  display: none;
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  .rotate-hint {
+    display: flex;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Header: one slim row, no wrapping into a second line. */
+  .mesa-root .mesa-header {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .mesa-root .mesa-header > div {
+    padding-top: 2px;
+    padding-bottom: 2px;
+    min-height: 0;
+  }
+  /* Main: reclaim padding; boards side by side where opted in. */
+  .mesa-root .mesa-main {
+    padding: 4px 8px;
+  }
+  .mesa-root .mesa-boards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  /* Board cards: sm: sizes (width-driven) are too tall for 360px. */
+  .mesa-root .mesa-main .card-gloss {
+    width: 62px !important;
+    height: auto !important;
+    aspect-ratio: 63 / 88;
+  }
+  /* Hand: smaller fan so the table keeps the height. */
+  .mesa-root .mesa-hand {
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .mesa-root .mesa-hand .card-gloss {
+    width: 54px !important;
+    height: auto !important;
+    aspect-ratio: 63 / 88;
+  }
+  .mesa-root .mesa-hand .fan-card {
+    margin-left: -10px;
+  }
+  .mesa-root .mesa-hand .fan-card:first-child {
+    margin-left: 0;
+  }
+  /* Selected-card action bars: cap so they never eat the table. */
+  .mesa-root .mesa-actionbar {
+    max-height: 34dvh;
+    margin-bottom: 4px;
+  }
+  /* Home collage hero: shorter so decks stay reachable. */
+  .mesa-home-hero {
+    height: 9rem !important;
+  }
+  /* Tutorial modal fits the short viewport. */
+  .tutorial-modal {
+    max-height: 96dvh;
+  }
+}

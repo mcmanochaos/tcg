@@ -258,7 +258,111 @@ const LORCANA_TUTORIAL: GameTutorialContent = {
     'Resumo simplificado das regras oficiais. Em caso de dúvida, vale o texto da carta e as regras oficiais da Ravensburger.',
 };
 
+
+const EDH_TUTORIAL: GameTutorialContent = {
+  title: 'Como jogar Magic — Commander (EDH)',
+  intro:
+    'Você comanda um exército liderado pelo seu comandante. Zere a vida dos oponentes (40 cada) — ou cause 21 de dano de combate com o mesmo comandante num jogador.',
+  sections: [
+    {
+      heading: 'Objetivo',
+      bullets: [
+        'Cada jogador começa com 40 de vida. Quem chega a 0 (ou compra carta com o deck vazio) sai do jogo; vence o último de pé.',
+        'Dano de comandante: 21 de dano de combate do mesmo comandante num jogador elimina esse jogador, mesmo com vida sobrando.',
+        'Na MesaTCG dá pra jogar contra bots, em goldfish (sozinho, testando o deck) ou em sala com outras pessoas.',
+      ],
+    },
+    {
+      heading: 'Setup',
+      bullets: [
+        'Deck de exatamente 100 cartas contando o comandante, sem repetições (singleton) — só terrenos básicos podem repetir.',
+        'O comandante é uma criatura lendária e começa fora do deck, na zona de comando, visível pra todo mundo.',
+        'Mão inicial de 7 cartas, com mulligan se a mão vier ruim.',
+      ],
+    },
+    {
+      heading: 'Mana: o recurso do jogo',
+      body: 'Quase tudo custa mana. Terrenos geram mana ao serem virados (tap) e você pode baixar 1 terreno por turno. Exemplo: com 3 terrenos em jogo, você paga uma mágica de custo 3, ou duas de custo 1 e 2. As cores importam: uma mágica que pede mana verde precisa de fonte verde. No início do seu turno, tudo que você virou desvira (untap).',
+      bullets: [
+        'Artefatos, criaturas e encantamentos também podem gerar mana — leia o texto da carta.',
+        'Mana não gasta some no fim de cada fase: não adianta acumular.',
+      ],
+    },
+    {
+      heading: 'Seu turno (as fases)',
+      bullets: [
+        'Untap: desvire suas permanentes. Upkeep: efeitos de início de turno. Draw: compre 1 carta.',
+        'Main phase 1: baixe terreno, conjure criaturas, artefatos, encantamentos e feitiços.',
+        'Combate: declare atacantes, o defensor declara bloqueadores, e o dano acontece (veja o próximo passo).',
+        'Main phase 2: mais mágicas e terreno, se ainda não baixou. End: efeitos de fim de turno e descarte até ficar com 7 cartas na mão.',
+      ],
+    },
+    {
+      heading: 'Combate',
+      bullets: [
+        'Ataque com criaturas desviradas: vire cada atacante e diga quem ele está atacando. Criatura que acabou de entrar tem enjoo de invocação e não ataca — salvo com ímpeto (haste).',
+        'O defensor pode bloquear com criaturas desviradas dele; criatura bloqueada não acerta o jogador (salvo atropelar/trample, que passa o excesso).',
+        'Atacante e bloqueador causam dano igual ao poder um no outro ao mesmo tempo; dano maior ou igual à resistência destrói a criatura.',
+        'Exemplo: seu 4/4 ataca, ele bloqueia com um 2/3 — o bloqueador morre (tomou 4), o seu sobrevive com 2 de dano marcado até o fim do turno.',
+      ],
+    },
+    {
+      heading: 'O comandante',
+      bullets: [
+        'Você conjura o comandante da zona de comando pagando o custo dele. Se ele morrer ou for exilado, você pode mandá-lo de volta pra zona de comando em vez do cemitério/exílio.',
+        'Cada vez que conjura o comandante da zona de comando de novo, ele custa +2 de mana genérico (imposto do comandante).',
+        'As cores do deck são limitadas pela identidade de cor do comandante.',
+      ],
+    },
+    {
+      heading: 'Tipos de carta e velocidade',
+      bullets: [
+        'Criatura, artefato, encantamento, planeswalker e terreno ficam em jogo (permanentes). Mágica instantânea e feitiço resolvem e vão pro cemitério.',
+        'Instantânea pode ser conjurada a qualquer momento, inclusive no turno do oponente e em resposta a outra mágica. Feitiço, só na sua main phase com a pilha vazia.',
+        'A pilha (stack): a última mágica conjurada resolve primeiro. É assim que respostas e counters funcionam.',
+      ],
+    },
+    {
+      heading: 'Na MesaTCG',
+      bullets: [
+        'Clique numa carta da mão pra selecionar e jogar; clique numa permanente sua pra ativar habilidades ou atacar. Os botões de fase avançam o turno na ordem certa.',
+        'Efeitos complexos sem automação segura ficam inertes e documentados; o resto resolve sozinho, inclusive o bot.',
+        'Importe sua decklist ou use um dos decks prontos da vitrine pra começar.',
+      ],
+    },
+  ],
+  footer:
+    'Resumo simplificado das regras oficiais de Commander. Em caso de dúvida, vale o texto da carta e as regras oficiais da Wizards of the Coast.',
+};
+
+export interface GameTutorialStep {
+  heading: string;
+  body?: string;
+  bullets?: string[];
+}
+
+/**
+ * Step-by-step view of a tutorial: an opening step (intro), one step
+ * per section, and a closing step. Pure data transform so the modal
+ * stays a thin stepper and tests can lock coverage per game.
+ */
+export function buildTutorialSteps(content: GameTutorialContent): GameTutorialStep[] {
+  return [
+    { heading: 'Bem-vindo', body: content.intro },
+    ...content.sections.map((section) => ({
+      heading: section.heading,
+      body: section.body,
+      bullets: section.bullets,
+    })),
+    {
+      heading: 'Pronto pra jogar',
+      body: 'Você já sabe o essencial. Comece uma partida contra o bot ou em goldfish pra praticar sem pressão — e volte aqui quando bater a dúvida.',
+    },
+  ];
+}
+
 export const GAME_TUTORIALS: Partial<Record<GameType, GameTutorialContent>> = {
+  edh: EDH_TUTORIAL,
   gundam: GUNDAM_TUTORIAL,
   onepiece: ONEPIECE_TUTORIAL,
   lorcana: LORCANA_TUTORIAL,

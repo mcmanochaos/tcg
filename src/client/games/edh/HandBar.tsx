@@ -626,7 +626,7 @@ export function HandBar({
 
       {/* Hand Fan (adaptive overlap without clipping selection glow) */}
       <div
-        className="flex items-end overflow-x-auto px-2 pt-3 pb-2"
+        className="mesa-hand flex items-end overflow-x-auto px-2 pt-3 pb-2"
         style={{ touchAction: 'pan-x' }}
       >
         {localPlayer.zones.hand.length === 0 ? (

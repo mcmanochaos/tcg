@@ -59,6 +59,7 @@ import {
 } from '../../../shared/games/onepiece/types.ts';
 import type { ChatMessage, ReactionEvent } from '../../../shared/platform/types.ts';
 import { PlaymatBackdrop, SleevePile, VisualPicker } from '../../components/Playmat.tsx';
+import { LandscapeHint } from '../../components/LandscapeHint.tsx';
 
 interface OnePieceTableProps {
   roomId: string;
@@ -943,11 +944,12 @@ export function OnePieceTable({
   const trashOwner = trashOpenFor ? state.players[trashOpenFor] : null;
 
   return (
-    <div className="relative isolate flex h-dvh flex-col overflow-hidden">
+    <div className="mesa-root relative isolate flex h-dvh flex-col overflow-hidden">
       <PlaymatBackdrop game="onepiece" />
       <VisualPicker game="onepiece" />
+      <LandscapeHint />
       {/* Slim 1-line Header (non-sticky on desktop) */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/92 backdrop-blur lg:static">
+      <header className="mesa-header sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/92 backdrop-blur lg:static">
         <div className="flex items-center justify-between gap-2 px-3 py-1.5">
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -1143,7 +1145,7 @@ export function OnePieceTable({
       )}
 
       {/* Main 1x1 Arena */}
-      <main className="mx-auto flex w-full max-w-[1440px] min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2.5 sm:p-3">
+      <main className="mesa-main mx-auto flex w-full max-w-[1440px] min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-2.5 sm:p-3">
         {opponent && renderPlayerArea(opponent, false)}
 
         {/* Active Attack Target Picker Banner */}
@@ -1420,7 +1422,7 @@ export function OnePieceTable({
       </main>
 
       {/* Hand + Context Actions + Bottom Turn Controls */}
-      <footer className="shrink-0 border-t border-slate-800/90 bg-slate-950/94 px-3 pt-2 pb-3 backdrop-blur">
+      <footer className="mesa-hand shrink-0 border-t border-slate-800/90 bg-slate-950/94 px-3 pt-2 pb-3 backdrop-blur">
         {/* Selected Board Card Context Actions */}
         {selectedBoardInst && selectedBoardDef && (
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-slate-900 px-3 py-1.5 text-xs">

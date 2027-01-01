@@ -59,6 +59,8 @@ import { abilityTargetRequirement, getAbilityUiState } from './abilityUi.ts';
 import { CardHoverPreview, CardZoomModal } from './CardZoomModal.tsx';
 import { ChatDrawer } from './ChatDrawer.tsx';
 import { PlaymatBackdrop, VisualPicker } from '../../components/Playmat.tsx';
+import { LandscapeHint } from '../../components/LandscapeHint.tsx';
+import { GameTutorialButton } from '../../components/GameTutorial.tsx';
 import { HandBar } from './HandBar.tsx';
 import { ScryModal, TargetSelectionModal, TokenModal, TutorModal, ZoneModal } from './Modals.tsx';
 import { PlayerBoard } from './PlayerBoard.tsx';
@@ -809,11 +811,12 @@ export function EdhTable({
       : [];
 
   return (
-    <div className="relative isolate flex min-h-screen flex-col">
+    <div className="mesa-root relative isolate flex min-h-screen flex-col">
       <PlaymatBackdrop game="edh" />
       <VisualPicker game="edh" />
+      <LandscapeHint />
       {/* Top Bar — slim single row, non-sticky on desktop */}
-      <header className="relative z-30 border-b border-slate-800/80 bg-slate-950/95">
+      <header className="mesa-header relative z-30 border-b border-slate-800/80 bg-slate-950/95">
         <div className="flex min-h-10 items-center justify-between gap-2 px-2.5 py-1">
           <div className="flex min-w-0 items-center gap-1.5">
             <button
@@ -835,6 +838,7 @@ export function EdhTable({
 
           {/* Right Controls — chat + secondary menu (turn actions live in bottom bar) */}
           <div className="flex shrink-0 items-center gap-1 overflow-x-auto whitespace-nowrap">
+            <GameTutorialButton game="edh" />
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -1345,7 +1349,7 @@ export function EdhTable({
       })()}
 
       {/* Main Tabletop Grid (2x2 for 3-4 players, 1x1 stacked for 1-2) */}
-      <main className="mx-auto w-full max-w-[1600px] flex-1 p-2.5 sm:p-3">
+      <main className="mesa-main mx-auto w-full max-w-[1600px] flex-1 p-2.5 sm:p-3">
         <div
           className={`grid gap-2.5 sm:gap-3 ${
             isMultiplayerGrid ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'

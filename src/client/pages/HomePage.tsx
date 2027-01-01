@@ -234,7 +234,7 @@ export function HomePage({
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 py-6">
         {/* Collage hero: the four universes side by side */}
         <section className="relative overflow-hidden rounded-3xl border border-slate-700/60 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
-          <div className="grid h-56 grid-cols-4 sm:h-72">
+          <div className="mesa-home-hero grid h-56 grid-cols-4 sm:h-72">
             {GAME_ORDER.map((game) => (
               <button
                 key={game}
@@ -585,6 +585,7 @@ export function HomePage({
                 Goldfish
               </button>
             </div>
+            <GameTutorialButton game="edh" label="Como jogar Commander" className="w-full rounded-xl border border-amber-500/50 bg-amber-500/15 px-3 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-500/25" />
               </>
             )}
           </div>

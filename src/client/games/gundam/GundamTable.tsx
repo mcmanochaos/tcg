@@ -24,6 +24,7 @@ import {
 } from '../../../shared/games/gundam/types.ts';
 import type { ChatMessage, ReactionEvent } from '../../../shared/platform/types.ts';
 import { PlaymatBackdrop, SleevePile, VisualPicker } from '../../components/Playmat.tsx';
+import { LandscapeHint } from '../../components/LandscapeHint.tsx';
 
 interface GundamTableProps {
   roomId: string;
@@ -313,10 +314,11 @@ export function GundamTable(props: GundamTableProps) {
                 : `Turno do oponente · ${GUNDAM_PHASE_LABELS[state.phase]}`;
 
   return (
-    <div className="relative isolate flex h-dvh flex-col overflow-hidden text-slate-100">
+    <div className="mesa-root relative isolate flex h-dvh flex-col overflow-hidden text-slate-100">
       <PlaymatBackdrop game="gundam" />
       <VisualPicker game="gundam" />
-      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-950/70 px-3 py-2">
+      <LandscapeHint />
+      <header className="mesa-header flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-950/70 px-3 py-2">
         <button type="button" onClick={onLeave} className="flex items-center gap-1 rounded-lg border border-slate-600 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-700">
           <ArrowLeft size={14} /> Sair
         </button>
@@ -351,7 +353,7 @@ export function GundamTable(props: GundamTableProps) {
         />
       )}
 
-      <main className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+      <main className="mesa-main min-h-0 flex-1 overflow-y-auto px-3 py-2">
         {/* Opponent */}
         <section className="rounded-xl bg-slate-950/50 p-2 ring-1 ring-slate-800">
           <PlayerBar player={opp} isActive={state.activePlayerId === oppId} label="Oponente" />
@@ -456,7 +458,7 @@ export function GundamTable(props: GundamTableProps) {
 
       {/* Selected card action bar */}
       {selected && selectedDef && (
-        <div className="max-h-[26dvh] shrink-0 overflow-y-auto border-t border-slate-700 bg-slate-900/95 px-3 py-2">
+        <div className="mesa-actionbar max-h-[26dvh] shrink-0 overflow-y-auto border-t border-slate-700 bg-slate-900/95 px-3 py-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-bold">{selectedDef.name}</span>
             <span className="text-xs text-slate-400">
@@ -501,7 +503,7 @@ export function GundamTable(props: GundamTableProps) {
       )}
 
       {/* Hand footer */}
-      <footer className="shrink-0 border-t border-slate-800 bg-slate-950/80 px-3 py-2">
+      <footer className="mesa-hand shrink-0 border-t border-slate-800 bg-slate-950/80 px-3 py-2">
         <div className="flex items-end gap-2 overflow-x-auto pb-1">
           {me.zones.hand.map((id) => {
             const inst = state.cards[id];
