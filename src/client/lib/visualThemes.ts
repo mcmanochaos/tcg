@@ -131,6 +131,50 @@ export const GAME_VISUAL_THEMES: Record<GameType, GameVisualTheme> = {
   },
 };
 
+/**
+ * Showcase art per builtin deck, keyed by deck id.
+ *
+ * Each entry is the deck's own commander/leader/signature card — never a
+ * shared fallback. Decks without an entry render a named placeholder in
+ * the showcase instead of another deck's art. Codes/names verified
+ * against the builtin deck data (metaDecks.ts leaderCode/entries and
+ * community commander names) on 2026-12-31.
+ */
+const scryNamedArt = (exactName: string) =>
+  `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(exactName)}&format=image&version=art_crop`;
+
+export const DECK_SHOWCASE_ART: Record<string, string> = {
+  // Magic EDH — commander art_crop by exact Scryfall name.
+  'comunidade-edh-y-shtola': scryNamedArt("Y'shtola, Night's Blessed"),
+  'comunidade-edh-edgar-markov': scryNamedArt('Edgar Markov'),
+  'comunidade-edh-the-ur-dragon': scryNamedArt('The Ur-Dragon'),
+  'comunidade-edh-atraxa': scryNamedArt("Atraxa, Praetors' Voice"),
+  'comunidade-edh-vivi-ornitier': scryNamedArt('Vivi Ornitier'),
+  // One Piece — leader card of each meta deck.
+  'op-meta-buggy': opImg('OP09-042'),
+  'op-meta-rocks': opImg('OP17-039'),
+  'op-meta-luffy-st10': opImg('ST10-002'),
+  'op-meta-franky': opImg('OP18-021'),
+  'op-meta-enel': opImg('OP15-058'),
+  // Gundam — signature unit of each meta deck.
+  'gundam-meta-mobile-fighter': gundamImg('GD05-033'), // Master Gundam
+  'gundam-meta-strike-freedom-blockers': gundamImg('GD05-002'), // Strike Freedom Gundam
+  'gundam-meta-qubeley-sazabi': gundamImg('ST13-001'), // Qubeley
+  'gundam-meta-nu-gundam': gundamImg('GD05-017'), // Nu Gundam
+  'gundam-meta-alphacide': gundamImg('GD06-003'), // GQuuuuuuX (Omega Psycommu Released)
+  // Lorcana — signature card of each meta deck (Lorcast ids from metaDecks).
+  'lorcana-meta-emerald-steel-evasive': lorArt('crd_5d81f75d900f4ec4b6868519fc9c557e'), // Elinor - Renowned Diplomat
+  'lorcana-meta-amber-emerald-circle': lorArt('crd_e573fd1307ec42b6b2dbd9ebb94504f0'), // Circle of Life
+  'lorcana-meta-amber-sapphire-detectives': lorArt('crd_8b5e1f11dda44f6890e67ab6f2d065b5'), // Judy Hopps - Lead Detective
+  'lorcana-meta-amber-amethyst-demona': lorArt('crd_a6116dcba33643b9a31897960a2267f1'), // Demona - Scourge of the Wyvern Clan
+  'lorcana-meta-amethyst-emerald-retro': lorArt('crd_a7afac820f8249d9896e3cc693fe0094'), // Retro Evolution Device
+};
+
+/** Showcase art for a deck, or null when unmapped (render a placeholder). */
+export function deckShowcaseArt(deckId: string): string | null {
+  return DECK_SHOWCASE_ART[deckId] ?? null;
+}
+
 export interface VisualPrefs {
   playmatId: string;
   sleeveId: string;

@@ -20,32 +20,9 @@ import {
   type MagicFormatId,
 } from '../../shared/games/edh/formats.ts';
 import type { GameType } from '../../shared/platform/types.ts';
-import { GAME_VISUAL_THEMES } from '../lib/visualThemes.ts';
+import { GAME_VISUAL_THEMES, deckShowcaseArt } from '../lib/visualThemes.ts';
 
 const GAME_ORDER: GameType[] = ['edh', 'onepiece', 'gundam', 'lorcana'];
-
-/** Showcase art per builtin deck (falls back to the game's hero art). */
-function deckArt(game: GameType, deckId: string, deckName: string): string {
-  const theme = GAME_VISUAL_THEMES[game];
-  const hay = `${deckId} ${deckName}`.toLowerCase();
-  const byKeyword: Array<[string, string]> = [
-    ['atraxa', 'atraxa'], ['ur-dragon', 'ur-dragon'], ['edgar', 'edgar'], ['krenko', 'krenko'],
-    ['buggy', '/api/onepiece/image/OP09-042'], ['enel', '/api/onepiece/image/OP15-058'],
-    ['franky', '/api/onepiece/image/OP18-021'], ['luffy', '/api/onepiece/image/ST10-002'],
-    ['rocks', '/api/onepiece/image/OP09-051'],
-    ['strike freedom', '/api/gundam/image/GD05-002'], ['nu gundam', '/api/gundam/image/GD05-017'],
-    ['qubeley', '/api/gundam/image/ST13-001'], ['mobile fighter', '/api/gundam/image/GD05-033'],
-    ['alphacide', '/api/gundam/image/GD05-002'],
-    ['demona', 'https://cards.lorcast.io/card/digital/large/crd_a6116dcba33643b9a31897960a2267f1.avif'],
-  ];
-  for (const [keyword, art] of byKeyword) {
-    if (hay.includes(keyword)) {
-      const mat = theme.playmats.find((m) => m.id === art);
-      return mat ? mat.imageUrl : art;
-    }
-  }
-  return theme.heroArt;
-}
 
 const GAME_HOME_COPY: Record<
   GameType,
@@ -647,13 +624,22 @@ export function HomePage({
                     isSelected ? GAME_VISUAL_THEMES[selectedGame].ringClass : 'border-slate-700/60 ring-transparent'
                   }`}
                 >
-                  <img
-                    src={deckArt(selectedGame, deck.id, deck.name)}
-                    alt=""
-                    loading="lazy"
-                    draggable={false}
-                    className="card-gloss aspect-[4/3] w-full scale-[1.45] object-cover object-[50%_16%]"
-                  />
+                  {deckShowcaseArt(deck.id) ? (
+                    <img
+                      src={deckShowcaseArt(deck.id) as string}
+                      alt=""
+                      loading="lazy"
+                      draggable={false}
+                      onError={(e) => {
+                        e.currentTarget.style.opacity = '0';
+                      }}
+                      className="card-gloss aspect-[4/3] w-full scale-[1.45] bg-slate-800 object-cover object-[50%_16%]"
+                    />
+                  ) : (
+                    <span className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-slate-700 via-slate-800 to-slate-950 px-3 text-center text-sm font-black tracking-wide text-slate-300 uppercase">
+                      {deck.name}
+                    </span>
+                  )}
                   <span className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/20 to-transparent" />
                   <span className="absolute top-2 left-2 rounded-full bg-amber-500 px-2 py-0.5 text-[9px] font-black tracking-wider text-slate-950 uppercase">
                     {deck.badge}
