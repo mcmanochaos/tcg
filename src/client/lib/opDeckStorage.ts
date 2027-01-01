@@ -1,6 +1,7 @@
 import { OP_META_DECKS } from '../../shared/games/onepiece/metaDecks.ts';
 import { getOpStarterDeckById } from '../../shared/games/onepiece/starterDecks.ts';
 import type { OpSavedDeck } from '../../shared/games/onepiece/types.ts';
+import { chooseOpDeckCover } from './deckCover.ts';
 
 const CUSTOM_OP_DECKS_KEY = 'mesatcg:op-decks:v1';
 
@@ -38,7 +39,15 @@ export function getOpDeckById(deckId: string): OpSavedDeck | undefined {
 export function upsertCustomOpDeck(deck: OpSavedDeck): OpSavedDeck[] {
   const existing = loadCustomOpDecks();
   const next = existing.filter((d) => d.id !== deck.id);
-  next.unshift({ ...deck, isStarter: false, isBuiltin: false, source: undefined, sourceLabel: undefined, updatedAt: Date.now() });
+  next.unshift({
+    ...deck,
+    coverArtUrl: chooseOpDeckCover(deck),
+    isStarter: false,
+    isBuiltin: false,
+    source: undefined,
+    sourceLabel: undefined,
+    updatedAt: Date.now(),
+  });
   saveCustomOpDecks(next);
   return next;
 }

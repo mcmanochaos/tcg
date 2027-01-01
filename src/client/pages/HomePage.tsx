@@ -598,13 +598,26 @@ export function HomePage({
           </h3>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {(selectedGame === 'edh'
-              ? decks.filter((d) => !d.isStarter).slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Comunidade' }))
+              ? [
+                  ...decks.filter((d) => !d.isStarter && !d.isCustom).slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Comunidade', coverArtUrl: d.coverArtUrl })),
+                  ...decks.filter((d) => d.isCustom).map((d) => ({ id: d.id, name: d.name, badge: 'Meu deck', coverArtUrl: d.coverArtUrl })),
+                ]
               : selectedGame === 'onepiece'
-                ? opDecks.slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Meta OP-18' }))
+                ? [
+                    ...opDecks.filter((d) => !d.isCustom).slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Meta OP-18', coverArtUrl: d.coverArtUrl })),
+                    ...opDecks.filter((d) => d.isCustom).map((d) => ({ id: d.id, name: d.name, badge: 'Meu deck', coverArtUrl: d.coverArtUrl })),
+                  ]
                 : selectedGame === 'gundam'
-                  ? gundamDecks.slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Meta GD06' }))
-                  : lorcanaDecks.slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Meta Core' }))
+                  ? [
+                      ...gundamDecks.filter((d) => !d.isCustom).slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Meta GD06', coverArtUrl: d.coverArtUrl })),
+                      ...gundamDecks.filter((d) => d.isCustom).map((d) => ({ id: d.id, name: d.name, badge: 'Meu deck', coverArtUrl: d.coverArtUrl })),
+                    ]
+                  : [
+                      ...lorcanaDecks.filter((d) => !d.isCustom).slice(0, 5).map((d) => ({ id: d.id, name: d.name, badge: 'Meta Core', coverArtUrl: d.coverArtUrl })),
+                      ...lorcanaDecks.filter((d) => d.isCustom).map((d) => ({ id: d.id, name: d.name, badge: 'Meu deck', coverArtUrl: d.coverArtUrl })),
+                    ]
             ).map((deck) => {
+              const coverArt = deck.coverArtUrl ?? deckShowcaseArt(deck.id);
               const isSelected =
                 selectedGame === 'edh' ? selectedDeckId === deck.id
                 : selectedGame === 'onepiece' ? selectedOpDeckId === deck.id
@@ -624,9 +637,9 @@ export function HomePage({
                     isSelected ? GAME_VISUAL_THEMES[selectedGame].ringClass : 'border-slate-700/60 ring-transparent'
                   }`}
                 >
-                  {deckShowcaseArt(deck.id) ? (
+                  {coverArt ? (
                     <img
-                      src={deckShowcaseArt(deck.id) as string}
+                      src={coverArt}
                       alt=""
                       loading="lazy"
                       draggable={false}

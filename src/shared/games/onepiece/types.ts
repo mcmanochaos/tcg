@@ -444,6 +444,8 @@ export interface OpSavedDeck {
   leaderCode: string;
   entries: OpDeckEntry[];
   definitions: Record<string, OpCardDefinition>;
+  /** Automatic cover art reference chosen at save time (see deckCover.ts). */
+  coverArtUrl?: string;
   updatedAt: number;
 }
 

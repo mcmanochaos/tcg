@@ -535,6 +535,8 @@ export interface SavedDeck {
   entries: Array<{ definitionId: string; quantity: number }>;
   sideboardEntries?: Array<{ definitionId: string; quantity: number }>;
   definitions: Record<string, CardDefinition>;
+  /** Automatic cover art reference chosen at save time (see deckCover.ts). */
+  coverArtUrl?: string;
   updatedAt: number;
 }
 

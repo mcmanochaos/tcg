@@ -1,4 +1,14 @@
 import type { MagicFormatId } from '../../shared/games/edh/formats.ts';
+import type { SavedDeck } from '../../shared/games/edh/types.ts';
+import type { GundamSavedDeck } from '../../shared/games/gundam/types.ts';
+import type { LorcanaSavedDeck } from '../../shared/games/lorcana/types.ts';
+import type { OpSavedDeck } from '../../shared/games/onepiece/types.ts';
+import {
+  chooseEdhDeckCover,
+  chooseGundamDeckCover,
+  chooseLorcanaDeckCover,
+  chooseOpDeckCover,
+} from './deckCover.ts';
 
 /**
  * Light deck metadata for the home screen.
@@ -19,6 +29,10 @@ export interface EdhDeckMeta {
   description?: string;
   formatId?: MagicFormatId;
   isStarter?: boolean;
+  /** True for decks saved by the user (not builtin). */
+  isCustom?: boolean;
+  /** Automatic cover art (saved reference, or resolved for older decks). */
+  coverArtUrl?: string;
 }
 
 export interface OpDeckMeta {
@@ -28,6 +42,10 @@ export interface OpDeckMeta {
   leaderColors?: string[];
   leaderLife?: number;
   isStarter?: boolean;
+  /** True for decks saved by the user (not builtin). */
+  isCustom?: boolean;
+  /** Automatic cover art (saved reference, or resolved for older decks). */
+  coverArtUrl?: string;
 }
 
 export interface GundamDeckMeta {
@@ -36,6 +54,10 @@ export interface GundamDeckMeta {
   description?: string;
   colors?: string[];
   isStarter?: boolean;
+  /** True for decks saved by the user (not builtin). */
+  isCustom?: boolean;
+  /** Automatic cover art (saved reference, or resolved for older decks). */
+  coverArtUrl?: string;
 }
 
 export interface LorcanaDeckMeta {
@@ -43,6 +65,10 @@ export interface LorcanaDeckMeta {
   name: string;
   description?: string;
   isStarter?: boolean;
+  /** True for decks saved by the user (not builtin). */
+  isCustom?: boolean;
+  /** Automatic cover art (saved reference, or resolved for older decks). */
+  coverArtUrl?: string;
 }
 
 export const EDH_BUILTIN_DECK_META: EdhDeckMeta[] = [
@@ -115,12 +141,16 @@ function readCustomMeta<T>(key: string, pick: (raw: Record<string, unknown>) => 
   }
 }
 
-function baseMeta(raw: Record<string, unknown>): { id: string; name: string; description?: string } | null {
+function baseMeta(
+  raw: Record<string, unknown>,
+): { id: string; name: string; description?: string; isCustom: boolean; coverArtUrl?: string } | null {
   if (typeof raw.id !== 'string' || typeof raw.name !== 'string') return null;
   return {
     id: raw.id,
     name: raw.name,
     description: typeof raw.description === 'string' ? raw.description : undefined,
+    isCustom: true,
+    coverArtUrl: typeof raw.coverArtUrl === 'string' ? raw.coverArtUrl : undefined,
   };
 }
 
@@ -128,7 +158,11 @@ export function listEdhDeckMeta(): EdhDeckMeta[] {
   const custom = readCustomMeta<EdhDeckMeta>('mesatcg:decks:v1', (raw) => {
     const base = baseMeta(raw);
     if (!base) return null;
-    return { ...base, formatId: raw.formatId as MagicFormatId | undefined };
+    return {
+      ...base,
+      coverArtUrl: base.coverArtUrl ?? chooseEdhDeckCover(raw as unknown as SavedDeck),
+      formatId: raw.formatId as MagicFormatId | undefined,
+    };
   });
   return [...EDH_BUILTIN_DECK_META, ...custom];
 }
@@ -139,13 +173,25 @@ export function listOpDeckMeta(): OpDeckMeta[] {
     if (!base) return null;
     const definitions = raw.definitions as Record<string, { colors?: string[]; life?: number }> | undefined;
     const leader = typeof raw.leaderCode === 'string' ? definitions?.[raw.leaderCode] : undefined;
-    return { ...base, leaderColors: leader?.colors, leaderLife: leader?.life };
+    return {
+      ...base,
+      coverArtUrl: base.coverArtUrl ?? chooseOpDeckCover(raw as unknown as OpSavedDeck),
+      leaderColors: leader?.colors,
+      leaderLife: leader?.life,
+    };
   });
   return [...OP_BUILTIN_DECK_META, ...custom];
 }
 
 export function listLorcanaDeckMeta(): LorcanaDeckMeta[] {
-  const custom = readCustomMeta<LorcanaDeckMeta>('mesatcg:lorcana-decks:v1', (raw) => baseMeta(raw));
+  const custom = readCustomMeta<LorcanaDeckMeta>('mesatcg:lorcana-decks:v1', (raw) => {
+    const base = baseMeta(raw);
+    if (!base) return null;
+    return {
+      ...base,
+      coverArtUrl: base.coverArtUrl ?? chooseLorcanaDeckCover(raw as unknown as LorcanaSavedDeck),
+    };
+  });
   return [...LORCANA_BUILTIN_DECK_META, ...custom];
 }
 
@@ -153,7 +199,11 @@ export function listGundamDeckMeta(): GundamDeckMeta[] {
   const custom = readCustomMeta<GundamDeckMeta>('mesatcg:gundam-decks:v1', (raw) => {
     const base = baseMeta(raw);
     if (!base) return null;
-    return { ...base, colors: Array.isArray(raw.colors) ? (raw.colors as string[]) : undefined };
+    return {
+      ...base,
+      coverArtUrl: base.coverArtUrl ?? chooseGundamDeckCover(raw as unknown as GundamSavedDeck),
+      colors: Array.isArray(raw.colors) ? (raw.colors as string[]) : undefined,
+    };
   });
   return [...GUNDAM_BUILTIN_DECK_META, ...custom];
 }

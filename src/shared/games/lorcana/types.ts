@@ -417,6 +417,8 @@ export interface LorcanaSavedDeck {
   sourceLabel?: string;
   entries: Array<{ definitionId: string; quantity: number }>;
   definitions: Record<string, LorcanaCardDefinition>;
+  /** Automatic cover art reference chosen at save time (see deckCover.ts). */
+  coverArtUrl?: string;
   updatedAt: number;
 }
 

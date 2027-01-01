@@ -2,6 +2,7 @@ import { LORCANA_META_DECKS } from '../../shared/games/lorcana/metaDecks.ts';
 import { validateLorcanaSavedDeck } from '../../shared/games/lorcana/rules.ts';
 import { getLorcanaStarterDeckById } from '../../shared/games/lorcana/starterDecks.ts';
 import type { LorcanaSavedDeck } from '../../shared/games/lorcana/types.ts';
+import { chooseLorcanaDeckCover } from './deckCover.ts';
 
 const CUSTOM_LORCANA_DECKS_KEY = 'mesatcg:lorcana-decks:v1';
 
@@ -51,6 +52,7 @@ export function upsertCustomLorcanaDeck(deck: LorcanaSavedDeck): LorcanaSavedDec
   const next = existing.filter((d) => d.id !== deck.id);
   next.unshift({
     ...deck,
+    coverArtUrl: chooseLorcanaDeckCover(deck),
     isStarter: false,
     isBuiltin: false,
     source: undefined,

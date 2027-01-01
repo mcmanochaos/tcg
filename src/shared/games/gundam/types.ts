@@ -325,6 +325,8 @@ export interface GundamSavedDeck {
   entries: GundamDeckEntry[];
   definitions: Record<string, GundamCardDefinition>;
   source?: string;
+  /** Automatic cover art reference chosen at save time (see deckCover.ts). */
+  coverArtUrl?: string;
   updatedAt: number;
 }
 

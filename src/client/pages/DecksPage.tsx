@@ -75,6 +75,36 @@ import {
   type LorcanaSavedDeck,
 } from '../../shared/games/lorcana/types.ts';
 import type { GameType } from '../../shared/platform/types.ts';
+import {
+  resolveEdhDeckCover,
+  resolveGundamDeckCover,
+  resolveLorcanaDeckCover,
+  resolveOpDeckCover,
+} from '../lib/deckCover.ts';
+import { deckShowcaseArt } from '../lib/visualThemes.ts';
+
+/** Deck-box cover thumbnail: automatic cover art, named placeholder fallback. */
+function DeckCoverThumb({ src, name }: { src?: string | null; name: string }) {
+  if (!src) {
+    return (
+      <span className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-slate-700 via-slate-800 to-slate-950 px-2 text-center text-[10px] font-black tracking-wide text-slate-300 uppercase">
+        {name}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      draggable={false}
+      onError={(e) => {
+        e.currentTarget.style.opacity = '0';
+      }}
+      className="card-gloss h-16 w-24 shrink-0 rounded-xl bg-slate-800 object-cover object-[50%_16%]"
+    />
+  );
+}
 
 const LORCANA_INK_BADGE: Record<LorcanaInk, string> = {
   Amber: 'border-amber-400/50 bg-amber-500/20 text-amber-200',
@@ -949,8 +979,9 @@ export function DecksPage({
               const validation = validateGundamSavedDeck(deck);
               return (
                 <article key={deck.id} className="mesa-panel rounded-2xl p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
+                  <div className="flex flex-wrap items-start gap-3">
+                    <DeckCoverThumb src={deckShowcaseArt(deck.id) ?? resolveGundamDeckCover(deck)} name={deck.name} />
+                    <div className="min-w-0 flex-1">
                       <h3 className="text-sm font-bold text-slate-100">{deck.name}</h3>
                       <p className="mt-0.5 text-xs text-slate-400">{deck.description}</p>
                       <p className="mt-1 text-[11px] text-slate-500">
@@ -1191,7 +1222,8 @@ export function DecksPage({
                     key={deck.id}
                     className="mesa-panel flex flex-col justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center"
                   >
-                    <div className="space-y-1.5">
+                    <DeckCoverThumb src={deckShowcaseArt(deck.id) ?? resolveLorcanaDeckCover(deck)} name={deck.name} />
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-bold text-slate-100">{deck.name}</h3>
                         {deck.isBuiltin ? (
@@ -1432,7 +1464,8 @@ export function DecksPage({
                     key={deck.id}
                     className="mesa-panel flex flex-col justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center"
                   >
-                    <div className="space-y-1">
+                    <DeckCoverThumb src={deckShowcaseArt(deck.id) ?? resolveOpDeckCover(deck)} name={deck.name} />
+                    <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-bold text-slate-100">{deck.name}</h3>
                         {deck.isBuiltin ? (
@@ -1695,7 +1728,8 @@ export function DecksPage({
                   key={deck.id}
                   className="mesa-panel flex flex-col justify-between gap-3 rounded-2xl p-4 sm:flex-row sm:items-center"
                 >
-                  <div className="space-y-1">
+                  <DeckCoverThumb src={deckShowcaseArt(deck.id) ?? resolveEdhDeckCover(deck)} name={deck.name} />
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-bold text-slate-100">{deck.name}</h3>
                       {deck.isStarter ? (

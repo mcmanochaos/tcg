@@ -1,6 +1,7 @@
 import { GUNDAM_META_DECKS } from '../../shared/games/gundam/metaDecks.ts';
 import { validateGundamSavedDeck } from '../../shared/games/gundam/rules.ts';
 import type { GundamSavedDeck } from '../../shared/games/gundam/types.ts';
+import { chooseGundamDeckCover } from './deckCover.ts';
 
 const CUSTOM_GUNDAM_DECKS_KEY = 'mesatcg:gundam-decks:v1';
 
@@ -40,7 +41,12 @@ export function upsertCustomGundamDeck(deck: GundamSavedDeck): GundamSavedDeck[]
   }
   const existing = loadCustomGundamDecks();
   const next = existing.filter((d) => d.id !== deck.id);
-  next.unshift({ ...deck, isStarter: false, updatedAt: Date.now() });
+  next.unshift({
+    ...deck,
+    coverArtUrl: chooseGundamDeckCover(deck),
+    isStarter: false,
+    updatedAt: Date.now(),
+  });
   saveCustomGundamDecks(next);
   return next;
 }
