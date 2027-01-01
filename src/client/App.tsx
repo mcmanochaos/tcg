@@ -11,6 +11,11 @@ import {
   type SavedLocalLorcanaGame,
 } from './lib/roomClient.ts';
 import { HomePage } from './pages/HomePage.tsx';
+import { GuidedCoach } from './tutorial/GuidedCoach.tsx';
+import {
+  markGuidedTutorialDone,
+  type GuidedTutorialScript,
+} from './tutorial/guided.ts';
 import type { MagicFormatId } from '../shared/games/edh/formats.ts';
 import type { SanitizedEdhState } from '../shared/games/edh/types.ts';
 import type { SanitizedOpState } from '../shared/games/onepiece/types.ts';
@@ -66,6 +71,13 @@ export function App() {
   const [toastText, setToastText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [startingMatch, setStartingMatch] = useState(false);
+  // Guided "Aprender a jogar" match: script + current step. While active,
+  // dispatchAction only lets the step's action through.
+  const [tutorial, setTutorial] = useState<{
+    script: GuidedTutorialScript;
+    stepIndex: number;
+    finished: boolean;
+  } | null>(null);
 
   const onlineRef = useRef<OnlineRoomClient | null>(null);
   const localRef = useRef<LocalSessionHandle | null>(null);
@@ -113,6 +125,7 @@ export function App() {
     setChat([]);
     setError(null);
     setConnected(false);
+    setTutorial(null);
   };
 
   useEffect(() => {
@@ -216,7 +229,11 @@ export function App() {
     game: GameType,
     mode: 'goldfish' | 'bots',
     deckId: string,
-    options?: { formatId?: MagicFormatId; restore?: SavedLocalLorcanaGame },
+    options?: {
+      formatId?: MagicFormatId;
+      restore?: SavedLocalLorcanaGame;
+      tutorial?: boolean;
+    },
   ) => {
     if (startingMatchRef.current) return;
     startingMatchRef.current = true;
@@ -231,8 +248,12 @@ export function App() {
         playerName: playerName || 'Você',
         onEvent: handleLocalEvent,
         restore: options?.restore,
+        tutorial: options?.tutorial,
       });
       localRef.current = session;
+      if (options?.tutorial && session.tutorialScript) {
+        setTutorial({ script: session.tutorialScript, stepIndex: 0, finished: false });
+      }
       navigate(
         game === 'edh' ? `/local/${mode}` : `/local/${game}-${mode}`,
       );
@@ -289,6 +310,32 @@ export function App() {
     if (cfg) startLocalLorcanaGame(cfg.mode, cfg.deckId);
   };
 
+  const startTutorial = (game: GameType) => {
+    void startLocal(game, 'bots', 'tutorial', { tutorial: true });
+  };
+
+  const advanceTutorial = () => {
+    setTutorial((prev) => {
+      if (!prev || prev.finished) return prev;
+      const nextIndex = prev.stepIndex + 1;
+      if (nextIndex >= prev.script.steps.length) {
+        markGuidedTutorialDone(prev.script.game);
+        return { ...prev, stepIndex: nextIndex, finished: true };
+      }
+      return { ...prev, stepIndex: nextIndex };
+    });
+  };
+
+  // Auto-advance steps that wait on game state (bot turn, phase change).
+  useEffect(() => {
+    if (!tutorial || tutorial.finished || !snapshot?.gameState || !playerId) return;
+    const step = tutorial.script.steps[tutorial.stepIndex];
+    if (step?.advanceWhen?.(snapshot.gameState, playerId)) {
+      advanceTutorial();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tutorial, snapshot, playerId]);
+
   // Reload/crash recovery: landing on a local Lorcana route with no live
   // session restores the persisted in-progress game, if one exists.
   useEffect(() => {
@@ -306,6 +353,26 @@ export function App() {
   };
 
   const dispatchAction = (action: AnyGameAction) => {
+    if (tutorial && !tutorial.finished && snapshot?.gameState && playerId) {
+      const step = tutorial.script.steps[tutorial.stepIndex];
+      if (step) {
+        if (step.matchAction?.(action, snapshot.gameState, playerId)) {
+          localRef.current?.dispatchAction(action);
+          // Steps with both matchAction and advanceWhen advance by state
+          // (e.g. pass the Action window, then wait for the bot's turn).
+          if (!step.advanceWhen) advanceTutorial();
+          return;
+        }
+        if (step.allow?.(action, snapshot.gameState, playerId)) {
+          localRef.current?.dispatchAction(action);
+          return;
+        }
+        // Info/wait steps block everything not explicitly allowed, so
+        // stray clicks (undo, manual draw, concede) can't derail the script.
+        showToast(`🎓 ${step.instruction}`);
+        return;
+      }
+    }
     if (localRef.current) {
       localRef.current.dispatchAction(action);
     } else if (onlineRef.current) {
@@ -475,9 +542,23 @@ export function App() {
             onStartLocalOp={startLocalOpGame}
             onStartLocalLorcana={startLocalLorcanaGame}
             onStartLocalGundam={startLocalGundamGame}
+            onStartTutorial={startTutorial}
           />
         )}
       </Suspense>
+      {tutorial && snapshot?.gameState && playerId && (
+        <GuidedCoach
+          title={tutorial.script.title}
+          step={tutorial.script.steps[tutorial.stepIndex] ?? null}
+          stepIndex={tutorial.stepIndex}
+          totalSteps={tutorial.script.steps.length}
+          finished={tutorial.finished}
+          onInfoNext={advanceTutorial}
+          onSkipStep={advanceTutorial}
+          onExit={() => setTutorial(null)}
+          onLeaveHome={handleLeaveToHome}
+        />
+      )}
       {startingMatch && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
           <div className="mesa-panel flex items-center gap-3 rounded-2xl px-5 py-4 text-sm text-slate-100">

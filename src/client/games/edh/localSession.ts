@@ -30,6 +30,9 @@ export class LocalRoomSession {
     botCount?: number;
     botDelayMs?: number;
     onEvent: RoomEventHandler;
+    /** Tutorial: fixed bot deck + deterministic shuffle. */
+    botDeck?: SavedDeck;
+    rng?: () => number;
   }) {
     this.mode = params.mode;
     this.onEvent = params.onEvent;
@@ -62,7 +65,8 @@ export class LocalRoomSession {
       const botNames = ['Bot Krenko', 'Bot Goreclaw', 'Bot Teysa', 'Bot Talrand'];
 
       for (let i = 0; i < count; i++) {
-        const deck = useMirrorDeck ? params.playerDeck : pool[i % pool.length];
+        const deck =
+          params.botDeck ?? (useMirrorDeck ? params.playerDeck : pool[i % pool.length]);
         const botId = `bot-${i + 1}`;
         seats.push({
           playerId: botId,
@@ -90,6 +94,7 @@ export class LocalRoomSession {
       formatId: format.id,
       mode: params.mode,
       now: Date.now(),
+      rng: params.rng,
     });
   }
 

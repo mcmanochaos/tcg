@@ -223,3 +223,34 @@ body {
     max-height: 96dvh;
   }
 }
+
+/* Guided tutorial coach: pulsing ring on the element to touch. */
+.guided-ring {
+  border: 3px solid #f59e0b;
+  box-shadow:
+    0 0 0 2px rgba(245, 158, 11, 0.35),
+    0 0 24px rgba(245, 158, 11, 0.65);
+  animation: guided-pulse 1.1s ease-in-out infinite;
+}
+@keyframes guided-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.035);
+    opacity: 0.75;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Coach stays slim on a short landscape phone: instruction + progress
+     only, so the table and hand keep the height. */
+  .guided-coach {
+    padding-top: 4px;
+  }
+  .guided-coach .mesa-panel {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+}

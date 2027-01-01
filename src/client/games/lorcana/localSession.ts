@@ -33,6 +33,7 @@ export class LocalLorcanaRoomSession {
   private botsPaused = false;
   private botTimer: number | null = null;
   private destroyed = false;
+  private readonly disablePersist: boolean;
 
   private readonly playerName: string;
   private readonly playerDeckId: string;
@@ -44,12 +45,17 @@ export class LocalLorcanaRoomSession {
     botDelayMs?: number;
     onEvent: RoomEventHandler;
     restore?: SavedLocalLorcanaGame;
+    /** Tutorial: fixed bot deck, deterministic shuffle, no save overwrite. */
+    botDeck?: LorcanaSavedDeck;
+    rng?: () => number;
+    disablePersist?: boolean;
   }) {
     this.mode = params.mode;
     this.onEvent = params.onEvent;
     this.botDelayMs = params.botDelayMs ?? 1000;
     this.playerName = params.playerName;
     this.playerDeckId = params.playerDeck.id;
+    this.disablePersist = params.disablePersist ?? false;
 
     if (params.restore && params.restore.mode === params.mode) {
       this.seats = params.restore.seats;
@@ -77,6 +83,7 @@ export class LocalLorcanaRoomSession {
 
     if (params.mode === 'bots') {
       const oppDeck =
+        params.botDeck ??
         LORCANA_META_DECKS.find((d) => d.id !== params.playerDeck.id) ??
         LORCANA_META_DECKS[0];
       const botId = 'lor-bot-1';
@@ -100,6 +107,7 @@ export class LocalLorcanaRoomSession {
       decksByPlayerId,
       mode: params.mode,
       now: Date.now(),
+      rng: params.rng,
     });
   }
 
@@ -170,6 +178,7 @@ export class LocalLorcanaRoomSession {
   }
 
   private persist(): void {
+    if (this.disablePersist) return;
     try {
       if (this.state.winnerId) {
         clearSavedLocalLorcanaGame();

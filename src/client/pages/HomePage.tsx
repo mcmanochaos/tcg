@@ -12,6 +12,7 @@ import {
 import { FanContentFooter } from '../components/FanContentFooter.tsx';
 import { preloadGame } from '../games/registry.ts';
 import { GameTutorialButton } from '../components/GameTutorial.tsx';
+import { isGuidedTutorialDone } from '../tutorial/guided.ts';
 import { listEdhDeckMeta, listGundamDeckMeta, listLorcanaDeckMeta, listOpDeckMeta } from '../lib/deckMeta.ts';
 import {
   DEFAULT_FORMAT_ID,
@@ -105,6 +106,40 @@ interface HomePageProps {
   onStartLocalOp: (mode: 'goldfish' | 'bots', deckId: string) => void;
   onStartLocalLorcana: (mode: 'goldfish' | 'bots', deckId: string) => void;
   onStartLocalGundam: (mode: 'goldfish' | 'bots', deckId: string) => void;
+  /** Guided "Aprender a jogar" match for the given game. */
+  onStartTutorial: (game: GameType) => void;
+}
+
+/**
+ * "Aprender a jogar": guided match against the bot (the star), with the
+ * text rules as a secondary reference link underneath.
+ */
+function GuidedTutorialButtons({
+  game,
+  onStartTutorial,
+  accentClassName,
+}: {
+  game: GameType;
+  onStartTutorial: (game: GameType) => void;
+  accentClassName: string;
+}) {
+  const done = isGuidedTutorialDone(game);
+  return (
+    <div className="space-y-1.5">
+      <button
+        type="button"
+        onClick={() => onStartTutorial(game)}
+        className={`w-full rounded-xl border px-3 py-2.5 text-sm font-bold transition ${accentClassName}`}
+      >
+        🎓 Aprender a jogar — partida guiada{done ? ' ✓' : ''}
+      </button>
+      <GameTutorialButton
+        game={game}
+        label="Regras em texto (referência)"
+        className="w-full rounded-lg px-3 py-1 text-xs font-medium text-slate-400 transition hover:text-slate-200"
+      />
+    </div>
+  );
 }
 
 export function HomePage({
@@ -115,6 +150,7 @@ export function HomePage({
   onStartLocalOp,
   onStartLocalLorcana,
   onStartLocalGundam,
+  onStartTutorial,
 }: HomePageProps) {
   const [joinCode, setJoinCode] = useState('');
   const [creatingRoom, setCreatingRoom] = useState(false);
@@ -421,7 +457,7 @@ export function HomePage({
                     Goldfish
                   </button>
                 </div>
-                <GameTutorialButton game="gundam" label="Como jogar Gundam" className="w-full rounded-xl border border-sky-500/50 bg-sky-500/15 px-3 py-2.5 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/25" />
+                <GuidedTutorialButtons game="gundam" onStartTutorial={onStartTutorial} accentClassName="border-sky-500/60 bg-sky-500/20 text-sky-100 hover:bg-sky-500/30" />
               </>
             ) : selectedGame === 'lorcana' ? (
               <>
@@ -467,7 +503,7 @@ export function HomePage({
                     Goldfish
                   </button>
                 </div>
-                <GameTutorialButton game="lorcana" label="Como jogar Lorcana" className="w-full rounded-xl border border-purple-500/50 bg-purple-500/15 px-3 py-2.5 text-sm font-semibold text-purple-200 transition hover:bg-purple-500/25" />
+                <GuidedTutorialButtons game="lorcana" onStartTutorial={onStartTutorial} accentClassName="border-purple-500/60 bg-purple-500/20 text-purple-100 hover:bg-purple-500/30" />
               </>
             ) : selectedGame === 'onepiece' ? (
               <>
@@ -513,7 +549,7 @@ export function HomePage({
                     Goldfish
                   </button>
                 </div>
-                <GameTutorialButton game="onepiece" label="Como jogar One Piece" className="w-full rounded-xl border border-rose-500/50 bg-rose-500/15 px-3 py-2.5 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/25" />
+                <GuidedTutorialButtons game="onepiece" onStartTutorial={onStartTutorial} accentClassName="border-rose-500/60 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30" />
               </>
             ) : (
               <>
@@ -585,7 +621,7 @@ export function HomePage({
                 Goldfish
               </button>
             </div>
-            <GameTutorialButton game="edh" label="Como jogar Commander" className="w-full rounded-xl border border-amber-500/50 bg-amber-500/15 px-3 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-500/25" />
+            <GuidedTutorialButtons game="edh" onStartTutorial={onStartTutorial} accentClassName="border-amber-500/60 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30" />
               </>
             )}
           </div>

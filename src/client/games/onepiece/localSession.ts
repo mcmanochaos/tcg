@@ -26,6 +26,9 @@ export class LocalOpRoomSession {
     playerDeck: OpSavedDeck;
     botDelayMs?: number;
     onEvent: RoomEventHandler;
+    /** Tutorial: fixed bot deck + deterministic shuffle. */
+    botDeck?: OpSavedDeck;
+    rng?: () => number;
   }) {
     this.mode = params.mode;
     this.onEvent = params.onEvent;
@@ -50,7 +53,9 @@ export class LocalOpRoomSession {
 
     if (params.mode === 'bots') {
       const oppDeck =
-        OP_META_DECKS.find((d) => d.id !== params.playerDeck.id) ?? OP_META_DECKS[0];
+        params.botDeck ??
+        OP_META_DECKS.find((d) => d.id !== params.playerDeck.id) ??
+        OP_META_DECKS[0];
       const botId = 'op-bot-1';
       seats.push({
         playerId: botId,
@@ -72,6 +77,7 @@ export class LocalOpRoomSession {
       decksByPlayerId,
       mode: params.mode,
       now: Date.now(),
+      rng: params.rng,
     });
   }
 

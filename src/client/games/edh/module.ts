@@ -1,5 +1,5 @@
 import { getDeckById } from '../../lib/edhDeckStorage.ts';
-import type { LocalSessionHandle, RoomEventHandler } from '../../lib/roomClient.ts';
+import type { RoomEventHandler } from '../../lib/roomClient.ts';
 import {
   enrichDecksWithScryfallImages,
   hydrateDeckFromCache,
@@ -11,6 +11,11 @@ import { hasWebpImages } from '../../../shared/games/edh/scryfall.ts';
 import { STARTER_DECKS } from '../../../shared/games/edh/starterDecks.ts';
 import type { CardDefinition } from '../../../shared/games/edh/types.ts';
 import { LocalRoomSession } from './localSession.ts';
+import {
+  EDH_TUTORIAL_SCRIPT,
+  edhTutorialDecks,
+  edhTutorialRng,
+} from './tutorial.ts';
 
 /** Warm the starter-deck art cache once the player picks Magic. */
 export function preload(): void {
@@ -24,12 +29,18 @@ export async function startLocalGame(params: {
   formatId?: MagicFormatId;
   playerName: string;
   onEvent: RoomEventHandler;
-}): Promise<LocalSessionHandle> {
-  const { mode, deckId, formatId, playerName, onEvent } = params;
-  const baseDeck = getDeckById(deckId) ?? STARTER_DECKS[0];
-  const format = getFormatConfig(formatId ?? baseDeck.formatId);
-  const botCount = mode === 'bots' ? Math.max(1, format.defaultPlayers - 1) : 0;
+  tutorial?: boolean;
+}) {
+  const { deckId, formatId, playerName, onEvent, tutorial } = params;
+  const mode = tutorial ? 'bots' : params.mode;
+  const tutorialDecks = tutorial ? edhTutorialDecks() : null;
+  const baseDeck = tutorialDecks
+    ? tutorialDecks.playerDeck
+    : (getDeckById(deckId) ?? STARTER_DECKS[0]);
+  const format = getFormatConfig(tutorial ? 'commander' : (formatId ?? baseDeck.formatId));
+  const botCount = tutorial ? 1 : mode === 'bots' ? Math.max(1, format.defaultPlayers - 1) : 0;
   const matchDecks = (() => {
+    if (tutorialDecks) return [tutorialDecks.playerDeck, tutorialDecks.botDeck];
     if (mode !== 'bots') return [baseDeck];
     if (!format.usesCommander) return [baseDeck];
     const availableStarters = STARTER_DECKS.filter((d) => d.id !== baseDeck.id);
@@ -60,8 +71,10 @@ export async function startLocalGame(params: {
     formatId: format.id,
     playerName: playerName || 'Você',
     playerDeck: readyDecks[0],
+    botDeck: tutorial ? readyDecks[1] : undefined,
+    rng: tutorial ? edhTutorialRng : undefined,
     botCount,
-    botDelayMs: 1100,
+    botDelayMs: tutorial ? 1400 : 1100,
     onEvent,
   });
   session.start();
@@ -77,5 +90,7 @@ export async function startLocalGame(params: {
     });
   }
 
-  return session;
+  return tutorial
+    ? Object.assign(session, { tutorialScript: EDH_TUTORIAL_SCRIPT })
+    : session;
 }

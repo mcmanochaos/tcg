@@ -19,6 +19,7 @@ export class LocalGundamRoomSession {
   private botDelayMs = 950;
   private botsPaused = false;
   private botTimer: number | null = null;
+  private readonly rng?: () => number;
 
   constructor(params: {
     mode: 'goldfish' | 'bots';
@@ -26,10 +27,14 @@ export class LocalGundamRoomSession {
     playerDeck: GundamSavedDeck;
     botDelayMs?: number;
     onEvent: RoomEventHandler;
+    /** Tutorial: fixed bot deck + deterministic shuffle. */
+    botDeck?: GundamSavedDeck;
+    rng?: () => number;
   }) {
     this.mode = params.mode;
     this.onEvent = params.onEvent;
     this.botDelayMs = params.botDelayMs ?? 950;
+    this.rng = params.rng;
 
     const seats: LobbySeat[] = [
       {
@@ -50,7 +55,9 @@ export class LocalGundamRoomSession {
 
     if (params.mode === 'bots') {
       const oppDeck =
-        GUNDAM_META_DECKS.find((d) => d.id !== params.playerDeck.id) ?? GUNDAM_META_DECKS[0];
+        params.botDeck ??
+        GUNDAM_META_DECKS.find((d) => d.id !== params.playerDeck.id) ??
+        GUNDAM_META_DECKS[0];
       const botId = 'gundam-bot-1';
       seats.push({
         playerId: botId,
@@ -72,6 +79,7 @@ export class LocalGundamRoomSession {
       decksByPlayerId,
       mode: params.mode,
       now: Date.now(),
+      rng: params.rng,
     });
   }
 
@@ -99,7 +107,7 @@ export class LocalGundamRoomSession {
   }
 
   dispatchAction(action: GundamAction): void {
-    const res = gundamGameAdapter.applyAction(this.state, this.localPlayerId, action, Date.now());
+    const res = gundamGameAdapter.applyAction(this.state, this.localPlayerId, action, Date.now(), this.rng);
     if (!res.ok) {
       this.onEvent({ error: res.error ?? 'Ação inválida.' });
       return;

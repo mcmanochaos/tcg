@@ -5,6 +5,7 @@ import type {
 } from '../lib/roomClient.ts';
 import type { MagicFormatId } from '../../shared/games/edh/formats.ts';
 import type { GameType } from '../../shared/platform/types.ts';
+import type { GuidedTutorialScript } from '../tutorial/guided.ts';
 
 /**
  * Lazy per-game module registry.
@@ -26,7 +27,9 @@ export interface GameModule {
     playerName: string;
     onEvent: RoomEventHandler;
     restore?: SavedLocalLorcanaGame;
-  }) => Promise<LocalSessionHandle>;
+    /** Guided "Aprender a jogar" match: fixed deck/hand, scripted coach. */
+    tutorial?: boolean;
+  }) => Promise<LocalSessionHandle & { tutorialScript?: GuidedTutorialScript }>;
   preload?: () => void;
 }
 
